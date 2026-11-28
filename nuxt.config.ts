@@ -152,6 +152,10 @@ export default defineNuxtConfig({
     pgPassword: '',
     pgWriteUser: '',
     pgWritePassword: '',
+    // NUXT_ADMIN_PASSWORD / NUXT_ADMIN_SESSION_SECRET (#15). adminToken: legado,
+    // respaldo de ambos mientras el despliegue migra sus secretos.
+    adminPassword: '',
+    adminSessionSecret: '',
     adminToken: '',
     feedbackWebhookUrl: '',
     turnstileSecret: '',
