@@ -55,6 +55,7 @@ import { LightningLayer } from '../utils/map/lightning-layer'
 import { createSatelliteLayer, setSatelliteTime, setSatelliteVariant, type SatVariant } from '../utils/map/satellite-layer'
 import { WindParticleLayer } from '../utils/map/wind-layer'
 import type { RangeUnits } from '../utils/map/reference-geometry'
+import { createGeoLayer } from '../utils/map/geo-layer'
 import { buildGridFeatures, buildRadialFeatures, buildRingFeatures, createReferenceLayer } from '../utils/map/reference-layer'
 import type { NormalizedStrike } from '../utils/overlay/lightning-join'
 import type { MapCaptureHandle } from '../utils/export/types'
@@ -108,6 +109,10 @@ const props = withDefaults(defineProps<{
    * lerp — radio de curvatura mayor. Sin efecto si `smooth` es false. */
   smoothRadius?: number
   /** overlays de referencia (#21): on/off, espaciado (nm o km según `units`) */
+  /** costa / fronteras / ríos Natural Earth (#22), cargados al encender la capa */
+  showCoast?: boolean
+  showBorders?: boolean
+  showRivers?: boolean
   showRings?: boolean
   showRadials?: boolean
   showGrid?: boolean
@@ -116,6 +121,9 @@ const props = withDefaults(defineProps<{
   gridStep?: number
   units?: RangeUnits
 }>(), {
+  showCoast: false,
+  showBorders: false,
+  showRivers: false,
   showRings: false,
   showRadials: false,
   showGrid: false,
@@ -179,6 +187,9 @@ const coverageSource = new VectorSource()
 const phenomenaSource = new VectorSource()
 let phenomenaLayer: VectorLayer<VectorSource> | undefined
 let annotationLayer: VectorLayer<VectorSource> | undefined
+let coastLayer: VectorLayer<VectorSource> | undefined
+let bordersLayer: VectorLayer<VectorSource> | undefined
+let riversLayer: VectorLayer<VectorSource> | undefined
 let ringsLayer: VectorLayer<VectorSource> | undefined
 let radialsLayer: VectorLayer<VectorSource> | undefined
 let gridLayer: VectorLayer<VectorSource> | undefined
@@ -195,6 +206,9 @@ function applyTheme(): void {
   phenomenaLayer?.changed()
   annotationLayer?.changed()
   ringsLayer?.changed()
+  coastLayer?.changed()
+  bordersLayer?.changed()
+  riversLayer?.changed()
   radialsLayer?.changed()
   gridLayer?.changed()
 }
@@ -581,6 +595,11 @@ onMounted(() => {
       // más allá del alcance del radar —, bajo fenómenos (20). Seed fijo:
       // trayectorias deterministas (e2e) sin costo en prod.
       (windLayer = new WindParticleLayer({ zIndex: 15, seed: 1 })),
+      // costa/fronteras/ríos (#22): sobre raster y viento, bajo labels (18); GeoJSON
+      // estático que solo se pide al encender la capa (no frena el primer render)
+      (riversLayer = createGeoLayer('rivers', () => theme.value, props.showRivers)),
+      (bordersLayer = createGeoLayer('borders', () => theme.value, props.showBorders)),
+      (coastLayer = createGeoLayer('coast', () => theme.value, props.showCoast)),
       // referencia geométrica (#21): sobre viento, bajo labels (18) y fenómenos (20)
       (gridLayer = createReferenceLayer(gridSource, () => theme.value, true)),
       (radialsLayer = createReferenceLayer(radialsSource, () => theme.value, true)),
@@ -766,6 +785,9 @@ watch(() => props.opacity, (o) => {
 })
 watch(() => props.baseMap, updateBaseMap)
 watch(theme, applyTheme)
+watch(() => props.showCoast, v => coastLayer?.setVisible(v))
+watch(() => props.showBorders, v => bordersLayer?.setVisible(v))
+watch(() => props.showRivers, v => riversLayer?.setVisible(v))
 watch(
   () => [props.showRings, props.showRadials, props.showGrid, props.ringsStep, props.radialsStep, props.gridStep, props.units],
   updateReference,

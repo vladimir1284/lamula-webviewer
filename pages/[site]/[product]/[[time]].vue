@@ -883,6 +883,7 @@ function onSatOpacityInput(event: Event) {
         :units="ctx.units"
         :base="ctx.base"
         :sat-enabled="ctx.sat"
+        :natural-earth="['coast', 'borders', 'rivers'].some(l => ctx.layers.includes(l as never))"
         :frame-times="animFrameTimes"
       />
 
@@ -941,6 +942,9 @@ function onSatOpacityInput(event: Event) {
           :lightning-strikes="lightningStrikesShown"
           :smooth="ctx.smooth"
           :smooth-radius="ctx.smoothRadius"
+          :show-coast="ctx.layers.includes('coast')"
+          :show-borders="ctx.layers.includes('borders')"
+          :show-rivers="ctx.layers.includes('rivers')"
           :show-rings="ctx.layers.includes('rings')"
           :show-radials="ctx.layers.includes('radials')"
           :show-grid="ctx.layers.includes('grid')"

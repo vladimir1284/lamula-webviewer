@@ -85,7 +85,10 @@
       "rings": "Anillos de rango",
       "radials": "Radiales de azimut",
       "grid": "Retícula lat/lon",
-      "step": "Cada"
+      "step": "Cada",
+      "coast": "Costa",
+      "borders": "Fronteras",
+      "rivers": "Ríos"
     }
   }
 }

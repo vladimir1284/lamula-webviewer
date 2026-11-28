@@ -36,6 +36,8 @@ const props = defineProps<{
   units: UnitsPref
   base: BaseMapId
   satEnabled: boolean
+  /** alguna capa de costa/fronteras/ríos activa (#22): cita Natural Earth */
+  naturalEarth?: boolean
   /** vol_times de la ventana de animación, en el orden del pool (F7.3) */
   frameTimes?: string[] | null
 }>()
@@ -97,7 +99,7 @@ const spec = computed<ChromeSpec>(() => ({
   clock: props.clock,
   units: props.units,
   palette: props.palette,
-  attributions: attributionsFor(props.base, props.satEnabled),
+  attributions: attributionsFor(props.base, props.satEnabled, props.naturalEarth),
   parts: prefs.value.parts,
   avatar: avatarImage.value,
 }))
