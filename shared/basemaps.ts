@@ -22,3 +22,27 @@ export const BASE_MAP_LABELS: Record<(typeof BASE_MAP_IDS)[number], string> = {
 export function isBaseMapId(v: unknown): v is BaseMapId {
   return v === 'off' || (BASE_MAP_IDS as readonly string[]).includes(v as string)
 }
+
+/** Tono del fondo que cada mapa base deja bajo los overlays vectoriales. */
+export type MapTone = 'dark' | 'light'
+
+export const BASE_MAP_TONES: Record<BaseMapId, MapTone> = {
+  'osm': 'light',
+  'carto-voyager': 'light',
+  'carto-positron': 'light',
+  'carto-dark': 'dark',
+  'off': 'dark', // radar sobre negro
+}
+
+export function baseMapTone(id: BaseMapId): MapTone {
+  return BASE_MAP_TONES[id]
+}
+
+/**
+ * Tono EFECTIVO del fondo: el satélite (IR/visible) se pinta encima del mapa
+ * base y lo tapa casi por completo, así que con él activo el fondo es oscuro
+ * aunque el mapa base sea claro (#20, punto 5).
+ */
+export function effectiveMapTone(id: BaseMapId, satelliteOn: boolean): MapTone {
+  return satelliteOn ? 'dark' : baseMapTone(id)
+}

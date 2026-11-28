@@ -14,7 +14,7 @@ import { circular } from 'ol/geom/Polygon'
 import { apply as applyTransform } from 'ol/transform'
 import type { CoverageSite } from './coverage-rings-layer'
 
-const MASK_FILL = 'rgba(15, 23, 42, 0.1)'
+import { DARK_OVERLAY_THEME } from '#shared/overlay-theme'
 const CIRCLE_POINTS = 96
 
 /**
@@ -48,6 +48,7 @@ export class CoverageMaskLayer extends Layer {
   private readonly canvas = document.createElement('canvas')
   private readonly ctx = this.canvas.getContext('2d')
   private circles: number[][][] = []
+  private fill = DARK_OVERLAY_THEME.maskFill
 
   constructor(opts: CoverageMaskLayerOptions) {
     super({ zIndex: opts.zIndex, visible: opts.visible })
@@ -56,6 +57,13 @@ export class CoverageMaskLayer extends Layer {
     this.canvas.style.top = '0'
     this.canvas.style.pointerEvents = 'none'
     this.canvas.classList.add('coverage-mask-canvas') // hook de e2e
+  }
+
+  /** color de la máscara (tema de overlays, #20) */
+  setFill(fill: string): void {
+    if (fill === this.fill) return
+    this.fill = fill
+    this.changed()
   }
 
   setCircles(circles: number[][][]): void {
@@ -81,7 +89,7 @@ export class CoverageMaskLayer extends Layer {
     if (!ctx) return this.canvas
 
     ctx.clearRect(0, 0, width, height)
-    ctx.fillStyle = MASK_FILL
+    ctx.fillStyle = this.fill
     ctx.fillRect(0, 0, width, height)
 
     ctx.globalCompositeOperation = 'destination-out'

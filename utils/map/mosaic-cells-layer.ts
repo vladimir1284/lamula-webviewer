@@ -17,10 +17,10 @@ import Fill from 'ol/style/Fill'
 import Stroke from 'ol/style/Stroke'
 import Style from 'ol/style/Style'
 import Text from 'ol/style/Text'
+import type { OverlayTheme } from '#shared/overlay-theme'
+import { DARK_OVERLAY_THEME } from '#shared/overlay-theme'
 import { cellIcon, dbzToRadius } from './phenomena-layer'
 import { mosaicCellId, siteColor } from '../overlay/mosaic-cells'
-
-const HALO_WHITE = '#ffffff'
 
 /** una feature Point por celda, SIN deduplicar entre sitios (decisión explícita) */
 export function buildMosaicCellFeatures(
@@ -50,25 +50,28 @@ export function buildMosaicCellFeatures(
 const styleCache = new Map<string, Style>()
 
 /** styleFunction de la VectorLayer de celdas del mosaico */
-export function mosaicCellStyle(feature: { get(key: string): unknown }): Style {
+export function mosaicCellStyle(
+  feature: { get(key: string): unknown },
+  theme: OverlayTheme = DARK_OVERLAY_THEME,
+): Style {
   const dbzMax = feature.get('dbzMax') as number | null
   const color = feature.get('color') as string
   const selected = feature.get('selected') === true
   const cellId = feature.get('cellId') as string
   const radiusKey = Math.round(dbzToRadius(dbzMax))
-  const key = `${cellId}|${color}|${selected}|${radiusKey}`
+  const key = `${theme.tone}|${cellId}|${color}|${selected}|${radiusKey}`
   let style = styleCache.get(key)
   if (!style) {
     style = new Style({
       // mismo zIndex que el marker de celda del viewer de un solo radar:
       // gana el declutter frente a cualquier otra imagen cercana
       zIndex: 10,
-      image: cellIcon(radiusKey, selected),
+      image: cellIcon(radiusKey, selected, theme),
       text: new Text({
         text: cellId,
         font: 'bold 11px ui-monospace, monospace',
         fill: new Fill({ color }),
-        stroke: new Stroke({ color: HALO_WHITE, width: 3 }),
+        stroke: new Stroke({ color: theme.labelHalo, width: 3 }),
         offsetY: -14,
       }),
     })

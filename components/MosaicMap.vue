@@ -28,9 +28,11 @@ import { fromLonLat, toLonLat } from 'ol/proj'
 import GeoTIFF from 'ol/source/GeoTIFF'
 import type TileSource from 'ol/source/Tile'
 import VectorSource from 'ol/source/Vector'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import 'ol/ol.css'
 import type { BaseMapId } from '#shared/basemaps'
+import { effectiveMapTone } from '#shared/basemaps'
+import { overlayTheme } from '#shared/overlay-theme'
 import type { MosaicRasterMeta, Phenomenon, WindGridFile } from '#shared/contract'
 import type { RasterProductDef } from '#shared/products'
 import type { CursorSample } from '../utils/map/cursor'
@@ -94,6 +96,16 @@ let map: Map | undefined
 let baseLayer: TileLayer<TileSource> | undefined
 let labelsLayer: TileLayer<TileSource> | undefined
 let coverageMaskLayer: CoverageMaskLayer | undefined
+
+function applyTheme(): void {
+  coverageMaskLayer?.setFill(theme.value.maskFill)
+  windLayer?.setStroke(theme.value.windStroke)
+  coverageCenterLayer?.changed()
+  cellsLayer?.changed()
+}
+
+// tema de overlays según el tono efectivo del fondo (#20): el satélite oscurece
+const theme = computed(() => overlayTheme(effectiveMapTone(props.baseMap, props.satEnabled)))
 let coverageCenterLayer: VectorLayer<VectorSource> | undefined
 let cellsLayer: VectorLayer<VectorSource> | undefined
 let satelliteLayer: ReturnType<typeof createSatelliteLayer> | undefined
@@ -240,7 +252,7 @@ onMounted(() => {
         source: coverageCenterSource,
         zIndex: 11,
         visible: props.showCoverage,
-        style: f => coverageCenterStyle(f as never),
+        style: f => coverageCenterStyle(f as never, theme.value),
       })),
       labelsLayer,
       (lightningLayer = new LightningLayer({ zIndex: 19 })),
@@ -251,11 +263,13 @@ onMounted(() => {
         // radar (RadarMap.vue): con decenas de celdas de varios sitios, el
         // declutter sacrifica labels solapados antes que markers
         declutter: true,
-        style: f => mosaicCellStyle(f as never),
+        style: f => mosaicCellStyle(f as never, theme.value),
       })),
     ],
     view: new View({ center: fromLonLat(domainCenter()), zoom: 6 }),
   })
+
+  applyTheme()
 
   map.on('pointermove', (evt) => {
     if (evt.dragging) {
@@ -307,6 +321,7 @@ watch(() => props.selectedCell, updateCells)
 watch(() => [props.raster?.r2_key, props.productDef?.code], () => updateRasterLayer())
 watch(() => props.opacity, (opacity) => rasterLayer?.setOpacity(opacity))
 watch(() => props.baseMap, updateBaseMap)
+watch(theme, applyTheme)
 watch(() => props.showCoverage, (show) => {
   coverageMaskLayer?.setVisible(show)
   coverageCenterLayer?.setVisible(show)

@@ -24,9 +24,11 @@ import type TileSource from 'ol/source/Tile'
 import VectorSource from 'ol/source/Vector'
 import Fill from 'ol/style/Fill'
 import Style from 'ol/style/Style'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import 'ol/ol.css'
 import type { BaseMapId } from '#shared/basemaps'
+import { effectiveMapTone } from '#shared/basemaps'
+import { overlayTheme } from '#shared/overlay-theme'
 import type { Phenomenon, Radar, RasterMeta, WindGridFile } from '#shared/contract'
 import type { RasterProductDef } from '#shared/products'
 import Collection from 'ol/Collection'
@@ -159,6 +161,21 @@ let lightningLayer: LightningLayer | undefined
 const coverageSource = new VectorSource()
 const phenomenaSource = new VectorSource()
 let phenomenaLayer: VectorLayer<VectorSource> | undefined
+let annotationLayer: VectorLayer<VectorSource> | undefined
+
+// tema de overlays según el tono efectivo del fondo (#20): el satélite oscurece
+const theme = computed(() => overlayTheme(effectiveMapTone(props.baseMap, props.satEnabled)))
+
+function applyTheme(): void {
+  coverageLayer?.setStyle(coverageStyle())
+  windLayer?.setStroke(theme.value.windStroke)
+  phenomenaLayer?.changed()
+  annotationLayer?.changed()
+}
+
+function coverageStyle(): Style {
+  return new Style({ fill: new Fill({ color: theme.value.maskFill }) })
+}
 const annotationSource = new VectorSource()
 let drawInteraction: Draw | undefined
 let modifyInteraction: Modify | undefined
@@ -519,9 +536,7 @@ onMounted(() => {
         source: coverageSource,
         zIndex: 10,
         visible: props.showCoverage,
-        style: new Style({
-          fill: new Fill({ color: 'rgba(15, 23, 42, 0.1)' }),
-        }),
+        style: coverageStyle(),
       })),
       // sobre raster (5) y máscara de cobertura (10) — el viento cubre ±6°,
       // más allá del alcance del radar —, bajo fenómenos (20). Seed fijo:
@@ -538,21 +553,23 @@ onMounted(() => {
         // labels de cell_id con 100+ celdas: declutter sacrifica labels
         // solapados antes que markers
         declutter: true,
-        style: overlayStyle,
+        style: f => overlayStyle(f, theme.value),
       })),
       // anotaciones del usuario por encima de todo (F7.2): son su lectura de
       // la escena, nada del dato las puede tapar
-      new VectorLayer({
+      (annotationLayer = new VectorLayer({
         source: annotationSource,
         zIndex: 21,
-        style: annotationStyle,
-      }),
+        style: f => annotationStyle(f, theme.value),
+      })),
     ],
     view: new View({
       center: fromLonLat([props.radar.lon, props.radar.lat]),
       zoom: 8,
     }),
   })
+
+  applyTheme()
 
   map.on('pointermove', (evt) => {
     if (evt.dragging) {
@@ -705,6 +722,7 @@ watch(() => props.opacity, (o) => {
   pool?.setOpacity(o)
 })
 watch(() => props.baseMap, updateBaseMap)
+watch(theme, applyTheme)
 watch(() => props.showCoverage, v => coverageLayer?.setVisible(v))
 
 watch(
