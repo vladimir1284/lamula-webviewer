@@ -54,6 +54,8 @@ import { interpolatedPaletteStyle, rasterStyle } from '../utils/map/raster-style
 import { LightningLayer } from '../utils/map/lightning-layer'
 import { createSatelliteLayer, setSatelliteTime, setSatelliteVariant, type SatVariant } from '../utils/map/satellite-layer'
 import { WindParticleLayer } from '../utils/map/wind-layer'
+import type { RangeUnits } from '../utils/map/reference-geometry'
+import { buildGridFeatures, buildRadialFeatures, buildRingFeatures, createReferenceLayer } from '../utils/map/reference-layer'
 import type { NormalizedStrike } from '../utils/overlay/lightning-join'
 import type { MapCaptureHandle } from '../utils/export/types'
 
@@ -105,7 +107,22 @@ const props = withDefaults(defineProps<{
    * >1 = remuestrea el nivel crudo a una grilla más gruesa antes del mismo
    * lerp — radio de curvatura mayor. Sin efecto si `smooth` es false. */
   smoothRadius?: number
+  /** overlays de referencia (#21): on/off, espaciado (nm o km según `units`) */
+  showRings?: boolean
+  showRadials?: boolean
+  showGrid?: boolean
+  ringsStep?: number
+  radialsStep?: number
+  gridStep?: number
+  units?: RangeUnits
 }>(), {
+  showRings: false,
+  showRadials: false,
+  showGrid: false,
+  ringsStep: 50,
+  radialsStep: 30,
+  gridStep: 1,
+  units: 'si',
   baseMap: 'osm',
   showCoverage: true,
   smooth: false,
@@ -162,6 +179,12 @@ const coverageSource = new VectorSource()
 const phenomenaSource = new VectorSource()
 let phenomenaLayer: VectorLayer<VectorSource> | undefined
 let annotationLayer: VectorLayer<VectorSource> | undefined
+let ringsLayer: VectorLayer<VectorSource> | undefined
+let radialsLayer: VectorLayer<VectorSource> | undefined
+let gridLayer: VectorLayer<VectorSource> | undefined
+const ringsSource = new VectorSource()
+const radialsSource = new VectorSource()
+const gridSource = new VectorSource()
 
 // tema de overlays según el tono efectivo del fondo (#20): el satélite oscurece
 const theme = computed(() => overlayTheme(effectiveMapTone(props.baseMap, props.satEnabled)))
@@ -171,6 +194,21 @@ function applyTheme(): void {
   windLayer?.setStroke(theme.value.windStroke)
   phenomenaLayer?.changed()
   annotationLayer?.changed()
+  ringsLayer?.changed()
+  radialsLayer?.changed()
+  gridLayer?.changed()
+}
+
+// ── Overlays de referencia (#21): geometría fija por sitio y alcance ─────
+function updateReference() {
+  const { lon, lat } = props.radar
+  const range = coverageRadiusM()
+  ringsSource.clear()
+  radialsSource.clear()
+  gridSource.clear()
+  if (props.showRings) ringsSource.addFeatures(buildRingFeatures(lon, lat, range, props.ringsStep, props.units))
+  if (props.showRadials) radialsSource.addFeatures(buildRadialFeatures(lon, lat, range, props.radialsStep))
+  if (props.showGrid) gridSource.addFeatures(buildGridFeatures(lon, lat, range, props.gridStep))
 }
 
 function coverageStyle(): Style {
@@ -285,6 +323,7 @@ function updateCoverage() {
   ]
   const mask = new Polygon([worldExtent, circleCoords[0]])
   coverageSource.addFeature(new Feature(mask))
+  updateReference()
 }
 
 // ── Overlay de fenómenos (F4) ────────────────────────────────────────────
@@ -542,6 +581,10 @@ onMounted(() => {
       // más allá del alcance del radar —, bajo fenómenos (20). Seed fijo:
       // trayectorias deterministas (e2e) sin costo en prod.
       (windLayer = new WindParticleLayer({ zIndex: 15, seed: 1 })),
+      // referencia geométrica (#21): sobre viento, bajo labels (18) y fenómenos (20)
+      (gridLayer = createReferenceLayer(gridSource, () => theme.value, true)),
+      (radialsLayer = createReferenceLayer(radialsSource, () => theme.value, true)),
+      (ringsLayer = createReferenceLayer(ringsSource, () => theme.value, true)),
       // nombres del mapa base por encima de todo excepto fenómenos (20)
       labelsLayer,
       // destellos sobre los labels (19) — transitorios, no tapan nombres;
@@ -723,6 +766,10 @@ watch(() => props.opacity, (o) => {
 })
 watch(() => props.baseMap, updateBaseMap)
 watch(theme, applyTheme)
+watch(
+  () => [props.showRings, props.showRadials, props.showGrid, props.ringsStep, props.radialsStep, props.gridStep, props.units],
+  updateReference,
+)
 watch(() => props.showCoverage, v => coverageLayer?.setVisible(v))
 
 watch(

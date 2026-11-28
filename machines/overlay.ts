@@ -37,11 +37,12 @@ import { nearestWithin, WIND_JOIN_TOLERANCE_S } from '../utils/overlay/join'
 import type { NormalizedStrike, ObservationWindow } from '../utils/overlay/lightning-join'
 import { bucketsInWindow, observationWindow, strikesInWindow } from '../utils/overlay/lightning-join'
 
-export const OVERLAY_LAYERS = ['cells', 'meso', 'trackPast', 'trackFuture', 'wind', 'lightning'] as const
+export const OVERLAY_LAYERS = ['cells', 'meso', 'trackPast', 'trackFuture', 'wind', 'lightning', 'rings', 'radials', 'grid'] as const
 export type OverlayLayerId = (typeof OVERLAY_LAYERS)[number]
 
 /** subconjunto de layers que se pinta con filas de fenómenos — 'wind' y
- * 'lightning' NO disparan ese fetch (tienen región e índice propios) */
+ * 'lightning' NO disparan ese fetch (tienen región e índice propios); 'rings',
+ * 'radials' y 'grid' (#21) son geometría pura: no piden ningún dato */
 export const PHENOMENA_LAYERS: readonly OverlayLayerId[] = ['cells', 'meso', 'trackPast', 'trackFuture']
 
 export const PANELS = ['cells', 'trend', 'vwp'] as const

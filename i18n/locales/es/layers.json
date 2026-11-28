@@ -79,6 +79,13 @@
       "annotations": "Anotar el mapa",
       "export": "Exportar imagen del mapa",
       "feedback": "Dejar opinión / Sugerencia"
+    },
+    "reference": {
+      "legend": "Referencia",
+      "rings": "Anillos de rango",
+      "radials": "Radiales de azimut",
+      "grid": "Retícula lat/lon",
+      "step": "Cada"
     }
   }
 }
