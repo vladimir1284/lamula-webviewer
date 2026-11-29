@@ -13,6 +13,8 @@ import { BASE_MAP_IDS } from '#shared/basemaps'
 import type { WindLevel } from '#shared/contract'
 import { WIND_LEVELS } from '#shared/contract'
 import type { OverlayLayerId, PanelId } from '../machines/overlay'
+import { GRID_STEPS, RADIAL_STEPS, RING_STEPS, unitLabel } from '../utils/map/reference-geometry'
+import type { RangeUnits } from '../utils/map/reference-geometry'
 
 const { t } = useI18n()
 
@@ -45,8 +47,15 @@ const props = withDefaults(defineProps<{
   /** en 'mosaic' solo se honra 'cells' (ver MOSAIC_LAYERS) */
   layers: OverlayLayerId[]
   windLevel?: WindLevel
+  /** Plano demo (lamula-jobs): sin viento ni rayos (no hay GFS/GLM archivados) y sin feedback (no hay base de feedback) */
+  demo?: boolean
   windInfo?: string | null
   lightningInfo?: string | null
+  /** overlays de referencia (#21): unidades y espaciados vigentes */
+  units?: RangeUnits
+  ringsStep?: number
+  radialsStep?: number
+  gridStep?: number
   overlayJoinInfo?: string | null
   availableDays: string[]
   day: string
@@ -61,8 +70,13 @@ const props = withDefaults(defineProps<{
   satOpacity: 0.6,
   satTimeLabel: null,
   windLevel: '10m',
+  demo: false,
   windInfo: null,
   lightningInfo: null,
+  units: 'imperial',
+  ringsStep: 50,
+  radialsStep: 30,
+  gridStep: 1,
   overlayJoinInfo: null,
   unreadFeedbackCount: 0,
 })
@@ -70,6 +84,15 @@ const props = withDefaults(defineProps<{
 /** la vista de mosaico no tiene satélite/viento/rayos/tendencia/VWP/
  * anotaciones/export/feedback ni suavizado del raster (MosaicMap.vue) */
 const isRadar = computed(() => props.variant === 'radar')
+
+/** capas Natural Earth (#22): solo toggle, sin espaciado */
+const geoRows = ['coast', 'borders', 'rivers'] as const
+
+const referenceRows = computed(() => [
+  { id: 'rings' as const, value: props.ringsStep, options: RING_STEPS as readonly number[], suffix: ` ${unitLabel(props.units)}` },
+  { id: 'radials' as const, value: props.radialsStep, options: RADIAL_STEPS as readonly number[], suffix: '°' },
+  { id: 'grid' as const, value: props.gridStep, options: GRID_STEPS as readonly number[], suffix: '°' },
+])
 
 const emit = defineEmits<{
   'select-base': [event: Event]
@@ -82,6 +105,7 @@ const emit = defineEmits<{
   'sat-opacity-input': [event: Event]
   'toggle-layer': [layer: OverlayLayerId]
   'select-wind-level': [event: Event]
+  'select-reference-step': [kind: 'rings' | 'radials' | 'grid', value: number]
   'select-day': [day: string]
   'open-panel': [panel: PanelId]
   'open-prefs': []
@@ -147,7 +171,7 @@ function openAnnotations() {
 
     <div class="hidden md:flex md:flex-col md:items-end md:gap-2">
       <button
-        v-if="isRadar"
+        v-if="isRadar && !demo"
         type="button"
         data-testid="feedback-pill"
         class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 py-1.5 pl-4 pr-3 text-sm font-bold shadow-lg hover:bg-slate-800"
@@ -191,6 +215,7 @@ function openAnnotations() {
       </label>
 
       <label
+        v-if="!demo"
         class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 py-2.5 pl-4 pr-11 text-right text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
       >
         <span class="whitespace-nowrap">{{ t('layers.pills.wind') }}</span>
@@ -205,6 +230,7 @@ function openAnnotations() {
       </label>
 
       <label
+        v-if="!demo"
         class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 py-2.5 pl-4 pr-11 text-right text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
       >
         <span class="whitespace-nowrap">{{ t('layers.pills.lightning') }}</span>
@@ -423,7 +449,7 @@ function openAnnotations() {
         </p>
       </fieldset>
 
-      <fieldset class="rounded bg-slate-800 p-3">
+      <fieldset v-if="!demo" class="rounded bg-slate-800 p-3">
         <label class="flex min-h-11 cursor-pointer items-center justify-between md:min-h-0" :class="{ 'font-bold': layers.includes('wind') }">
           <span class="flex items-center gap-2"><LayerIcon kind="wind" class="h-5 w-5" />{{ t('layers.wind.title') }}<template v-if="layers.includes('wind')"> ({{ t(`layers.wind.levels.${windLevel}`) }})</template></span>
           <input
@@ -460,7 +486,7 @@ function openAnnotations() {
         </template>
       </fieldset>
 
-      <fieldset class="rounded bg-slate-800 p-3">
+      <fieldset v-if="!demo" class="rounded bg-slate-800 p-3">
         <label class="flex min-h-11 cursor-pointer items-center justify-between md:min-h-0" :class="{ 'font-bold': layers.includes('lightning') }">
           <span class="flex items-center gap-2"><LayerIcon kind="lightning" class="h-5 w-5" />{{ t('layers.lightning.title') }}</span>
           <input
@@ -482,6 +508,46 @@ function openAnnotations() {
             {{ t('layers.lightning.hiddenDuringAnimation') }}
           </p>
         </template>
+      </fieldset>
+
+      <fieldset v-if="isRadar" class="rounded bg-slate-800 p-3" data-testid="reference-fieldset">
+        <legend class="px-1 text-slate-400">{{ t('layers.reference.legend') }}</legend>
+        <label
+          v-for="g in geoRows"
+          :key="g"
+          class="flex min-h-11 cursor-pointer items-center justify-between py-1 md:min-h-0"
+          :class="{ 'font-bold': layers.includes(g) }"
+        >
+          <span>{{ t(`layers.reference.${g}`) }}</span>
+          <input
+            type="checkbox"
+            :data-testid="`layer-toggle-${g}`"
+            :checked="layers.includes(g)"
+            @change="emit('toggle-layer', g)"
+          >
+        </label>
+        <div v-for="row in referenceRows" :key="row.id" class="py-1">
+          <label class="flex min-h-11 cursor-pointer items-center justify-between md:min-h-0" :class="{ 'font-bold': layers.includes(row.id) }">
+            <span>{{ t(`layers.reference.${row.id}`) }}</span>
+            <input
+              type="checkbox"
+              :data-testid="`layer-toggle-${row.id}`"
+              :checked="layers.includes(row.id)"
+              @change="emit('toggle-layer', row.id)"
+            >
+          </label>
+          <label v-if="layers.includes(row.id)" class="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs text-slate-400 md:min-h-0">
+            <span>{{ t('layers.reference.step') }}</span>
+            <select
+              :data-testid="`reference-step-${row.id}`"
+              class="rounded border border-slate-500 bg-slate-900 px-2 py-1 text-slate-100"
+              :value="row.value"
+              @change="emit('select-reference-step', row.id, Number(($event.target as HTMLSelectElement).value))"
+            >
+              <option v-for="o in row.options" :key="o" :value="o">{{ o }}{{ row.suffix }}</option>
+            </select>
+          </label>
+        </div>
       </fieldset>
 
       <fieldset v-if="isRadar" class="rounded bg-slate-800 p-3">
@@ -544,7 +610,7 @@ function openAnnotations() {
             {{ t('layers.prefs.export') }}
           </button>
           <button
-            v-if="isRadar"
+            v-if="isRadar && !demo"
             type="button"
             data-testid="menu-feedback-open"
             class="flex min-h-11 w-full items-center justify-between rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"

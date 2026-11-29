@@ -79,6 +79,16 @@
       "annotations": "Annotate the map",
       "export": "Export map image",
       "feedback": "Leave feedback / Suggestion"
+    },
+    "reference": {
+      "legend": "Reference",
+      "rings": "Range rings",
+      "radials": "Azimuth radials",
+      "grid": "Lat/lon grid",
+      "step": "Every",
+      "coast": "Coastline",
+      "borders": "Borders",
+      "rivers": "Rivers"
     }
   }
 }

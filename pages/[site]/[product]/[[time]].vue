@@ -18,6 +18,9 @@ import { zLightningBucketFile, zWindGridFile } from '#shared/contract'
 import { rasterProductDef } from '#shared/products'
 import { loadAnnotations, saveAnnotations } from '../../../composables/useAnnotations'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../composables/useViewerPrefs'
+import type { ReferenceSpacing } from '../../../composables/useReferenceSpacing'
+import { loadSpacing, saveSpacing } from '../../../composables/useReferenceSpacing'
+import { REFERENCE_DEFAULTS } from '../../../utils/map/reference-geometry'
 import { annotationMachine, annotationsOf } from '../../../machines/annotation'
 import { animationMachine } from '../../../machines/animation'
 import { feedbackMachine } from '../../../machines/feedback'
@@ -59,6 +62,8 @@ definePageMeta({
 
 const route = useRoute()
 const { t } = useI18n()
+const demoJob = !!useRuntimeConfig().public.demoJob
+const casosOnly = !!useRuntimeConfig().public.casosOnly
 const prefsDialog = ref<{ open: () => void }>()
 const timelineMenu = ref<{ open: () => void }>()
 const exportDialog = ref<{ open: () => void }>()
@@ -551,6 +556,8 @@ const annotationTool = computed<AnnotationKind | null>(() =>
 )
 
 onMounted(() => {
+  // casos: datos fijos, nada que seguir
+  if (casosOnly) send({ type: 'SET_LIVE_REFRESH', value: false })
   // localStorage no existe en SSR: la colección entra tras montar, igual que
   // las prefs de display
   annotationSend({ type: 'LOADED', bySite: loadAnnotations() })
@@ -571,6 +578,7 @@ const { snapshot: feedbackSnapshot, send: feedbackSend } = useActor(feedbackMach
 const feedbackCtx = computed(() => feedbackSnapshot.value.context)
 
 onMounted(() => {
+  if (demoJob) return // plano demo: sin base de feedback
   feedbackSend({ type: 'FETCH_MINE' })
 
   const nudgeInterval = setInterval(() => {
@@ -752,6 +760,21 @@ function onToggleLayer(layer: OverlayLayerId) {
   send({ type: 'TOGGLE_LAYER', layer })
 }
 
+// espaciados de los overlays de referencia (#21): pref local en clave propia;
+// SSR usa los defaults y el cliente carga lo guardado al montar
+const refSpacing = ref<ReferenceSpacing>({
+  ringStep: REFERENCE_DEFAULTS.ringStep,
+  radialStep: REFERENCE_DEFAULTS.radialStep,
+  gridStep: REFERENCE_DEFAULTS.gridStep,
+})
+onMounted(() => {
+  refSpacing.value = loadSpacing()
+})
+function onSelectReferenceStep(kind: 'rings' | 'radials' | 'grid', value: number) {
+  const key = kind === 'rings' ? 'ringStep' : kind === 'radials' ? 'radialStep' : 'gridStep'
+  refSpacing.value = saveSpacing({ [key]: value })
+}
+
 function onSelectWindLevel(event: Event) {
   send({ type: 'SELECT_WIND_LEVEL', level: (event.target as HTMLSelectElement).value as WindLevel })
 }
@@ -865,6 +888,7 @@ function onSatOpacityInput(event: Event) {
         :units="ctx.units"
         :base="ctx.base"
         :sat-enabled="ctx.sat"
+        :natural-earth="['coast', 'borders', 'rivers'].some(l => ctx.layers.includes(l as never))"
         :frame-times="animFrameTimes"
       />
 
@@ -923,6 +947,16 @@ function onSatOpacityInput(event: Event) {
           :lightning-strikes="lightningStrikesShown"
           :smooth="ctx.smooth"
           :smooth-radius="ctx.smoothRadius"
+          :show-coast="ctx.layers.includes('coast')"
+          :show-borders="ctx.layers.includes('borders')"
+          :show-rivers="ctx.layers.includes('rivers')"
+          :show-rings="ctx.layers.includes('rings')"
+          :show-radials="ctx.layers.includes('radials')"
+          :show-grid="ctx.layers.includes('grid')"
+          :rings-step="refSpacing.ringStep"
+          :radials-step="refSpacing.radialStep"
+          :grid-step="refSpacing.gridStep"
+          :units="ctx.units"
           :annotations="siteAnnotations"
           :annotation-tool="annotationTool"
           :annotation-color="annotationCtx.color"
@@ -949,6 +983,9 @@ function onSatOpacityInput(event: Event) {
           <span class="text-sm font-bold tracking-wide text-slate-100">LAMULA<sup class="text-[0.6em]">™</sup> WebViewer</span>
         </div>
       </div>
+
+      <!-- plano demo: etiqueta fija «no oficial NWS» (D19, puerta de F4) -->
+      <NotOfficialBadge v-if="demoJob" />
 
       <!-- identidad + estado del raster activo (D36): reemplaza el header fijo
            + el primer bloque del aside izquierdo -->
@@ -1022,7 +1059,8 @@ function onSatOpacityInput(event: Event) {
             :can-next="canStepNext"
             :clock="ctx.clock"
             :playing="animPlaying"
-            :live-refresh="ctx.liveRefresh"
+            :live-refresh="ctx.liveRefresh && !casosOnly"
+            :hide-live="casosOnly"
             @select="onTimelineSelect"
             @step="onTimelineStep"
             @toggle="onToggleAnimation"
@@ -1067,6 +1105,7 @@ function onSatOpacityInput(event: Event) {
          mobile sigue siendo overlay full-screen (sin lugar para correr el
          mapa en una pantalla angosta). -->
     <LayersMenu
+      :demo="demoJob"
       :base="ctx.base"
       :panel-open="!!ctx.panel"
       :has-palette="!!productDef"
@@ -1082,11 +1121,16 @@ function onSatOpacityInput(event: Event) {
       :layers="ctx.layers"
       :wind-level="ctx.windLevel"
       :wind-info="windInfo"
+      :units="ctx.units"
+      :rings-step="refSpacing.ringStep"
+      :radials-step="refSpacing.radialStep"
+      :grid-step="refSpacing.gridStep"
       :lightning-info="lightningInfo"
       :overlay-join-info="overlayJoinInfo"
       :available-days="availableDays"
       :day="ctx.day"
       :unread-feedback-count="feedbackCtx.unreadCount"
+      @select-reference-step="onSelectReferenceStep"
       @select-base="onSelectBase"
       @opacity-input="onOpacityInput"
       @toggle-smooth="onToggleSmooth"

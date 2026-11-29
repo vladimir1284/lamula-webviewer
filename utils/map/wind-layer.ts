@@ -10,6 +10,7 @@
 // sale gratis. En cambio de vista (pan/zoom/rotate) se limpia y resiembra —
 // comportamiento earth.nullschool: sin resembrado las estelas se "estiran".
 import type { WindGridFile } from '#shared/contract'
+import { LIGHT_OVERLAY_THEME } from '#shared/overlay-theme'
 import type { FrameState } from 'ol/Map'
 import { apply as applyTransform } from 'ol/transform'
 import Layer from 'ol/layer/Layer'
@@ -21,7 +22,6 @@ import { fromLonLat3857 } from './mercator'
 const PARTICLES_PER_PX2 = 1 / 15_000
 const MIN_PARTICLES = 400
 const MAX_PARTICLES = 3000
-const STROKE = 'rgba(15, 23, 42, 0.85)' // slate-900: legible sobre OSM y raster
 const LINE_WIDTH = 1.4
 const MAX_DT_S = 0.05 // tab en background / hipo de rAF: no teletransportar
 
@@ -38,6 +38,7 @@ export class WindParticleLayer extends Layer {
   private grid: WindGridFile | null = null
   private particles: WindParticles | null = null
   private paused = false
+  private stroke: string = LIGHT_OVERLAY_THEME.windStroke
   private lastTime: number | null = null
   private rafId: number | null = null
   /** avance lógico por frame cuando manda el driver del export (F7.3) */
@@ -52,6 +53,11 @@ export class WindParticleLayer extends Layer {
   private readonly onVisibility = () => {
     if (document.hidden) this.stopLoop()
     else this.scheduleTick()
+  }
+
+  /** color de las partículas según el tono del fondo (#20); las estelas viejas se desvanecen solas */
+  setStroke(stroke: string): void {
+    this.stroke = stroke
   }
 
   constructor(opts: WindLayerOptions) {
@@ -242,7 +248,7 @@ export class WindParticleLayer extends Layer {
     ctx.fillRect(0, 0, width, height)
     ctx.globalCompositeOperation = 'source-over'
 
-    ctx.strokeStyle = STROKE
+    ctx.strokeStyle = this.stroke
     ctx.lineWidth = LINE_WIDTH
     ctx.lineCap = 'round'
     ctx.beginPath()
