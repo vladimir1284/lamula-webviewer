@@ -18,6 +18,9 @@ import { zLightningBucketFile, zWindGridFile } from '#shared/contract'
 import { rasterProductDef } from '#shared/products'
 import { loadAnnotations, saveAnnotations } from '../../../composables/useAnnotations'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../composables/useViewerPrefs'
+import type { ReferenceSpacing } from '../../../composables/useReferenceSpacing'
+import { loadSpacing, saveSpacing } from '../../../composables/useReferenceSpacing'
+import { REFERENCE_DEFAULTS } from '../../../utils/map/reference-geometry'
 import { annotationMachine, annotationsOf } from '../../../machines/annotation'
 import { animationMachine } from '../../../machines/animation'
 import { feedbackMachine } from '../../../machines/feedback'
@@ -757,6 +760,21 @@ function onToggleLayer(layer: OverlayLayerId) {
   send({ type: 'TOGGLE_LAYER', layer })
 }
 
+// espaciados de los overlays de referencia (#21): pref local en clave propia;
+// SSR usa los defaults y el cliente carga lo guardado al montar
+const refSpacing = ref<ReferenceSpacing>({
+  ringStep: REFERENCE_DEFAULTS.ringStep,
+  radialStep: REFERENCE_DEFAULTS.radialStep,
+  gridStep: REFERENCE_DEFAULTS.gridStep,
+})
+onMounted(() => {
+  refSpacing.value = loadSpacing()
+})
+function onSelectReferenceStep(kind: 'rings' | 'radials' | 'grid', value: number) {
+  const key = kind === 'rings' ? 'ringStep' : kind === 'radials' ? 'radialStep' : 'gridStep'
+  refSpacing.value = saveSpacing({ [key]: value })
+}
+
 function onSelectWindLevel(event: Event) {
   send({ type: 'SELECT_WIND_LEVEL', level: (event.target as HTMLSelectElement).value as WindLevel })
 }
@@ -928,6 +946,13 @@ function onSatOpacityInput(event: Event) {
           :lightning-strikes="lightningStrikesShown"
           :smooth="ctx.smooth"
           :smooth-radius="ctx.smoothRadius"
+          :show-rings="ctx.layers.includes('rings')"
+          :show-radials="ctx.layers.includes('radials')"
+          :show-grid="ctx.layers.includes('grid')"
+          :rings-step="refSpacing.ringStep"
+          :radials-step="refSpacing.radialStep"
+          :grid-step="refSpacing.gridStep"
+          :units="ctx.units"
           :annotations="siteAnnotations"
           :annotation-tool="annotationTool"
           :annotation-color="annotationCtx.color"
@@ -1092,11 +1117,16 @@ function onSatOpacityInput(event: Event) {
       :layers="ctx.layers"
       :wind-level="ctx.windLevel"
       :wind-info="windInfo"
+      :units="ctx.units"
+      :rings-step="refSpacing.ringStep"
+      :radials-step="refSpacing.radialStep"
+      :grid-step="refSpacing.gridStep"
       :lightning-info="lightningInfo"
       :overlay-join-info="overlayJoinInfo"
       :available-days="availableDays"
       :day="ctx.day"
       :unread-feedback-count="feedbackCtx.unreadCount"
+      @select-reference-step="onSelectReferenceStep"
       @select-base="onSelectBase"
       @opacity-input="onOpacityInput"
       @toggle-smooth="onToggleSmooth"

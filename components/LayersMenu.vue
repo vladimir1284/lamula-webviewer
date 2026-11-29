@@ -13,6 +13,8 @@ import { BASE_MAP_IDS } from '#shared/basemaps'
 import type { WindLevel } from '#shared/contract'
 import { WIND_LEVELS } from '#shared/contract'
 import type { OverlayLayerId, PanelId } from '../machines/overlay'
+import { GRID_STEPS, RADIAL_STEPS, RING_STEPS, unitLabel } from '../utils/map/reference-geometry'
+import type { RangeUnits } from '../utils/map/reference-geometry'
 
 const { t } = useI18n()
 
@@ -49,6 +51,11 @@ const props = withDefaults(defineProps<{
   demo?: boolean
   windInfo?: string | null
   lightningInfo?: string | null
+  /** overlays de referencia (#21): unidades y espaciados vigentes */
+  units?: RangeUnits
+  ringsStep?: number
+  radialsStep?: number
+  gridStep?: number
   overlayJoinInfo?: string | null
   availableDays: string[]
   day: string
@@ -66,6 +73,10 @@ const props = withDefaults(defineProps<{
   demo: false,
   windInfo: null,
   lightningInfo: null,
+  units: 'imperial',
+  ringsStep: 50,
+  radialsStep: 30,
+  gridStep: 1,
   overlayJoinInfo: null,
   unreadFeedbackCount: 0,
 })
@@ -73,6 +84,12 @@ const props = withDefaults(defineProps<{
 /** la vista de mosaico no tiene satélite/viento/rayos/tendencia/VWP/
  * anotaciones/export/feedback ni suavizado del raster (MosaicMap.vue) */
 const isRadar = computed(() => props.variant === 'radar')
+
+const referenceRows = computed(() => [
+  { id: 'rings' as const, value: props.ringsStep, options: RING_STEPS as readonly number[], suffix: ` ${unitLabel(props.units)}` },
+  { id: 'radials' as const, value: props.radialsStep, options: RADIAL_STEPS as readonly number[], suffix: '°' },
+  { id: 'grid' as const, value: props.gridStep, options: GRID_STEPS as readonly number[], suffix: '°' },
+])
 
 const emit = defineEmits<{
   'select-base': [event: Event]
@@ -85,6 +102,7 @@ const emit = defineEmits<{
   'sat-opacity-input': [event: Event]
   'toggle-layer': [layer: OverlayLayerId]
   'select-wind-level': [event: Event]
+  'select-reference-step': [kind: 'rings' | 'radials' | 'grid', value: number]
   'select-day': [day: string]
   'open-panel': [panel: PanelId]
   'open-prefs': []
@@ -487,6 +505,32 @@ function openAnnotations() {
             {{ t('layers.lightning.hiddenDuringAnimation') }}
           </p>
         </template>
+      </fieldset>
+
+      <fieldset v-if="isRadar" class="rounded bg-slate-800 p-3" data-testid="reference-fieldset">
+        <legend class="px-1 text-slate-400">{{ t('layers.reference.legend') }}</legend>
+        <div v-for="row in referenceRows" :key="row.id" class="py-1">
+          <label class="flex min-h-11 cursor-pointer items-center justify-between md:min-h-0" :class="{ 'font-bold': layers.includes(row.id) }">
+            <span>{{ t(`layers.reference.${row.id}`) }}</span>
+            <input
+              type="checkbox"
+              :data-testid="`layer-toggle-${row.id}`"
+              :checked="layers.includes(row.id)"
+              @change="emit('toggle-layer', row.id)"
+            >
+          </label>
+          <label v-if="layers.includes(row.id)" class="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs text-slate-400 md:min-h-0">
+            <span>{{ t('layers.reference.step') }}</span>
+            <select
+              :data-testid="`reference-step-${row.id}`"
+              class="rounded border border-slate-500 bg-slate-900 px-2 py-1 text-slate-100"
+              :value="row.value"
+              @change="emit('select-reference-step', row.id, Number(($event.target as HTMLSelectElement).value))"
+            >
+              <option v-for="o in row.options" :key="o" :value="o">{{ o }}{{ row.suffix }}</option>
+            </select>
+          </label>
+        </div>
       </fieldset>
 
       <fieldset v-if="isRadar" class="rounded bg-slate-800 p-3">

@@ -28,6 +28,12 @@ export interface OverlayTheme {
   tvsOutline: string
   /** partículas de viento */
   windStroke: string
+  /** anillos de rango / retícula (#21) */
+  refLine: string
+  /** radiales de azimut: más tenues que los anillos */
+  refLineMuted: string
+  refLabel: string
+  refLabelHalo: string
 }
 
 export const DARK_OVERLAY_THEME: OverlayTheme = {
@@ -44,6 +50,10 @@ export const DARK_OVERLAY_THEME: OverlayTheme = {
   cellSelectedFill: '#ffffff',
   tvsOutline: '#ffffff',
   windStroke: 'rgba(226, 232, 240, 0.85)', // slate-200: visible sobre fondo oscuro
+  refLine: 'rgba(226, 232, 240, 0.6)',
+  refLineMuted: 'rgba(226, 232, 240, 0.32)',
+  refLabel: '#e2e8f0',
+  refLabelHalo: 'rgba(15, 23, 42, 0.85)',
 }
 
 export const LIGHT_OVERLAY_THEME: OverlayTheme = {
@@ -60,6 +70,10 @@ export const LIGHT_OVERLAY_THEME: OverlayTheme = {
   cellSelectedFill: '#fde047', // yellow-300: el blanco desaparece sobre fondo claro
   tvsOutline: '#0f172a',
   windStroke: 'rgba(15, 23, 42, 0.85)', // slate-900
+  refLine: 'rgba(15, 23, 42, 0.55)',
+  refLineMuted: 'rgba(15, 23, 42, 0.3)',
+  refLabel: '#0f172a',
+  refLabelHalo: 'rgba(255, 255, 255, 0.85)',
 }
 
 export function overlayTheme(tone: MapTone): OverlayTheme {
