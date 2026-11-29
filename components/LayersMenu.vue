@@ -85,6 +85,9 @@ const props = withDefaults(defineProps<{
  * anotaciones/export/feedback ni suavizado del raster (MosaicMap.vue) */
 const isRadar = computed(() => props.variant === 'radar')
 
+/** capas Natural Earth (#22): solo toggle, sin espaciado */
+const geoRows = ['coast', 'borders', 'rivers'] as const
+
 const referenceRows = computed(() => [
   { id: 'rings' as const, value: props.ringsStep, options: RING_STEPS as readonly number[], suffix: ` ${unitLabel(props.units)}` },
   { id: 'radials' as const, value: props.radialsStep, options: RADIAL_STEPS as readonly number[], suffix: '°' },
@@ -509,6 +512,20 @@ function openAnnotations() {
 
       <fieldset v-if="isRadar" class="rounded bg-slate-800 p-3" data-testid="reference-fieldset">
         <legend class="px-1 text-slate-400">{{ t('layers.reference.legend') }}</legend>
+        <label
+          v-for="g in geoRows"
+          :key="g"
+          class="flex min-h-11 cursor-pointer items-center justify-between py-1 md:min-h-0"
+          :class="{ 'font-bold': layers.includes(g) }"
+        >
+          <span>{{ t(`layers.reference.${g}`) }}</span>
+          <input
+            type="checkbox"
+            :data-testid="`layer-toggle-${g}`"
+            :checked="layers.includes(g)"
+            @change="emit('toggle-layer', g)"
+          >
+        </label>
         <div v-for="row in referenceRows" :key="row.id" class="py-1">
           <label class="flex min-h-11 cursor-pointer items-center justify-between md:min-h-0" :class="{ 'font-bold': layers.includes(row.id) }">
             <span>{{ t(`layers.reference.${row.id}`) }}</span>

@@ -99,3 +99,17 @@ describe('normalizeSpacing', () => {
     expect(normalizeSpacing(null)).toEqual({ ringStep: 50, radialStep: 30, gridStep: 1 })
   })
 })
+
+describe('capas Natural Earth (#22)', () => {
+  it('estilos por tipo y por tema', async () => {
+    const { geoStyle } = await import('../../utils/map/geo-layer')
+    expect(geoStyle('coast', DARK_OVERLAY_THEME)).not.toBe(geoStyle('coast', LIGHT_OVERLAY_THEME))
+    expect(geoStyle('borders').getStroke()!.getLineDash()).not.toBeNull()
+    expect(geoStyle('rivers').getStroke()!.getColor()).toBe(DARK_OVERLAY_THEME.refLineMuted)
+  })
+  it('atribución solo cuando hay capa Natural Earth', async () => {
+    const { attributionsFor } = await import('../../shared/attributions')
+    expect(attributionsFor('osm', false)).not.toContain('Natural Earth')
+    expect(attributionsFor('osm', false, true)).toContain('Natural Earth')
+  })
+})

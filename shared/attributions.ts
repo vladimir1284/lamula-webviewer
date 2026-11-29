@@ -16,14 +16,16 @@ export const ATTRIBUTION_TEXT = {
   carto: '© OpenStreetMap contributors · © CARTO',
   satellite: 'GOES — NOAA nowcoast',
   radar: 'NEXRAD Level III — NOAA/NWS',
+  naturalEarth: 'Natural Earth',
 } as const
 
 /** Texto plano de las fuentes realmente visibles, en orden de aparición. */
-export function attributionsFor(base: BaseMapId, satellite: boolean): string[] {
+export function attributionsFor(base: BaseMapId, satellite: boolean, naturalEarth = false): string[] {
   const out: string[] = []
   if (base === 'osm') out.push(ATTRIBUTION_TEXT.osm)
   else if (base !== 'off') out.push(ATTRIBUTION_TEXT.carto)
   if (satellite) out.push(ATTRIBUTION_TEXT.satellite)
+  if (naturalEarth) out.push(ATTRIBUTION_TEXT.naturalEarth)
   out.push(ATTRIBUTION_TEXT.radar)
   return out
 }

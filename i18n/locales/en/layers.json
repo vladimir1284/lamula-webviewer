@@ -85,7 +85,10 @@
       "rings": "Range rings",
       "radials": "Azimuth radials",
       "grid": "Lat/lon grid",
-      "step": "Every"
+      "step": "Every",
+      "coast": "Coastline",
+      "borders": "Borders",
+      "rivers": "Rivers"
     }
   }
 }
