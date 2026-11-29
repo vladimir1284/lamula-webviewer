@@ -20,6 +20,8 @@ export interface OverlayTheme {
   annotationHalo: string
   /** halo de etiquetas y trayectorias de celdas */
   labelHalo: string
+  /** halo bajo el trazo del icono de celda; '' = sin halo (fondo claro: el azul marino ya contrasta) */
+  cellHalo: string
   /** relleno de la celda seleccionada */
   cellSelectedFill: string
   /** borde del triángulo TVS */
@@ -38,6 +40,7 @@ export const DARK_OVERLAY_THEME: OverlayTheme = {
   maskFill: 'rgba(15, 23, 42, 0.1)',
   annotationHalo: 'rgba(15, 23, 42, 0.55)',
   labelHalo: '#ffffff',
+  cellHalo: 'rgba(255, 255, 255, 0.95)', // el azul marino se pierde sobre fondo oscuro
   cellSelectedFill: '#ffffff',
   tvsOutline: '#ffffff',
   windStroke: 'rgba(226, 232, 240, 0.85)', // slate-200: visible sobre fondo oscuro
@@ -53,6 +56,7 @@ export const LIGHT_OVERLAY_THEME: OverlayTheme = {
   maskFill: 'rgba(15, 23, 42, 0.1)',
   annotationHalo: 'rgba(255, 255, 255, 0.7)',
   labelHalo: '#ffffff',
+  cellHalo: '',
   cellSelectedFill: '#fde047', // yellow-300: el blanco desaparece sobre fondo claro
   tvsOutline: '#0f172a',
   windStroke: 'rgba(15, 23, 42, 0.85)', // slate-900
