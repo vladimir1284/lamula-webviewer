@@ -12,6 +12,8 @@ import { mesoAttrs, stormCellAttrs } from '#shared/contract'
 import Feature from 'ol/Feature'
 import { LineString, MultiPoint, Point } from 'ol/geom'
 import { circular } from 'ol/geom/Polygon'
+import type { OverlayTheme } from '#shared/overlay-theme'
+import { DARK_OVERLAY_THEME } from '#shared/overlay-theme'
 import { fromLonLat, transform } from 'ol/proj'
 import CircleStyle from 'ol/style/Circle'
 import Fill from 'ol/style/Fill'
@@ -32,7 +34,6 @@ export type OverlayFeatureKind =
   | 'meso'
   | 'tvs'
 
-const CELL_SELECTED = '#ffffff' // white
 const MESO_COLOR = '#f59e0b' // amber-500
 const SEVERE_COLOR = '#ef4444' // red-500
 /** mesociclón con strength_rank ≥ 5: convención NWS de "fuerte" */
@@ -41,7 +42,6 @@ const MESO_SEVERE_RANK = 5
 // Combo marca+halo compartido con las etiquetas de TimelineStrip.vue
 // (TICK_NAVY) — si uno cambia, el otro debe cambiar a mano.
 const TRACK_NAVY = '#0C447C'
-const HALO_WHITE = '#ffffff'
 
 /** rango dBZ estándar NWS → radio del marker de celda, en px, clamp fuera de rango */
 const DBZ_MIN = 5
@@ -167,35 +167,51 @@ const cellIconCache = new Map<string, Icon>()
  * es la MISMA en las dos vistas — el mosaico solo cambia el color de la
  * etiqueta (por sitio de origen), nunca el marker.
  */
-export function cellIcon(radiusKey: number, selected: boolean): Icon {
-  const key = `${radiusKey}|${selected}`
+export function cellIcon(radiusKey: number, selected: boolean, theme: OverlayTheme = DARK_OVERLAY_THEME): Icon {
+  const key = `${theme.tone}|${radiusKey}|${selected}`
   let icon = cellIconCache.get(key)
   if (!icon) {
     const strokeWidth = 2
-    const pad = strokeWidth + 1
+    const haloExtra = theme.cellHalo ? 2 : 0 // cada lado del trazo
+    const pad = strokeWidth + 1 + haloExtra
     const size = Math.ceil((radiusKey + pad) * 2)
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = size
     const ctx = canvas.getContext('2d')!
     const c = size / 2
 
+    const xr = radiusKey * 0.6
+    const drawCross = () => {
+      ctx.beginPath()
+      ctx.moveTo(c - xr, c - xr)
+      ctx.lineTo(c + xr, c + xr)
+      ctx.moveTo(c - xr, c + xr)
+      ctx.lineTo(c + xr, c - xr)
+      ctx.stroke()
+    }
+
+    // halo primero (más ancho), después el trazo azul marino encima
+    if (theme.cellHalo) {
+      ctx.lineWidth = strokeWidth + haloExtra * 2
+      ctx.lineCap = 'round'
+      ctx.strokeStyle = theme.cellHalo
+      ctx.beginPath()
+      ctx.arc(c, c, radiusKey, 0, 2 * Math.PI)
+      ctx.stroke()
+      drawCross()
+      ctx.lineCap = 'butt'
+    }
+
     ctx.lineWidth = strokeWidth
     ctx.strokeStyle = TRACK_NAVY
     ctx.beginPath()
     ctx.arc(c, c, radiusKey, 0, 2 * Math.PI)
     if (selected) {
-      ctx.fillStyle = CELL_SELECTED
+      ctx.fillStyle = theme.cellSelectedFill
       ctx.fill()
     }
     ctx.stroke()
-
-    const xr = radiusKey * 0.6
-    ctx.beginPath()
-    ctx.moveTo(c - xr, c - xr)
-    ctx.lineTo(c + xr, c + xr)
-    ctx.moveTo(c - xr, c + xr)
-    ctx.lineTo(c + xr, c - xr)
-    ctx.stroke()
+    drawCross()
 
     icon = new Icon({ img: canvas, size: [size, size] })
     cellIconCache.set(key, icon)
@@ -203,29 +219,34 @@ export function cellIcon(radiusKey: number, selected: boolean): Icon {
   return icon
 }
 
-function cellStyle(cellId: string | null, selected: boolean, dbzMax: number | null): Style {
+function cellStyle(cellId: string | null, selected: boolean, dbzMax: number | null, theme: OverlayTheme): Style {
   const radius = dbzToRadius(dbzMax)
   const radiusKey = Math.round(radius)
-  return cached(`cell|${cellId ?? ''}|${selected}|${radiusKey}`, () =>
+  return cached(`${theme.tone}|cell|${cellId ?? ''}|${selected}|${radiusKey}`, () =>
     new Style({
       // el marker de la celda SIEMPRE gana el declutter frente a los puntos
       // de su propia trayectoria (pastDot/forecastDot caen justo al lado —
       // sin zIndex, declutter elegía cuál de los dos pintar según el orden
       // del índice espacial, y a veces tapaba la celda misma)
       zIndex: 10,
-      image: cellIcon(radiusKey, selected),
+      image: cellIcon(radiusKey, selected, theme),
       text: new Text({
         text: cellId ?? '',
         font: 'bold 11px ui-monospace, monospace',
         fill: new Fill({ color: TRACK_NAVY }),
-        stroke: new Stroke({ color: HALO_WHITE, width: 3 }),
+        stroke: new Stroke({ color: theme.labelHalo, width: 3 }),
         offsetY: -14,
       }),
     }))
 }
 
 /** styleFunction de la VectorLayer del overlay */
-export function overlayStyle(feature: { get(key: string): unknown }): Style | Style[] {
+export function overlayStyle(
+  feature: { get(key: string): unknown },
+  theme: OverlayTheme = DARK_OVERLAY_THEME,
+): Style | Style[] {
+  const halo = theme.labelHalo
+  const t = theme.tone
   const kind = feature.get('f4') as OverlayFeatureKind
   switch (kind) {
     case 'cell':
@@ -233,11 +254,12 @@ export function overlayStyle(feature: { get(key: string): unknown }): Style | St
         feature.get('cellId') as string | null,
         feature.get('selected') === true,
         feature.get('dbzMax') as number | null,
+        theme,
       )
     case 'past':
-      return cachedArr('past', () => [
+      return cachedArr(`${t}|past`, () => [
         new Style({
-          stroke: new Stroke({ color: HALO_WHITE, width: 6, lineDash: [3, 6] }),
+          stroke: new Stroke({ color: halo, width: 6, lineDash: [3, 6] }),
         }),
         new Style({
           stroke: new Stroke({ color: TRACK_NAVY, width: 2.5, lineDash: [3, 6] }),
@@ -246,19 +268,19 @@ export function overlayStyle(feature: { get(key: string): unknown }): Style | St
     case 'pastDot':
       // un solo Style (mismo motivo que cellStyle: declutter descarta el 2º
       // Style con imagen en el mismo punto)
-      return cached('pastDot', () =>
+      return cached(`${t}|pastDot`, () =>
         new Style({
           zIndex: 1, // cede el declutter al marker de la celda (ver cellStyle)
           image: new CircleStyle({
             radius: 4.5,
             fill: new Fill({ color: '#000000' }),
-            stroke: new Stroke({ color: HALO_WHITE, width: 2 }),
+            stroke: new Stroke({ color: halo, width: 2 }),
           }),
         }))
     case 'forecast':
-      return cachedArr('forecast', () => [
+      return cachedArr(`${t}|forecast`, () => [
         new Style({
-          stroke: new Stroke({ color: HALO_WHITE, width: 6 }),
+          stroke: new Stroke({ color: halo, width: 6 }),
         }),
         new Style({
           stroke: new Stroke({ color: TRACK_NAVY, width: 2.5 }),
@@ -269,7 +291,7 @@ export function overlayStyle(feature: { get(key: string): unknown }): Style | St
       // lo único que pinta píxeles es el stroke, así que el color visible
       // de la cruz es el stroke, no el fill (confirmado: con fill negro +
       // stroke blanco la cruz se veía blanca, no negra)
-      return cached('forecastDot', () =>
+      return cached(`${t}|forecastDot`, () =>
         new Style({
           zIndex: 1, // cede el declutter al marker de la celda (ver cellStyle)
           image: new RegularShape({
@@ -282,7 +304,7 @@ export function overlayStyle(feature: { get(key: string): unknown }): Style | St
         }))
     case 'meso': {
       const severe = feature.get('severe') === true
-      return cached(`meso|${severe}`, () =>
+      return cached(`${t}|meso|${severe}`, () =>
         new Style({
           stroke: new Stroke({
             color: severe ? SEVERE_COLOR : MESO_COLOR,
@@ -291,14 +313,14 @@ export function overlayStyle(feature: { get(key: string): unknown }): Style | St
         }))
     }
     case 'tvs':
-      return cached('tvs', () =>
+      return cached(`${t}|tvs`, () =>
         new Style({
           image: new RegularShape({
             points: 3,
             radius: 8,
             rotation: Math.PI, // triángulo invertido: convención TVS
             fill: new Fill({ color: SEVERE_COLOR }),
-            stroke: new Stroke({ color: '#fff', width: 1 }),
+            stroke: new Stroke({ color: theme.tvsOutline, width: 1 }),
           }),
         }))
   }

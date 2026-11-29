@@ -14,6 +14,8 @@ import RegularShape from 'ol/style/RegularShape'
 import Stroke from 'ol/style/Stroke'
 import Style from 'ol/style/Style'
 import Text from 'ol/style/Text'
+import type { OverlayTheme } from '#shared/overlay-theme'
+import { DARK_OVERLAY_THEME } from '#shared/overlay-theme'
 import type { Annotation, AnnotationKind, AnnotationPoint } from '../export/annotations'
 import { circleRadius, makeAnnotation } from '../export/annotations'
 
@@ -22,8 +24,6 @@ export const ANNOTATION_PROP = 'ann'
 
 const STROKE_WIDTH = 3
 const HALO_WIDTH = 6
-/** halo oscuro bajo el trazo: legible sobre nieve blanca del radar y sobre mar */
-const HALO_COLOR = 'rgba(15, 23, 42, 0.55)'
 const LABEL_SIZE = 15
 const ARROW_HEAD = 11
 
@@ -66,9 +66,9 @@ export function arrowRotation(from: AnnotationPoint, to: AnnotationPoint): numbe
   return Math.atan2(to[0] - from[0], to[1] - from[1])
 }
 
-function strokeStyles(color: string, geometry?: Geometry): Style[] {
+function strokeStyles(color: string, halo: string, geometry?: Geometry): Style[] {
   return [
-    new Style({ geometry, stroke: new Stroke({ color: HALO_COLOR, width: HALO_WIDTH, lineCap: 'round', lineJoin: 'round' }) }),
+    new Style({ geometry, stroke: new Stroke({ color: halo, width: HALO_WIDTH, lineCap: 'round', lineJoin: 'round' }) }),
     new Style({ geometry, stroke: new Stroke({ color, width: STROKE_WIDTH, lineCap: 'round', lineJoin: 'round' }) }),
   ]
 }
@@ -77,7 +77,12 @@ function strokeStyles(color: string, geometry?: Geometry): Style[] {
  * Estilo por feature. No se cachea como en phenomena-layer: las anotaciones
  * son unidades sueltas (no 100+ por volumen) y cada una lleva su color.
  */
-export function annotationStyle(feature: { get: (key: string) => unknown }): Style[] {
+/** halo según el tono del fondo (#20): oscuro sobre fondo claro del radar, claro sobre fondo oscuro */
+export function annotationStyle(
+  feature: { get: (key: string) => unknown },
+  theme: OverlayTheme = DARK_OVERLAY_THEME,
+): Style[] {
+  const halo = theme.annotationHalo
   const a = feature.get(ANNOTATION_PROP) as Annotation | undefined
   if (!a) return []
 
@@ -88,7 +93,7 @@ export function annotationStyle(feature: { get: (key: string) => unknown }): Sty
           text: a.text ?? '',
           font: `600 ${LABEL_SIZE}px system-ui, sans-serif`,
           fill: new Fill({ color: a.color }),
-          stroke: new Stroke({ color: HALO_COLOR, width: 4 }),
+          stroke: new Stroke({ color: halo, width: 4 }),
           textAlign: 'left',
           offsetX: 6,
           offsetY: -2,
@@ -98,7 +103,7 @@ export function annotationStyle(feature: { get: (key: string) => unknown }): Sty
     ]
   }
 
-  const styles = strokeStyles(a.color)
+  const styles = strokeStyles(a.color, halo)
   if (a.kind === 'arrow') {
     const from = a.coords[0]
     const to = a.coords[a.coords.length - 1]
@@ -110,7 +115,7 @@ export function annotationStyle(feature: { get: (key: string) => unknown }): Sty
           radius: ARROW_HEAD,
           rotation: arrowRotation(from, to),
           fill: new Fill({ color: a.color }),
-          stroke: new Stroke({ color: HALO_COLOR, width: 2 }),
+          stroke: new Stroke({ color: halo, width: 2 }),
         }),
       }))
     }
