@@ -153,6 +153,10 @@ export default defineNuxtConfig({
     pgPassword: '',
     pgWriteUser: '',
     pgWritePassword: '',
+    // NUXT_ADMIN_PASSWORD / NUXT_ADMIN_SESSION_SECRET (#15). adminToken: legado,
+    // respaldo de ambos mientras el despliegue migra sus secretos.
+    adminPassword: '',
+    adminSessionSecret: '',
     // Plano demo (lamula-jobs): si hay URL, las credenciales de Postgres salen del token del job (cookie).
     // NUXT_JOBS_API_URL / NUXT_JOBS_INTERNAL_KEY. Vacío = viewer de producción, sin cambios.
     jobsApiUrl: '',

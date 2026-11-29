@@ -161,7 +161,7 @@ Patrón idéntico al existente (`server/api/wind/times.get.ts`): `parseQueryPara
 | `GET /api/admin/feedback` | Lista con filtros `status`/`role`, paginada |
 | `POST /api/admin/feedback/[id]/reply` | Inserta respuesta y pasa `status` a `respondido` |
 | `POST /api/admin/feedback/[id]/status` | Cambia estado (`leido`/`cerrado`) |
-| `POST /api/admin/login` | Compara con `NUXT_ADMIN_TOKEN` usando `timingSafeEqual`, setea cookie httpOnly+secure+SameSite=Lax |
+| `POST /api/admin/login` | Compara con `NUXT_ADMIN_PASSWORD` (sha256 a longitud fija + `timingSafeEqual`); cookie firmada con `NUXT_ADMIN_SESSION_SECRET`, caduca a los 7 días en servidor (#15; `NUXT_ADMIN_TOKEN` queda como respaldo legado de ambas), setea cookie httpOnly+secure+SameSite=Lax |
 
 `server/middleware/admin.ts` (nuevo, primer middleware del repo): protege `/api/admin/**` y
 devuelve 401 sin cookie válida.
