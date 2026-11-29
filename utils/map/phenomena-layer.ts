@@ -172,12 +172,35 @@ export function cellIcon(radiusKey: number, selected: boolean, theme: OverlayThe
   let icon = cellIconCache.get(key)
   if (!icon) {
     const strokeWidth = 2
-    const pad = strokeWidth + 1
+    const haloExtra = theme.cellHalo ? 2 : 0 // cada lado del trazo
+    const pad = strokeWidth + 1 + haloExtra
     const size = Math.ceil((radiusKey + pad) * 2)
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = size
     const ctx = canvas.getContext('2d')!
     const c = size / 2
+
+    const xr = radiusKey * 0.6
+    const drawCross = () => {
+      ctx.beginPath()
+      ctx.moveTo(c - xr, c - xr)
+      ctx.lineTo(c + xr, c + xr)
+      ctx.moveTo(c - xr, c + xr)
+      ctx.lineTo(c + xr, c - xr)
+      ctx.stroke()
+    }
+
+    // halo primero (más ancho), después el trazo azul marino encima
+    if (theme.cellHalo) {
+      ctx.lineWidth = strokeWidth + haloExtra * 2
+      ctx.lineCap = 'round'
+      ctx.strokeStyle = theme.cellHalo
+      ctx.beginPath()
+      ctx.arc(c, c, radiusKey, 0, 2 * Math.PI)
+      ctx.stroke()
+      drawCross()
+      ctx.lineCap = 'butt'
+    }
 
     ctx.lineWidth = strokeWidth
     ctx.strokeStyle = TRACK_NAVY
@@ -188,14 +211,7 @@ export function cellIcon(radiusKey: number, selected: boolean, theme: OverlayThe
       ctx.fill()
     }
     ctx.stroke()
-
-    const xr = radiusKey * 0.6
-    ctx.beginPath()
-    ctx.moveTo(c - xr, c - xr)
-    ctx.lineTo(c + xr, c + xr)
-    ctx.moveTo(c - xr, c + xr)
-    ctx.lineTo(c + xr, c - xr)
-    ctx.stroke()
+    drawCross()
 
     icon = new Icon({ img: canvas, size: [size, size] })
     cellIconCache.set(key, icon)
