@@ -60,3 +60,10 @@ describe('los estilos siguen el tema', () => {
     expect(s.getText()!.getFill()!.getColor()).toBe(LIGHT_OVERLAY_THEME.coverageLabel)
   })
 })
+
+describe('halo del icono de celda (#20)', () => {
+  it('fondo oscuro lleva halo claro; fondo claro no', () => {
+    expect(DARK_OVERLAY_THEME.cellHalo).not.toBe('')
+    expect(LIGHT_OVERLAY_THEME.cellHalo).toBe('')
+  })
+})
