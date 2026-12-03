@@ -4,7 +4,7 @@
 // mostrado, y una sola línea con los radares del dominio — los que aportaron
 // al slot en el color de acento, los ausentes en gris (misma información que
 // el overlay de cobertura del mapa, para quien lo tenga apagado).
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { MosaicDomain, MosaicRasterMeta, Phenomenon, Product } from '#shared/contract'
 import { stormCellAttrs } from '#shared/contract'
 import type { RasterProductDef } from '#shared/products'
@@ -14,6 +14,7 @@ import type { UnitsPref } from '../utils/units'
 // Import explícito (no auto-import de Nuxt): así el componente también monta
 // en los tests de vitest, que corren fuera del runtime de Nuxt.
 import { useProductLabel } from '../composables/useProductLabel'
+import { useAutoHidePanel } from '../composables/useAutoHidePanel'
 
 const props = defineProps<{
   domains: MosaicDomain[]
@@ -54,21 +55,8 @@ const productLabel = useProductLabel()
 // paleta colapsa/expande los paneles de debajo (md+, nace abierto).
 const expanded = ref(false)
 const detailsOpen = ref(true)
-const AUTO_HIDE_MS = 4000
-let hideTimer: ReturnType<typeof setTimeout> | null = null
-function clearHideTimer() {
-  if (hideTimer) { clearTimeout(hideTimer); hideTimer = null }
-}
-function armHideTimer() {
-  clearHideTimer()
-  if (expanded.value) hideTimer = setTimeout(() => { expanded.value = false; hideTimer = null }, AUTO_HIDE_MS)
-}
-function toggleSelectors() {
-  expanded.value = !expanded.value
-  if (expanded.value) armHideTimer()
-  else clearHideTimer()
-}
-onBeforeUnmount(clearHideTimer)
+const selectorsEl = ref<HTMLElement | null>(null)
+const selectorsAutoHide = useAutoHidePanel(expanded, selectorsEl)
 const hasError = computed(() => Boolean(props.domainsError || props.rasterFetchError || !props.productDef))
 
 const currentDomain = computed(() => props.domains.find(d => d.domain_id === props.domain) ?? null)
@@ -120,8 +108,8 @@ const fmtDbz = (v: number | null) => (v === null ? '—' : v.toFixed(0))
           data-testid="mosaic-chip-toggle"
           class="flex min-h-11 w-full items-center gap-2.5 text-left md:col-start-1 md:row-start-1 md:min-h-0"
           :aria-expanded="expanded"
-          aria-controls="mosaic-chip-selectors"
-          @click="toggleSelectors"
+          aria-controls="mosaic-chip-selectors mosaic-chip-details"
+          @click="selectorsAutoHide.toggle"
         >
           <span class="min-w-0 flex-1 text-sm font-bold">
             {{ currentDomain?.name ?? domain }} · {{ productLabel(productDef, t('mosaic.noPaletteShort')) }}
@@ -168,12 +156,13 @@ const fmtDbz = (v: number | null) => (v === null ? '—' : v.toFixed(0))
     <div
       v-if="expanded"
       id="mosaic-chip-selectors"
+      ref="selectorsEl"
       class="space-y-3 rounded-b-lg border border-t border-slate-700 border-t-slate-700/60 bg-slate-900/95 p-3 text-sm shadow-lg"
-      @pointerenter="clearHideTimer"
-      @focusin="clearHideTimer"
-      @pointerleave="armHideTimer"
-      @focusout="armHideTimer"
-      @change="armHideTimer"
+      @pointerenter="selectorsAutoHide.pause"
+      @focusin="selectorsAutoHide.pause"
+      @pointerleave="selectorsAutoHide.resume"
+      @focusout="selectorsAutoHide.resume"
+      @change="selectorsAutoHide.afterChange"
     >
       <label class="block">
         <span class="mb-1 block text-slate-400">{{ t('mosaic.domainLabel') }}</span>

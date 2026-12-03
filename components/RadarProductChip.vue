@@ -3,7 +3,7 @@
 // radar/producto + el bloque de estado del raster que vivían en el aside
 // izquierdo. Identidad + estado de lo que se está mirando; los controles de
 // qué se dibuja ENCIMA del mapa viven en LayersMenu.vue, no acá.
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { Radar, Product, RasterMeta } from '#shared/contract'
 import type { RasterProductDef } from '#shared/products'
 import { rasterProductDef } from '#shared/products'
@@ -11,6 +11,7 @@ import type { UnitsPref } from '../utils/units'
 // Import explícito (no auto-import de Nuxt): así el componente también monta
 // en los tests de vitest, que corren fuera del runtime de Nuxt.
 import { useProductLabel } from '../composables/useProductLabel'
+import { useAutoHidePanel } from '../composables/useAutoHidePanel'
 
 const props = defineProps<{
   radars: Radar[]
@@ -49,27 +50,14 @@ const productLabel = useProductLabel()
 // `md:` el bloque de estado sigue visible siempre, como antes.
 const expanded = ref(false)
 // Dos controles independientes:
-//  1. Tocar la cabecera abre los selectores (`expanded`) y se esconden solos a
-//     los pocos segundos; el temporizador se pausa mientras el puntero o el
-//     foco estén dentro del panel, y se rearma tras elegir.
+//  1. Tocar la cabecera abre los selectores (`expanded`); en escritorio se
+//     esconden solos a los pocos segundos (reglas en `useAutoHidePanel`). En
+//     móvil no: ahí `expanded` también despliega el detalle (D56).
 //  2. El botón de la fila de estado (solo md+) colapsa/expande los paneles de
 //     debajo — estado del raster y leyenda (`detailsOpen`). Nace abierto.
 const detailsOpen = ref(true)
-const AUTO_HIDE_MS = 4000
-let hideTimer: ReturnType<typeof setTimeout> | null = null
-function clearHideTimer() {
-  if (hideTimer) { clearTimeout(hideTimer); hideTimer = null }
-}
-function armHideTimer() {
-  clearHideTimer()
-  if (expanded.value) hideTimer = setTimeout(() => { expanded.value = false; hideTimer = null }, AUTO_HIDE_MS)
-}
-function toggleSelectors() {
-  expanded.value = !expanded.value
-  if (expanded.value) armHideTimer()
-  else clearHideTimer()
-}
-onBeforeUnmount(clearHideTimer)
+const selectorsEl = ref<HTMLElement | null>(null)
+const selectorsAutoHide = useAutoHidePanel(expanded, selectorsEl)
 const vcpInfoModal = ref<{ open: () => void }>()
 const hasError = computed(() => Boolean(props.radarsError || props.rasterFetchError || !props.productDef))
 </script>
@@ -99,8 +87,8 @@ const hasError = computed(() => Boolean(props.radarsError || props.rasterFetchEr
           data-testid="radar-chip-toggle"
           class="flex min-h-11 w-full items-center gap-2.5 text-left md:col-start-1 md:row-start-1 md:min-h-0"
           :aria-expanded="expanded"
-          aria-controls="radar-chip-selectors"
-          @click="toggleSelectors"
+          aria-controls="radar-chip-selectors radar-chip-details"
+          @click="selectorsAutoHide.toggle"
         >
           <!-- sin `truncate`: a ningún ancho de móvil cabe el título en un
                renglón, y cortarlo deja "AMX · " sin producto. Envuelve. -->
@@ -150,12 +138,13 @@ const hasError = computed(() => Boolean(props.radarsError || props.rasterFetchEr
     <div
       v-if="expanded"
       id="radar-chip-selectors"
+      ref="selectorsEl"
       class="space-y-3 rounded-b-lg border border-t border-slate-700 border-t-slate-700/60 bg-slate-900/95 p-3 text-sm shadow-lg"
-      @pointerenter="clearHideTimer"
-      @focusin="clearHideTimer"
-      @pointerleave="armHideTimer"
-      @focusout="armHideTimer"
-      @change="armHideTimer"
+      @pointerenter="selectorsAutoHide.pause"
+      @focusin="selectorsAutoHide.pause"
+      @pointerleave="selectorsAutoHide.resume"
+      @focusout="selectorsAutoHide.resume"
+      @change="selectorsAutoHide.afterChange"
     >
       <label class="block">
         <span class="mb-1 block text-slate-400">{{ t('chip.radarLabel') }}</span>

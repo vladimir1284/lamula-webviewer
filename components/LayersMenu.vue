@@ -7,7 +7,7 @@
 // DOM: el contenido no se duplica entre escritorio/mobile, solo cambia de
 // posición vía clases responsive de Tailwind (md:) — sin composable de
 // media query (SSR + matchMedia meten flash de hidratación; CSS puro no).
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { BaseMapId } from '#shared/basemaps'
 import { BASE_MAP_IDS } from '#shared/basemaps'
 import type { WindLevel } from '#shared/contract'
@@ -116,8 +116,10 @@ const emit = defineEmits<{
 
 const open = ref(false)
 
-// Pills de escritorio: pasados 4 s solo quedan los iconos; hover/foco en
-// cualquiera los despliega todos. SSR renderiza expandido (sin parpadeo).
+// Pills de escritorio (y el botón Menú, solo en md+: en móvil no hay hover
+// que lo despliegue y plegado mediría 36 px, bajo el mínimo táctil de 44):
+// pasados 4 s solo quedan los iconos; hover/foco en cualquiera los despliega
+// todos. SSR renderiza expandido (sin parpadeo).
 const PILLS_COMPACT_DELAY_MS = 4000
 const pillsCompact = ref(false)
 let pillsTimer: ReturnType<typeof setTimeout> | null = null
@@ -136,6 +138,13 @@ function expandPills() {
 }
 onMounted(schedulePillsCompact)
 onBeforeUnmount(clearPillsTimer)
+// Abrir el menú o el dock de datos desmonta los pills (`v-if`) con el puntero
+// dentro: nunca llega `pointerleave`, y al volver quedarían desplegados para
+// siempre. Se rearma el plegado cuando reaparecen.
+watch(() => open.value || Boolean(props.panelOpen), (hidden) => {
+  if (hidden) clearPillsTimer()
+  else schedulePillsCompact()
+})
 
 function openPanel(panel: PanelId) {
   open.value = false
@@ -186,14 +195,14 @@ function openAnnotations() {
     <button
       type="button"
       data-testid="layers-menu-toggle"
-      class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 py-1.5 pl-4 pr-1.5 text-sm font-bold shadow-lg transition-all group-data-[compact=true]/pills:gap-0 group-data-[compact=true]/pills:border-0 group-data-[compact=true]/pills:bg-transparent group-data-[compact=true]/pills:p-0 group-data-[compact=true]/pills:shadow-none"
+      class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 py-1.5 pl-4 pr-1.5 text-sm font-bold shadow-lg transition-all md:group-data-[compact=true]/pills:gap-0 md:group-data-[compact=true]/pills:border-0 md:group-data-[compact=true]/pills:bg-transparent md:group-data-[compact=true]/pills:p-0 md:group-data-[compact=true]/pills:shadow-none"
       :aria-expanded="open"
       aria-controls="layers-menu-dock"
       @click="open = !open"
     >
-      <span class="overflow-hidden whitespace-nowrap transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.menu') }}</span>
+      <span class="overflow-hidden whitespace-nowrap transition-all duration-200 max-w-[10rem] md:group-data-[compact=true]/pills:max-w-0 md:group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.menu') }}</span>
       <span
-        class="flex h-8 w-8 group-data-[compact=true]/pills:h-9 group-data-[compact=true]/pills:w-9 transition-all items-center justify-center rounded-full bg-red-600 text-base leading-none text-white"
+        class="flex h-8 w-8 md:group-data-[compact=true]/pills:h-9 md:group-data-[compact=true]/pills:w-9 transition-all items-center justify-center rounded-full bg-red-600 text-base leading-none text-white"
         aria-hidden="true"
       >☰</span>
     </button>
@@ -203,7 +212,7 @@ function openAnnotations() {
         v-if="!demo"
         type="button"
         data-testid="feedback-pill"
-        class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 h-9 items-center pl-4 pr-3 text-sm transition-all group-data-[compact=true]/pills:w-9 group-data-[compact=true]/pills:gap-0 group-data-[compact=true]/pills:justify-center group-data-[compact=true]/pills:p-0 font-bold shadow-lg hover:bg-slate-800"
+        class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 h-9 pl-4 pr-3 text-sm transition-all group-data-[compact=true]/pills:w-9 group-data-[compact=true]/pills:gap-0 group-data-[compact=true]/pills:justify-center group-data-[compact=true]/pills:p-0 font-bold shadow-lg hover:bg-slate-800"
         @click="openFeedback"
       >
         <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.feedback') }}</span>
