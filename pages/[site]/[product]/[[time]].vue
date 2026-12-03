@@ -4,7 +4,6 @@ import { useActor } from '@xstate/vue'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
 import type {
-  FeedbackSubmission,
   LightningBucketFile,
   LightningBucketMeta,
   Phenomenon,
@@ -23,14 +22,13 @@ import { loadSpacing, saveSpacing } from '../../../composables/useReferenceSpaci
 import { REFERENCE_DEFAULTS } from '../../../utils/map/reference-geometry'
 import { annotationMachine, annotationsOf } from '../../../machines/annotation'
 import { animationMachine } from '../../../machines/animation'
-import { feedbackMachine } from '../../../machines/feedback'
+import { useFeedbackActor } from '../../../composables/useFeedbackActor'
 import { overlayMachine } from '../../../machines/overlay'
 import type { OverlayLayerId, PanelId } from '../../../machines/overlay'
 import { viewerMachine } from '../../../machines/viewer'
 import type { DisplayQueryParams, NavigateParams, OverlayQueryParams, PrefsParams } from '../../../machines/viewer'
 
 import type { Annotation, AnnotationKind } from '../../../utils/export/annotations'
-import { shouldShowNudge } from '../../../utils/feedback/nudge'
 import type { MapCaptureHandle } from '../../../utils/export/types'
 import { formatFull, formatFullParts } from '../../../utils/time-display'
 import { dayWindow72h } from '../../../utils/time-window'
@@ -574,54 +572,23 @@ function onAnnotationUpdate(annotation: Annotation) {
 }
 
 // ── Feedback ────────────────────────────────────────────────────────────
-const { snapshot: feedbackSnapshot, send: feedbackSend } = useActor(feedbackMachine)
-const feedbackCtx = computed(() => feedbackSnapshot.value.context)
-
-onMounted(() => {
-  if (demoJob) return // plano demo: sin base de feedback
-  feedbackSend({ type: 'FETCH_MINE' })
-
-  const nudgeInterval = setInterval(() => {
-    feedbackSend({ type: 'CHECK_NUDGE', nowMs: Date.now() })
-  }, 10000)
-
-  onBeforeUnmount(() => clearInterval(nudgeInterval))
-})
-
-function onFeedbackSwitchTab(tab: 'submit' | 'mine') {
-  feedbackSend({ type: 'SWITCH_TAB', tab })
-  if (tab === 'mine') {
-    feedbackSend({ type: 'FETCH_MINE' })
-  }
-}
-
-function onFeedbackSubmit(payload: FeedbackSubmission) {
-  feedbackSend({ type: 'SUBMIT_FEEDBACK', submission: payload })
-  feedbackSend({ type: 'FETCH_MINE' })
-}
-
-const feedbackMapContext = computed(() => {
-  return {
-    url: route.fullPath,
-    site: ctx.value.site,
-    product: ctx.value.product,
-    volTime: displayedVolTime.value,
-    layers: ctx.value.layers,
-    panel: ctx.value.panel,
-    windLevel: ctx.value.windLevel,
-    baseMap: ctx.value.base,
-    buildId: useRuntimeConfig().public.buildId,
-    locale: typeof navigator !== 'undefined' ? navigator.language : 'es-ES',
-    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
-  }
-})
-
-const showNudge = computed(() => {
-  if (typeof window === 'undefined') return false
-  const nudge = feedbackCtx.value.identity.nudge
-  const nowMs = Date.now()
-  return shouldShowNudge(nudge, feedbackCtx.value.sessionStartTimeMs, nowMs)
-})
+const {
+  snapshot: feedbackSnapshot,
+  send: feedbackSend,
+  ctx: feedbackCtx,
+  switchTab: onFeedbackSwitchTab,
+  submit: onFeedbackSubmit,
+  mapContext: feedbackMapContext,
+  showNudge,
+} = useFeedbackActor(() => ({
+  site: ctx.value.site,
+  product: ctx.value.product,
+  volTime: displayedVolTime.value,
+  layers: ctx.value.layers,
+  panel: ctx.value.panel,
+  windLevel: ctx.value.windLevel,
+  baseMap: ctx.value.base,
+}))
 
 // frame anterior del día al mostrado — define la ventana de observación
 // del overlay de rayos (D31); null (primer frame / fuera del día cargado)
