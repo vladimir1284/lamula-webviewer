@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Vista de mosaico multi-radar (D43/P4) — hermana reducida de
 // pages/[site]/[product]/[[time]].vue: mismo patrón SSR + XState + URL
-// manda, pero SIN VWP/viento/rayos/anotaciones/export/feedback (alcance
+// manda, pero SIN VWP/anotaciones/export (alcance
 // recortado, ver machines/mosaic-viewer.ts) y SIN animación aún (geometría
 // por fila, ver MosaicMap.vue).
 //
@@ -12,10 +12,13 @@
 // dominio y el overlay de cobertura.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useActor } from '@xstate/vue'
+import { feedbackMachine } from '../../../../machines/feedback'
+import { shouldShowNudge } from '../../../../utils/feedback/nudge'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
 import type { OverlayLayerId } from '../../../../machines/overlay'
 import type {
+  FeedbackSubmission,
   LightningBucketFile,
   LightningBucketMeta,
   MosaicRasterMeta,
@@ -68,6 +71,33 @@ const { t } = useI18n()
 // porque el template la asigna a MosaicMap vía `ref="radarMap"`
 const radarMap = ref(null)
 const prefsDialog = ref<{ open: () => void }>()
+
+// ── Feedback (misma máquina y diálogo que el viewer de un solo radar) ──
+const { snapshot: feedbackSnapshot, send: feedbackSend } = useActor(feedbackMachine)
+const feedbackCtx = computed(() => feedbackSnapshot.value.context)
+
+onMounted(() => {
+  feedbackSend({ type: 'FETCH_MINE' })
+  const nudgeInterval = setInterval(() => {
+    feedbackSend({ type: 'CHECK_NUDGE', nowMs: Date.now() })
+  }, 10000)
+  onBeforeUnmount(() => clearInterval(nudgeInterval))
+})
+
+function onFeedbackSwitchTab(tab: 'submit' | 'mine') {
+  feedbackSend({ type: 'SWITCH_TAB', tab })
+  if (tab === 'mine') feedbackSend({ type: 'FETCH_MINE' })
+}
+
+function onFeedbackSubmit(payload: FeedbackSubmission) {
+  feedbackSend({ type: 'SUBMIT_FEEDBACK', submission: payload })
+  feedbackSend({ type: 'FETCH_MINE' })
+}
+
+const showNudge = computed(() => {
+  if (typeof window === 'undefined') return false
+  return shouldShowNudge(feedbackCtx.value.identity.nudge, feedbackCtx.value.sessionStartTimeMs, Date.now())
+})
 const timelineMenu = ref<{ open: () => void }>()
 
 const { data: domains, error: domainsError } = await useFetch('/api/mosaic/domains')
@@ -386,6 +416,20 @@ function onSelectDay(day: string) {
   send({ type: 'SELECT_DAY', day })
 }
 
+const feedbackMapContext = computed(() => ({
+  url: route.fullPath,
+  view: 'mosaic',
+  domain: ctx.value.domain,
+  product: ctx.value.product,
+  slotTime: raster.value?.slot_time ?? null,
+  layers: ctx.value.layers,
+  windLevel: ctx.value.windLevel,
+  baseMap: ctx.value.base,
+  buildId: useRuntimeConfig().public.buildId,
+  locale: typeof navigator !== 'undefined' ? navigator.language : 'es-ES',
+  userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+}))
+
 const slotTimeParts = computed(() => (raster.value ? formatFullParts(raster.value.slot_time, ctx.value.clock) : null))
 
 const cursor = ref<{ lon: number, lat: number, level: number | null, value: number | null, rangeFolded: boolean } | null>(null)
@@ -539,6 +583,27 @@ const singleRadarPath = computed(() => {
         @set-pref="onSetPref"
       />
 
+      <FeedbackDialog
+        :open="feedbackCtx.dialogOpen"
+        :active-tab="feedbackCtx.activeTab"
+        :profile="feedbackCtx.identity.profile"
+        :items="feedbackCtx.items"
+        :map-context="feedbackMapContext"
+        :submitting="feedbackSnapshot.matches({ form: 'submitting' })"
+        :submission-error="feedbackCtx.submissionError"
+        @close="feedbackSend({ type: 'CLOSE_DIALOG' })"
+        @switch-tab="onFeedbackSwitchTab"
+        @submit="onFeedbackSubmit"
+        @mark-read="feedbackSend({ type: 'MARK_READ' })"
+      />
+
+      <FeedbackNudge
+        v-if="showNudge"
+        @open="feedbackSend({ type: 'NUDGE_ACTION', action: 'open' })"
+        @later="feedbackSend({ type: 'NUDGE_ACTION', action: 'later' })"
+        @never="feedbackSend({ type: 'NUDGE_ACTION', action: 'never' })"
+      />
+
       <PrefsDialog
         ref="prefsDialog"
         :coverage="ctx.coverage"
@@ -597,6 +662,8 @@ const singleRadarPath = computed(() => {
       :lightning-info="lightningInfo"
       :available-days="availableDays"
       :day="ctx.day"
+      :unread-feedback-count="feedbackCtx.unreadCount"
+      @open-feedback="feedbackSend({ type: 'OPEN_DIALOG' })"
       @select-base="onSelectBase"
       @opacity-input="onOpacityInput"
       @toggle-show-palette="onToggleShowPalette"

@@ -20,7 +20,7 @@ const { t } = useI18n()
 
 const props = withDefaults(defineProps<{
   /** 'mosaic' (D48) oculta lo que no existe en la vista de mosaico
-      (meso/trayectorias, Tendencia/VWP, anotaciones, export, feedback y el
+      (meso/trayectorias, Tendencia/VWP, anotaciones, export y el
       suavizado del raster) — el resto del menú es EL MISMO componente, para
       que las dos vistas se vean y se operen igual. Satélite, viento y rayos
       SÍ existen en las dos desde D49. */
@@ -200,7 +200,7 @@ function openAnnotations() {
 
     <div class="hidden md:flex md:flex-col md:items-end md:gap-2">
       <button
-        v-if="isRadar && !demo"
+        v-if="!demo"
         type="button"
         data-testid="feedback-pill"
         class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 h-9 items-center pl-4 pr-3 text-sm transition-all group-data-[compact=true]/pills:w-9 group-data-[compact=true]/pills:gap-0 group-data-[compact=true]/pills:justify-center group-data-[compact=true]/pills:p-0 font-bold shadow-lg hover:bg-slate-800"
@@ -639,7 +639,7 @@ function openAnnotations() {
             {{ t('layers.prefs.export') }}
           </button>
           <button
-            v-if="isRadar && !demo"
+            v-if="!demo"
             type="button"
             data-testid="menu-feedback-open"
             class="flex min-h-11 w-full items-center justify-between rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"
