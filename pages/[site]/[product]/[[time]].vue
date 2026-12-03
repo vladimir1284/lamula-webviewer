@@ -1031,7 +1031,7 @@ function onSatOpacityInput(event: Event) {
            colores" en LayersMenu) — la esquina inferior derecha queda libre
            siempre, el timebar ya no reserva espacio para ella. -->
       <div
-        class="pointer-events-none absolute bottom-6 left-4 right-4 z-10 md:left-8 md:right-8"
+        class="pointer-events-none absolute bottom-0 left-0 right-0 z-10"
       >
         <div class="pointer-events-auto">
           <p

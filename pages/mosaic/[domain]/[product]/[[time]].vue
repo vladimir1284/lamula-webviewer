@@ -612,7 +612,7 @@ const singleRadarPath = computed(() => {
         @set-pref="onSetPref"
       />
 
-      <div class="pointer-events-none absolute bottom-6 left-4 right-4 z-10 md:left-8 md:right-8">
+      <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-10">
         <div class="pointer-events-auto">
           <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded bg-amber-900/80 p-3 text-sm text-amber-200 shadow">
             {{ t('status.timeline.mosaicError', { detail: timelineFetchError }) }}

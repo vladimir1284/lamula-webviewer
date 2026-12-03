@@ -16,21 +16,24 @@ import { pickTickLabels } from '../utils/timeline/labels'
 
 const { t } = useI18n()
 
-const PRIMARY_BLUE = '#1565A8'
-const SLATE = 'rgba(78,91,102,0.92)'
-const MID_GRAY = '#8B9095'
+// Mismo color que los paneles de la esquina superior izquierda (slate-900)
+const PRIMARY_BLUE = 'rgba(15,23,42,0.95)'
+const BORDER = '1px solid rgba(255,255,255,0.85)'
+const SLATE = 'rgba(15,23,42,0.95)'
+// Pista = color de los paneles (slate-900); tramo recorrido = slate-600.
+const MID_GRAY = 'rgba(15,23,42,0.95)'
+const FILL = '#475569'
 // Anillo del handle. El azul de marca sobre la pista gris da 1.89:1 y WCAG
 // 1.4.11 pide 3.0 para el elemento que comunica el valor; el blanco da 3.22
 // contra la pista y 17.85 contra el fondo de la página. Se añade un anillo en
 // vez de retocar el azul o aclarar la pista: no cambia la identidad visual.
 const HANDLE_RING = '#ffffff'
-const TICK_NAVY = '#0C447C'
+const TICK_NAVY = '#e2e8f0'
 // Media anchura de la pastilla "en vivo" (~92 px con `whitespace-nowrap`). La
 // pastilla sigue al handle con `-translate-x-1/2`, así que sin acotar el `left`
 // se sale del track por los dos extremos — con el handle en vivo (100%) queda
 // medio cuerpo fuera.
 const PILL_HALF_PX = 46
-const HALO = '0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff'
 
 const props = withDefaults(defineProps<{
   times: string[]
@@ -348,7 +351,7 @@ const tickLabels = computed(() => {
 </script>
 
 <template>
-  <div ref="rootEl" data-testid="timeline" class="flex flex-col gap-0.2" style="overflow: visible;">
+  <div ref="rootEl" data-testid="timeline" class="flex flex-col px-3 pb-[env(safe-area-inset-bottom)] md:px-6" style="overflow: visible;">
     <!-- fila de controles (D36): reproducción a la izquierda (play grande +
          prev/next pegados, orden de reproductor de medios), track al medio,
          ☰ solo a la derecha — "en vivo" ya no es un botón más del grupo
@@ -366,17 +369,27 @@ const tickLabels = computed(() => {
       Las etiquetas se alinean con el track por medición, no por el `calc()`
       de anchos de botón, justo para que los dos cortes puedan no coincidir.
     -->
-    <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-0" style="overflow: visible;">
+    <div class="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:gap-0" style="overflow: visible;">
       <!-- Controles de reproducción + Botón Menú en móvil -->
-      <div class="flex items-center justify-between sm:justify-start">
+      <div class="flex items-center justify-between sm:mb-2 sm:justify-start">
         <div class="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="timeline-menu"
+            :aria-label="t('timeline.menu')"
+            class="hidden h-11 w-11 flex-none place-items-center rounded-full text-lg text-white shadow sm:grid"
+            :style="{ background: SLATE, border: BORDER }"
+            @click="emit('menu')"
+          >
+            ☰
+          </button>
           <button
             type="button"
             data-testid="timeline-prev"
             :disabled="!canPrev"
             :aria-label="t('timeline.prevVolume')"
             class="grid h-11 w-11 flex-none place-items-center rounded-full text-base text-white shadow disabled:opacity-30 md:h-9 md:w-9"
-            :style="{ background: SLATE }"
+            :style="{ background: SLATE, border: BORDER }"
             @click="emit('step', -1)"
           >
             ‹
@@ -387,7 +400,7 @@ const tickLabels = computed(() => {
             data-testid="anim-play"
             :aria-label="playing ? t('timeline.pause') : t('timeline.play')"
             class="grid h-14 w-14 flex-none place-items-center rounded-full shadow"
-            :style="{ background: SLATE }"
+            :style="{ background: SLATE, border: BORDER }"
             @click="emit('toggle')"
           >
             <svg v-if="playing" viewBox="0 0 24 24" width="22" height="22" fill="white" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
@@ -399,7 +412,7 @@ const tickLabels = computed(() => {
             :disabled="!canNext"
             :aria-label="t('timeline.nextVolume')"
             class="grid h-11 w-11 flex-none place-items-center rounded-full text-base text-white shadow disabled:opacity-30 md:h-9 md:w-9"
-            :style="{ background: SLATE }"
+            :style="{ background: SLATE, border: BORDER }"
             @click="emit('step', 1)"
           >
             ›
@@ -438,7 +451,7 @@ const tickLabels = computed(() => {
             data-testid="timeline-menu-mobile"
             :aria-label="t('timeline.menu')"
             class="grid h-11 w-11 flex-none place-items-center rounded-full text-lg text-white shadow"
-            :style="{ background: SLATE }"
+            :style="{ background: SLATE, border: BORDER }"
             @click="emit('menu')"
           >
             ☰
@@ -447,12 +460,13 @@ const tickLabels = computed(() => {
       </div>
 
       <!-- wrapper del track: 100% en móvil, flex-1 ml-3 en desktop -->
-      <div class="relative my-1 min-w-0 flex-1 sm:my-0 sm:ml-3" style="overflow: visible;">
+      <div class="relative mt-1 min-w-0 flex-1 sm:mt-0 sm:ml-1" style="overflow: visible;">
+        <div class="relative w-full sm:w-4/5">
         <label
           v-if="!hideLive"
           data-testid="live-refresh-toggle"
-          class="absolute hidden -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold text-white shadow z-10 sm:flex"
-          style="bottom: 100%; margin-bottom: 6px;"
+          class="absolute hidden -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold text-white shadow z-10 sm:flex"
+          style="bottom: 100%; margin-bottom: 6px; border: 1px solid #475569;"
           :style="{ left: `clamp(${PILL_HALF_PX}px, ${handlePct}%, calc(100% - ${PILL_HALF_PX}px))`, background: liveRefresh ? PRIMARY_BLUE : SLATE }"
           :title="liveRefresh ? t('timeline.liveOn') : t('timeline.liveOff')"
         >
@@ -470,7 +484,7 @@ const tickLabels = computed(() => {
         <div
           ref="trackEl"
           data-testid="timeline-slider"
-          class="relative h-4 touch-none select-none rounded-full"
+          class="relative h-11 touch-none select-none rounded-t-[13px] border border-slate-700"
           :style="{ background: MID_GRAY }"
           role="slider"
           tabindex="0"
@@ -485,8 +499,8 @@ const tickLabels = computed(() => {
           @pointercancel="onPointerUp"
         >
           <div
-            class="pointer-events-none absolute inset-y-0 left-0 rounded-l-full"
-            :style="{ width: `${handlePct}%`, background: PRIMARY_BLUE, borderRadius: handlePct >= 100 ? '9999px' : undefined }"
+            class="pointer-events-none absolute inset-y-0 left-0 rounded-tl-[12px]"
+            :style="{ width: `${handlePct}%`, background: FILL, borderRadius: handlePct >= 100 ? '12px 12px 0 0' : undefined }"
           />
           <div
             v-for="band in gapBands"
@@ -495,11 +509,24 @@ const tickLabels = computed(() => {
             class="pointer-events-none absolute inset-y-0 bg-[repeating-linear-gradient(45deg,rgba(245,158,11,0.45)_0_4px,transparent_4px_8px)]"
             :style="{ left: `${band.left}%`, width: `${band.width}%` }"
           />
+          <!-- marcas de hora/fecha DENTRO de la pista: el fondo de contraste es la propia barra -->
+          <div class="pointer-events-none absolute inset-0 z-10">
+            <span
+              v-for="label in tickLabels"
+              :key="label.time"
+              class="absolute top-1/2 flex -translate-y-1/2 flex-col whitespace-nowrap text-[11px] font-bold leading-tight"
+              :class="label.edge === 'start' ? 'ml-3' : label.edge === 'end' ? '-translate-x-full items-end -ml-3' : '-translate-x-1/2 items-center'"
+              :style="{ left: `${label.pct}%`, color: TICK_NAVY }"
+            >
+              <span>{{ label.text }}</span>
+              <span :class="{ invisible: !label.date }">{{ label.date ?? '\u00A0' }}</span>
+            </span>
+          </div>
           <!-- marca blanca por vol_time (D37) -->
           <div
             v-for="(time, idx) in times"
             :key="`mark-${time}`"
-            class="pointer-events-none absolute top-1/2 h-1.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/80"
+            class="pointer-events-none absolute bottom-0.5 h-1 w-0.5 -translate-x-1/2 rounded-full bg-white/70"
             :style="{ left: markLeft(time, idx) }"
           />
           <!-- objetivos de click invisibles, uno por vol_time -->
@@ -510,7 +537,7 @@ const tickLabels = computed(() => {
             data-testid="timeline-tick"
             :data-time="time"
             :aria-current="time === current"
-            class="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0"
+            class="absolute top-1/2 h-11 w-4 -translate-x-1/2 -translate-y-1/2 opacity-0"
             :style="{ left: `${pct(time)}%` }"
             :aria-label="formatFull(time, clock)"
             @click.stop="emit('select', time)"
@@ -518,13 +545,13 @@ const tickLabels = computed(() => {
           <div
             v-if="displayIso"
             data-testid="timeline-handle"
-            class="pointer-events-none absolute top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            :style="{ left: `${handlePct}%`, background: PRIMARY_BLUE, boxShadow: `0 0 0 2px ${HANDLE_RING}` }"
+            class="pointer-events-none absolute top-1/2 h-8 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-sm"
+            :style="{ left: `calc(8px + (100% - 16px) * ${handlePct / 100})`, background: PRIMARY_BLUE, boxShadow: `0 0 0 2px ${HANDLE_RING}` }"
           />
           <div
             v-if="(dragging || tooltipHeld) && displayIso"
             data-testid="timeline-tooltip"
-            class="pointer-events-none absolute bottom-full whitespace-nowrap rounded-full px-3.5 py-2 text-[15px] font-bold text-white"
+            class="pointer-events-none absolute bottom-full whitespace-nowrap rounded-md px-3.5 py-2 text-[15px] font-bold text-white"
             :class="tooltipEdge === 'mid' ? '-translate-x-1/2' : ''"
             :style="{ ...tooltipStyle, background: PRIMARY_BLUE, marginBottom: '6px' }"
           >
@@ -538,40 +565,10 @@ const tickLabels = computed(() => {
             />
           </div>
         </div>
+        </div>
       </div>
 
-      <!-- Menú en desktop -->
-      <div class="hidden items-center sm:flex sm:ml-5">
-        <button
-          type="button"
-          data-testid="timeline-menu"
-          :aria-label="t('timeline.menu')"
-          class="grid h-11 w-11 flex-none place-items-center rounded-full text-lg text-white shadow"
-          :style="{ background: SLATE }"
-          @click="emit('menu')"
-        >
-          ☰
-        </button>
-      </div>
     </div>
 
-    <!-- etiquetas bajo el track: sin padding en móvil, con padding en desktop -->
-    <div
-      class="sm:pl-[calc(2*2.25rem+3.5rem+2*0.25rem+0.75rem)] sm:pr-[calc(2.75rem+1.25rem)]"
-      :style="labelPadLeft === null ? undefined : { paddingLeft: `${labelPadLeft}px`, paddingRight: `${labelPadRight}px` }"
-    >
-      <div class="relative h-8">
-        <span
-          v-for="label in tickLabels"
-          :key="label.time"
-          class="absolute flex flex-col whitespace-nowrap text-sm font-bold leading-tight"
-          :class="label.edge === 'start' ? '' : label.edge === 'end' ? '-translate-x-full items-end' : '-translate-x-1/2 items-center'"
-          :style="{ left: `${label.pct}%`, color: TICK_NAVY, textShadow: HALO }"
-        >
-          <span>{{ label.text }}</span>
-          <span :class="{ invisible: !label.date }">{{ label.date ?? '\u00A0' }}</span>
-        </span>
-      </div>
-    </div>
   </div>
 </template>
