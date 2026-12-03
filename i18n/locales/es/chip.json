@@ -2,6 +2,8 @@
   "chip": {
     "noPaletteShort": "sin paleta",
     "mosaicLink": "mosaico",
+    "detailsCollapse": "Ocultar paleta y detalles",
+    "detailsExpand": "Mostrar paleta y detalles",
     "radarLabel": "Radar",
     "productLabel": "Producto",
     "radarsUnavailable": "Base de datos no disponible: {detail}",
