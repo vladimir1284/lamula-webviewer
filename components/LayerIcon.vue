@@ -22,8 +22,8 @@ defineProps<{
     <template v-if="kind === 'sat'">
       <defs>
         <radialGradient id="li-sat-bg" cx="35%" cy="30%" r="75%">
-          <stop offset="0%" stop-color="#64748b" />
-          <stop offset="100%" stop-color="#0f172a" />
+          <stop offset="0%" stop-color="#38bdf8" />
+          <stop offset="100%" stop-color="#1d4ed8" />
         </radialGradient>
       </defs>
       <circle cx="18" cy="18" r="18" fill="url(#li-sat-bg)" />
@@ -33,16 +33,11 @@ defineProps<{
     </template>
 
     <template v-else-if="kind === 'cells'">
-      <defs>
-        <radialGradient id="li-cells-bg" cx="50%" cy="50%" r="60%">
-          <stop offset="0%" stop-color="#fdf802" />
-          <stop offset="45%" stop-color="#fd9500" />
-          <stop offset="75%" stop-color="#01c501" />
-          <stop offset="100%" stop-color="#019ff4" />
-        </radialGradient>
-      </defs>
-      <circle cx="18" cy="18" r="18" fill="url(#li-cells-bg)" />
-      <circle cx="18" cy="18" r="4" fill="#fd0000" opacity="0.85" />
+      <!-- mismo marker que la capa de celdas del mapa (cellIcon en
+           utils/map/phenomena-layer.ts): circunferencia + X (negro aquí) -->
+      <circle cx="18" cy="18" r="18" fill="#7dd3fc" />
+      <circle cx="18" cy="18" r="9" fill="none" stroke="#000000" stroke-width="2.5" />
+      <path d="M14.8 14.8 21.2 21.2M14.8 21.2 21.2 14.8" stroke="#000000" stroke-width="2.5" />
     </template>
 
     <template v-else-if="kind === 'wind'">

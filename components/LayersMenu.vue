@@ -7,7 +7,7 @@
 // DOM: el contenido no se duplica entre escritorio/mobile, solo cambia de
 // posición vía clases responsive de Tailwind (md:) — sin composable de
 // media query (SSR + matchMedia meten flash de hidratación; CSS puro no).
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { BaseMapId } from '#shared/basemaps'
 import { BASE_MAP_IDS } from '#shared/basemaps'
 import type { WindLevel } from '#shared/contract'
@@ -116,6 +116,27 @@ const emit = defineEmits<{
 
 const open = ref(false)
 
+// Pills de escritorio: pasados 4 s solo quedan los iconos; hover/foco en
+// cualquiera los despliega todos. SSR renderiza expandido (sin parpadeo).
+const PILLS_COMPACT_DELAY_MS = 4000
+const pillsCompact = ref(false)
+let pillsTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearPillsTimer() {
+  if (pillsTimer) clearTimeout(pillsTimer)
+  pillsTimer = null
+}
+function schedulePillsCompact() {
+  clearPillsTimer()
+  pillsTimer = setTimeout(() => { pillsCompact.value = true }, PILLS_COMPACT_DELAY_MS)
+}
+function expandPills() {
+  clearPillsTimer()
+  pillsCompact.value = false
+}
+onMounted(schedulePillsCompact)
+onBeforeUnmount(clearPillsTimer)
+
 function openPanel(panel: PanelId) {
   open.value = false
   emit('open-panel', panel)
@@ -153,18 +174,26 @@ function openAnnotations() {
        "Capas ✕" del panel, no de este botón. También se oculta con el dock
        de Datos abierto (D37, `panelOpen`): mismo rincón superior derecho
        que su botón cerrar. -->
-  <div v-if="!open && !panelOpen" class="absolute right-4 top-4 flex flex-col items-end gap-2">
+  <div
+    v-if="!open && !panelOpen"
+    class="group/pills absolute right-4 top-4 flex flex-col items-end gap-2"
+    :data-compact="pillsCompact"
+    @pointerenter="expandPills"
+    @pointerleave="schedulePillsCompact"
+    @focusin="expandPills"
+    @focusout="schedulePillsCompact"
+  >
     <button
       type="button"
       data-testid="layers-menu-toggle"
-      class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 py-1.5 pl-4 pr-1.5 text-sm font-bold shadow-lg"
+      class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 py-1.5 pl-4 pr-1.5 text-sm font-bold shadow-lg transition-all group-data-[compact=true]/pills:gap-0 group-data-[compact=true]/pills:border-0 group-data-[compact=true]/pills:bg-transparent group-data-[compact=true]/pills:p-0 group-data-[compact=true]/pills:shadow-none"
       :aria-expanded="open"
       aria-controls="layers-menu-dock"
       @click="open = !open"
     >
-      {{ t('layers.pills.menu') }}
+      <span class="overflow-hidden whitespace-nowrap transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.menu') }}</span>
       <span
-        class="flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-base leading-none text-white"
+        class="flex h-8 w-8 group-data-[compact=true]/pills:h-9 group-data-[compact=true]/pills:w-9 transition-all items-center justify-center rounded-full bg-red-600 text-base leading-none text-white"
         aria-hidden="true"
       >☰</span>
     </button>
@@ -174,23 +203,23 @@ function openAnnotations() {
         v-if="isRadar && !demo"
         type="button"
         data-testid="feedback-pill"
-        class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 py-1.5 pl-4 pr-3 text-sm font-bold shadow-lg hover:bg-slate-800"
+        class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 h-9 items-center pl-4 pr-3 text-sm transition-all group-data-[compact=true]/pills:w-9 group-data-[compact=true]/pills:gap-0 group-data-[compact=true]/pills:justify-center group-data-[compact=true]/pills:p-0 font-bold shadow-lg hover:bg-slate-800"
         @click="openFeedback"
       >
-        <span>{{ t('layers.pills.feedback') }}</span>
+        <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.feedback') }}</span>
         <span
           v-if="unreadFeedbackCount && unreadFeedbackCount > 0"
           data-testid="feedback-unread-badge"
-          class="flex h-2.5 w-2.5 rounded-full bg-red-500"
+          class="absolute right-1 top-1 flex h-2.5 w-2.5 rounded-full bg-red-500"
         />
         <span class="text-base">💬</span>
       </button>
 
       <label
-        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 py-2.5 pl-4 pr-11 text-right text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
+        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 h-10 pl-4 pr-11 text-right transition-all group-data-[compact=true]/pills:h-9 group-data-[compact=true]/pills:pl-0 group-data-[compact=true]/pills:pr-9 group-data-[compact=true]/pills:border-0 group-data-[compact=true]/pills:bg-transparent group-data-[compact=true]/pills:shadow-none text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
       >
-        <span class="whitespace-nowrap">{{ t('layers.pills.satellite') }}</span>
-        <LayerIcon kind="sat" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900" />
+        <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.satellite') }}</span>
+        <LayerIcon kind="sat" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900 transition-all grayscale group-has-[:checked]:grayscale-0 group-data-[compact=true]/pills:right-0 group-data-[compact=true]/pills:ring-0" />
         <input
           type="checkbox"
           class="absolute inset-0 z-10 cursor-pointer opacity-0"
@@ -201,10 +230,10 @@ function openAnnotations() {
       </label>
 
       <label
-        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 py-2.5 pl-4 pr-11 text-right text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
+        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 h-10 pl-4 pr-11 text-right transition-all group-data-[compact=true]/pills:h-9 group-data-[compact=true]/pills:pl-0 group-data-[compact=true]/pills:pr-9 group-data-[compact=true]/pills:border-0 group-data-[compact=true]/pills:bg-transparent group-data-[compact=true]/pills:shadow-none text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
       >
-        <span class="whitespace-nowrap">{{ t('layers.pills.phenomena') }}</span>
-        <LayerIcon kind="cells" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900" />
+        <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.phenomena') }}</span>
+        <LayerIcon kind="cells" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900 transition-all grayscale group-has-[:checked]:grayscale-0 group-data-[compact=true]/pills:right-0 group-data-[compact=true]/pills:ring-0" />
         <input
           type="checkbox"
           class="absolute inset-0 z-10 cursor-pointer opacity-0"
@@ -216,10 +245,10 @@ function openAnnotations() {
 
       <label
         v-if="!demo"
-        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 py-2.5 pl-4 pr-11 text-right text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
+        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 h-10 pl-4 pr-11 text-right transition-all group-data-[compact=true]/pills:h-9 group-data-[compact=true]/pills:pl-0 group-data-[compact=true]/pills:pr-9 group-data-[compact=true]/pills:border-0 group-data-[compact=true]/pills:bg-transparent group-data-[compact=true]/pills:shadow-none text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
       >
-        <span class="whitespace-nowrap">{{ t('layers.pills.wind') }}</span>
-        <LayerIcon kind="wind" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900" />
+        <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.wind') }}</span>
+        <LayerIcon kind="wind" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900 transition-all grayscale group-has-[:checked]:grayscale-0 group-data-[compact=true]/pills:right-0 group-data-[compact=true]/pills:ring-0" />
         <input
           type="checkbox"
           class="absolute inset-0 z-10 cursor-pointer opacity-0"
@@ -231,10 +260,10 @@ function openAnnotations() {
 
       <label
         v-if="!demo"
-        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 py-2.5 pl-4 pr-11 text-right text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
+        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 h-10 pl-4 pr-11 text-right transition-all group-data-[compact=true]/pills:h-9 group-data-[compact=true]/pills:pl-0 group-data-[compact=true]/pills:pr-9 group-data-[compact=true]/pills:border-0 group-data-[compact=true]/pills:bg-transparent group-data-[compact=true]/pills:shadow-none text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
       >
-        <span class="whitespace-nowrap">{{ t('layers.pills.lightning') }}</span>
-        <LayerIcon kind="lightning" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900" />
+        <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.lightning') }}</span>
+        <LayerIcon kind="lightning" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900 transition-all grayscale group-has-[:checked]:grayscale-0 group-data-[compact=true]/pills:right-0 group-data-[compact=true]/pills:ring-0" />
         <input
           type="checkbox"
           class="absolute inset-0 z-10 cursor-pointer opacity-0"
