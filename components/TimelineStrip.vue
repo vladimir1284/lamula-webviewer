@@ -16,21 +16,24 @@ import { pickTickLabels } from '../utils/timeline/labels'
 
 const { t } = useI18n()
 
-const PRIMARY_BLUE = '#1565A8'
-const SLATE = 'rgba(78,91,102,0.92)'
-const MID_GRAY = '#8B9095'
-// Anillo del handle. El azul de marca sobre la pista gris da 1.89:1 y WCAG
-// 1.4.11 pide 3.0 para el elemento que comunica el valor; el blanco da 3.22
-// contra la pista y 17.85 contra el fondo de la página. Se añade un anillo en
-// vez de retocar el azul o aclarar la pista: no cambia la identidad visual.
+// Botones, pista, handle y tooltip llevan el color de los paneles de la
+// esquina superior izquierda (slate-900); el tramo recorrido va en slate-600.
+const PANEL = 'rgba(15,23,42,0.95)'
+const BORDER = '1px solid rgba(255,255,255,0.85)'
+const FILL = '#475569'
+// "En vivo" encendido: único control con estado propio — si compartiera el
+// color de panel, encendido y apagado solo se distinguirían por el glifo ●/○.
+const LIVE_ON = '#0f766e'
+// Anillo del handle. El handle es del color de la pista, así que lo único que
+// comunica el valor (WCAG 1.4.11) es el anillo blanco: contraste alto tanto
+// contra la pista (slate-900) como contra el tramo recorrido (slate-600).
 const HANDLE_RING = '#ffffff'
-const TICK_NAVY = '#0C447C'
+const TICK_TEXT = '#e2e8f0'
 // Media anchura de la pastilla "en vivo" (~92 px con `whitespace-nowrap`). La
 // pastilla sigue al handle con `-translate-x-1/2`, así que sin acotar el `left`
 // se sale del track por los dos extremos — con el handle en vivo (100%) queda
 // medio cuerpo fuera.
 const PILL_HALF_PX = 46
-const HALO = '0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff'
 
 const props = withDefaults(defineProps<{
   times: string[]
@@ -72,14 +75,20 @@ function pct(iso: string): number {
   return ((naiveUtcToEpochMs(iso) - start) / (end - start)) * 100
 }
 
-// separa el primer/último tick de la punta redondeada del track (h-3.5 = 14px,
-// radio 7px) — si no, el tick queda montado sobre la curva: |( en vez de (|
-const TICK_EDGE_INSET_PX = 7
+// Escala de la pista: el rango de tiempo ocupa el ancho MENOS un margen a cada
+// lado, para que el handle (y la primera/última marca) no queden montados
+// sobre las esquinas redondeadas. TODO lo que se posiciona por tiempo — handle,
+// tramo recorrido, marcas, objetivos de click, etiquetas, huecos, tooltip,
+// pastilla "en vivo" — y la conversión puntero→tiempo usan esta misma escala;
+// si una sola pieza usa el `%` crudo, en los extremos se desalinea 8 px.
+const TRACK_INSET_PX = 8
 
-function markLeft(time: string, idx: number): string {
-  if (idx === 0) return `${TICK_EDGE_INSET_PX}px`
-  if (idx === props.times.length - 1) return `calc(100% - ${TICK_EDGE_INSET_PX}px)`
-  return `${pct(time)}%`
+function at(p: number): string {
+  return `calc(${TRACK_INSET_PX}px + (100% - ${2 * TRACK_INSET_PX}px) * ${p / 100})`
+}
+
+function span(p: number): string {
+  return `calc((100% - ${2 * TRACK_INSET_PX}px) * ${p / 100})`
 }
 
 const gapBands = computed(() =>
@@ -102,25 +111,12 @@ const trackEl = ref<HTMLElement | null>(null)
 // (SSR), y `tickLabelCount` devuelve ahí el máximo, que es lo que renderizaba
 // antes: el HTML del servidor coincide con el del cliente y no parpadea.
 const trackWidth = ref(0)
-// Sangrado de la fila de etiquetas para que coincida con los extremos del
-// track. Antes era un `calc()` a mano que sumaba los anchos de los botones
-// (`2*2.25rem+3.5rem+…`): se desincronizaba en cuanto un botón cambiaba de
-// tamaño, que es exactamente lo que pasa ahora en móvil (prev/next a 44 px).
-// Medido no hace falta mantenerlo en sync con nada.
-const labelPadLeft = ref<number | null>(null)
-const labelPadRight = ref<number | null>(null)
-const rootEl = ref<HTMLElement | null>(null)
 let observer: ResizeObserver | null = null
 
 function measure() {
   const track = trackEl.value
-  const root = rootEl.value
-  if (!track || !root) return
-  const t = track.getBoundingClientRect()
-  const r = root.getBoundingClientRect()
-  trackWidth.value = t.width
-  labelPadLeft.value = Math.max(0, Math.round(t.left - r.left))
-  labelPadRight.value = Math.max(0, Math.round(r.right - t.right))
+  if (!track) return
+  trackWidth.value = track.getBoundingClientRect().width
 }
 
 onMounted(() => {
@@ -130,7 +126,6 @@ onMounted(() => {
   if (typeof ResizeObserver === 'undefined') return
   observer = new ResizeObserver(() => measure())
   if (trackEl.value) observer.observe(trackEl.value)
-  if (rootEl.value) observer.observe(rootEl.value)
 })
 
 onBeforeUnmount(() => {
@@ -165,7 +160,8 @@ const TOOLTIP_HALF_PX = 100
  * clavada al handle con un desplazamiento en px (así no hace falta conocer el
  * ancho real del tooltip, que depende del texto y del idioma).
  */
-const handleX = computed(() => (handlePct.value / 100) * trackWidth.value)
+const handleX = computed(() =>
+  TRACK_INSET_PX + (handlePct.value / 100) * Math.max(trackWidth.value - 2 * TRACK_INSET_PX, 0))
 
 const tooltipEdge = computed<'start' | 'mid' | 'end'>(() => {
   const w = trackWidth.value
@@ -178,7 +174,7 @@ const tooltipEdge = computed<'start' | 'mid' | 'end'>(() => {
 const tooltipStyle = computed(() => {
   if (tooltipEdge.value === 'start') return { left: '0px' }
   if (tooltipEdge.value === 'end') return { right: '0px' }
-  return { left: `${handlePct.value}%` }
+  return { left: at(handlePct.value) }
 })
 
 const tooltipArrowStyle = computed(() => {
@@ -221,7 +217,10 @@ function onSliderKeydown(event: KeyboardEvent) {
 function nearestTime(clientX: number): string | null {
   if (!trackEl.value || props.times.length === 0 || !range.value) return null
   const rect = trackEl.value.getBoundingClientRect()
-  const ratio = Math.min(Math.max((clientX - rect.left) / rect.width, 0), 1)
+  const usable = rect.width - 2 * TRACK_INSET_PX
+  const ratio = usable > 0
+    ? Math.min(Math.max((clientX - rect.left - TRACK_INSET_PX) / usable, 0), 1)
+    : 0
   const targetMs = range.value.start + ratio * (range.value.end - range.value.start)
   let best = props.times[0]
   let bestDiff = Infinity
@@ -348,10 +347,10 @@ const tickLabels = computed(() => {
 </script>
 
 <template>
-  <div ref="rootEl" data-testid="timeline" class="flex flex-col gap-0.2" style="overflow: visible;">
-    <!-- fila de controles (D36): reproducción a la izquierda (play grande +
-         prev/next pegados, orden de reproductor de medios), track al medio,
-         ☰ solo a la derecha — "en vivo" ya no es un botón más del grupo
+  <div data-testid="timeline" class="flex flex-col px-3 pb-[env(safe-area-inset-bottom)] md:px-6" style="overflow: visible;">
+    <!-- fila de controles (D36): ☰ + reproducción a la izquierda (play grande +
+         prev/next pegados, orden de reproductor de medios), track a
+         continuación al 80 % en escritorio — "en vivo" ya no es un botón más del grupo
          izquierdo: es una pastilla que flota SOBRE el track, en la posición
          del handle (ver más abajo), y el selector de velocidad flotante se
          eliminó (quedaba redundante con el fieldset "Velocidad" de
@@ -363,20 +362,30 @@ const tickLabels = computed(() => {
       (41 % de la pantalla) teniendo 608 px de ancho de sobra. El corte de
       TAMAÑO de los botones sigue en `md:`, aparte: entre 640 y 768 px el
       usuario sigue tocando con el dedo, así que prev/next se quedan en 44 px.
-      Las etiquetas se alinean con el track por medición, no por el `calc()`
-      de anchos de botón, justo para que los dos cortes puedan no coincidir.
+      Las etiquetas viven DENTRO de la pista, así que se alinean con ella sin
+      medir nada y los dos cortes pueden no coincidir.
     -->
-    <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-0" style="overflow: visible;">
+    <div class="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:gap-0" style="overflow: visible;">
       <!-- Controles de reproducción + Botón Menú en móvil -->
-      <div class="flex items-center justify-between sm:justify-start">
+      <div class="flex items-center justify-between sm:mb-2 sm:justify-start">
         <div class="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="timeline-menu"
+            :aria-label="t('timeline.menu')"
+            class="hidden h-11 w-11 flex-none place-items-center rounded-full text-lg text-white shadow sm:grid"
+            :style="{ background: PANEL, border: BORDER }"
+            @click="emit('menu')"
+          >
+            ☰
+          </button>
           <button
             type="button"
             data-testid="timeline-prev"
             :disabled="!canPrev"
             :aria-label="t('timeline.prevVolume')"
             class="grid h-11 w-11 flex-none place-items-center rounded-full text-base text-white shadow disabled:opacity-30 md:h-9 md:w-9"
-            :style="{ background: SLATE }"
+            :style="{ background: PANEL, border: BORDER }"
             @click="emit('step', -1)"
           >
             ‹
@@ -387,7 +396,7 @@ const tickLabels = computed(() => {
             data-testid="anim-play"
             :aria-label="playing ? t('timeline.pause') : t('timeline.play')"
             class="grid h-14 w-14 flex-none place-items-center rounded-full shadow"
-            :style="{ background: SLATE }"
+            :style="{ background: PANEL, border: BORDER }"
             @click="emit('toggle')"
           >
             <svg v-if="playing" viewBox="0 0 24 24" width="22" height="22" fill="white" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
@@ -399,7 +408,7 @@ const tickLabels = computed(() => {
             :disabled="!canNext"
             :aria-label="t('timeline.nextVolume')"
             class="grid h-11 w-11 flex-none place-items-center rounded-full text-base text-white shadow disabled:opacity-30 md:h-9 md:w-9"
-            :style="{ background: SLATE }"
+            :style="{ background: PANEL, border: BORDER }"
             @click="emit('step', 1)"
           >
             ›
@@ -420,7 +429,7 @@ const tickLabels = computed(() => {
             v-if="!hideLive"
             data-testid="live-refresh-toggle-mobile"
             class="flex h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 text-[11px] font-bold text-white shadow"
-            :style="{ background: liveRefresh ? PRIMARY_BLUE : SLATE }"
+            :style="{ background: liveRefresh ? LIVE_ON : PANEL }"
             :title="liveRefresh ? t('timeline.liveOn') : t('timeline.liveOff')"
           >
             <input
@@ -438,7 +447,7 @@ const tickLabels = computed(() => {
             data-testid="timeline-menu-mobile"
             :aria-label="t('timeline.menu')"
             class="grid h-11 w-11 flex-none place-items-center rounded-full text-lg text-white shadow"
-            :style="{ background: SLATE }"
+            :style="{ background: PANEL, border: BORDER }"
             @click="emit('menu')"
           >
             ☰
@@ -447,13 +456,14 @@ const tickLabels = computed(() => {
       </div>
 
       <!-- wrapper del track: 100% en móvil, flex-1 ml-3 en desktop -->
-      <div class="relative my-1 min-w-0 flex-1 sm:my-0 sm:ml-3" style="overflow: visible;">
+      <div class="relative mt-1 min-w-0 flex-1 sm:mt-0 sm:ml-1" style="overflow: visible;">
+        <div class="relative w-full sm:w-4/5">
         <label
           v-if="!hideLive"
           data-testid="live-refresh-toggle"
-          class="absolute hidden -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold text-white shadow z-10 sm:flex"
-          style="bottom: 100%; margin-bottom: 6px;"
-          :style="{ left: `clamp(${PILL_HALF_PX}px, ${handlePct}%, calc(100% - ${PILL_HALF_PX}px))`, background: liveRefresh ? PRIMARY_BLUE : SLATE }"
+          class="absolute hidden -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold text-white shadow z-10 sm:flex"
+          style="bottom: 100%; margin-bottom: 6px; border: 1px solid #475569;"
+          :style="{ left: `clamp(${PILL_HALF_PX}px, ${at(handlePct)}, calc(100% - ${PILL_HALF_PX}px))`, background: liveRefresh ? LIVE_ON : PANEL }"
           :title="liveRefresh ? t('timeline.liveOn') : t('timeline.liveOff')"
         >
           <input
@@ -470,8 +480,8 @@ const tickLabels = computed(() => {
         <div
           ref="trackEl"
           data-testid="timeline-slider"
-          class="relative h-4 touch-none select-none rounded-full"
-          :style="{ background: MID_GRAY }"
+          class="relative h-11 touch-none select-none rounded-t-[13px] border border-slate-700"
+          :style="{ background: PANEL }"
           role="slider"
           tabindex="0"
           :aria-valuemin="0"
@@ -485,22 +495,35 @@ const tickLabels = computed(() => {
           @pointercancel="onPointerUp"
         >
           <div
-            class="pointer-events-none absolute inset-y-0 left-0 rounded-l-full"
-            :style="{ width: `${handlePct}%`, background: PRIMARY_BLUE, borderRadius: handlePct >= 100 ? '9999px' : undefined }"
+            class="pointer-events-none absolute inset-y-0 left-0 rounded-tl-[12px]"
+            :style="{ width: handlePct >= 100 ? '100%' : at(handlePct), background: FILL, borderRadius: handlePct >= 100 ? '12px 12px 0 0' : undefined }"
           />
           <div
             v-for="band in gapBands"
             :key="band.key"
             data-testid="timeline-gap"
             class="pointer-events-none absolute inset-y-0 bg-[repeating-linear-gradient(45deg,rgba(245,158,11,0.45)_0_4px,transparent_4px_8px)]"
-            :style="{ left: `${band.left}%`, width: `${band.width}%` }"
+            :style="{ left: at(band.left), width: span(band.width) }"
           />
+          <!-- marcas de hora/fecha DENTRO de la pista: el fondo de contraste es la propia barra -->
+          <div class="pointer-events-none absolute inset-0 z-10">
+            <span
+              v-for="label in tickLabels"
+              :key="label.time"
+              class="absolute top-1/2 flex -translate-y-1/2 flex-col whitespace-nowrap text-[11px] font-bold leading-tight"
+              :class="label.edge === 'start' ? 'ml-3' : label.edge === 'end' ? '-translate-x-full items-end -ml-3' : '-translate-x-1/2 items-center'"
+              :style="{ left: at(label.pct), color: TICK_TEXT }"
+            >
+              <span>{{ label.text }}</span>
+              <span :class="{ invisible: !label.date }">{{ label.date ?? '\u00A0' }}</span>
+            </span>
+          </div>
           <!-- marca blanca por vol_time (D37) -->
           <div
-            v-for="(time, idx) in times"
+            v-for="time in times"
             :key="`mark-${time}`"
-            class="pointer-events-none absolute top-1/2 h-1.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/80"
-            :style="{ left: markLeft(time, idx) }"
+            class="pointer-events-none absolute bottom-0.5 h-1 w-0.5 -translate-x-1/2 rounded-full bg-white/70"
+            :style="{ left: at(pct(time)) }"
           />
           <!-- objetivos de click invisibles, uno por vol_time -->
           <button
@@ -510,23 +533,23 @@ const tickLabels = computed(() => {
             data-testid="timeline-tick"
             :data-time="time"
             :aria-current="time === current"
-            class="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0"
-            :style="{ left: `${pct(time)}%` }"
+            class="absolute top-1/2 h-11 w-4 -translate-x-1/2 -translate-y-1/2 opacity-0"
+            :style="{ left: at(pct(time)) }"
             :aria-label="formatFull(time, clock)"
             @click.stop="emit('select', time)"
           />
           <div
             v-if="displayIso"
             data-testid="timeline-handle"
-            class="pointer-events-none absolute top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            :style="{ left: `${handlePct}%`, background: PRIMARY_BLUE, boxShadow: `0 0 0 2px ${HANDLE_RING}` }"
+            class="pointer-events-none absolute top-1/2 h-8 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-sm"
+            :style="{ left: at(handlePct), background: PANEL, boxShadow: `0 0 0 2px ${HANDLE_RING}` }"
           />
           <div
             v-if="(dragging || tooltipHeld) && displayIso"
             data-testid="timeline-tooltip"
-            class="pointer-events-none absolute bottom-full whitespace-nowrap rounded-full px-3.5 py-2 text-[15px] font-bold text-white"
+            class="pointer-events-none absolute bottom-full whitespace-nowrap rounded-md px-3.5 py-2 text-[15px] font-bold text-white"
             :class="tooltipEdge === 'mid' ? '-translate-x-1/2' : ''"
-            :style="{ ...tooltipStyle, background: PRIMARY_BLUE, marginBottom: '6px' }"
+            :style="{ ...tooltipStyle, background: PANEL, marginBottom: '6px' }"
           >
             {{ formatScrubTooltip(displayIso) }}
             <!-- anclada por `right` en el borde derecho: ahí el -50% de siempre
@@ -534,44 +557,14 @@ const tickLabels = computed(() => {
             <div
               class="absolute top-full h-0 w-0 border-x-[5px] border-t-[5px] border-x-transparent"
               :class="tooltipEdge === 'end' ? 'translate-x-1/2' : '-translate-x-1/2'"
-              :style="{ ...tooltipArrowStyle, borderTopColor: PRIMARY_BLUE }"
+              :style="{ ...tooltipArrowStyle, borderTopColor: PANEL }"
             />
           </div>
         </div>
+        </div>
       </div>
 
-      <!-- Menú en desktop -->
-      <div class="hidden items-center sm:flex sm:ml-5">
-        <button
-          type="button"
-          data-testid="timeline-menu"
-          :aria-label="t('timeline.menu')"
-          class="grid h-11 w-11 flex-none place-items-center rounded-full text-lg text-white shadow"
-          :style="{ background: SLATE }"
-          @click="emit('menu')"
-        >
-          ☰
-        </button>
-      </div>
     </div>
 
-    <!-- etiquetas bajo el track: sin padding en móvil, con padding en desktop -->
-    <div
-      class="sm:pl-[calc(2*2.25rem+3.5rem+2*0.25rem+0.75rem)] sm:pr-[calc(2.75rem+1.25rem)]"
-      :style="labelPadLeft === null ? undefined : { paddingLeft: `${labelPadLeft}px`, paddingRight: `${labelPadRight}px` }"
-    >
-      <div class="relative h-8">
-        <span
-          v-for="label in tickLabels"
-          :key="label.time"
-          class="absolute flex flex-col whitespace-nowrap text-sm font-bold leading-tight"
-          :class="label.edge === 'start' ? '' : label.edge === 'end' ? '-translate-x-full items-end' : '-translate-x-1/2 items-center'"
-          :style="{ left: `${label.pct}%`, color: TICK_NAVY, textShadow: HALO }"
-        >
-          <span>{{ label.text }}</span>
-          <span :class="{ invisible: !label.date }">{{ label.date ?? '\u00A0' }}</span>
-        </span>
-      </div>
-    </div>
   </div>
 </template>

@@ -166,3 +166,22 @@ test('cambiar radar navega con push (URL manda)', async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(`/${otherSite}/${series.product}/`), { timeout: 500 })
   }).toPass({ timeout: 5000 })
 })
+
+test('escritorio: el botón de detalles colapsa el panel de estado sin tocar los selectores', async ({ page }) => {
+  await gotoHydrated(page, '/')
+  await expect(page.getByTestId('raster-meta')).toBeVisible()
+  // toggle con efecto: un solo click tras gotoHydrated (networkidle)
+  await page.getByTestId('radar-chip-details-toggle').click()
+  await expect(page.getByTestId('raster-meta')).toBeHidden()
+  await page.getByTestId('radar-chip-details-toggle').click()
+  await expect(page.getByTestId('raster-meta')).toBeVisible()
+})
+
+test('los selectores se esconden solos a los pocos segundos', async ({ page }) => {
+  await gotoHydrated(page, '/')
+  await page.getByTestId('radar-chip-toggle').click()
+  await expect(page.getByTestId('radar-select')).toBeVisible()
+  // mover el puntero fuera del panel para que corra el temporizador
+  await page.mouse.move(600, 500)
+  await expect(page.getByTestId('radar-select')).toBeHidden({ timeout: 8000 })
+})

@@ -67,7 +67,7 @@ test('chrome compartido: misma cinta de marca y mismo menú de capas que el rada
 
   await expect(page.locator('[data-testid=mosaic-chip-toggle]')).toBeVisible()
   // enlace de vuelta en el chip, no en la cinta de marca (D48)
-  await expect(page.locator('[data-testid=mosaic-exit-link]')).toBeVisible()
+  await expect(page.locator('[data-testid=mosaic-exit-link-desktop]')).toBeVisible()
 
   await page.locator('[data-testid=layers-menu-toggle]').click()
   await expect(page.locator('[data-testid=layers-menu]')).toBeVisible()

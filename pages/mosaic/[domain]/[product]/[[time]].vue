@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Vista de mosaico multi-radar (D43/P4) — hermana reducida de
 // pages/[site]/[product]/[[time]].vue: mismo patrón SSR + XState + URL
-// manda, pero SIN VWP/viento/rayos/anotaciones/export/feedback (alcance
+// manda, pero SIN VWP/anotaciones/export (alcance
 // recortado, ver machines/mosaic-viewer.ts) y SIN animación aún (geometría
 // por fila, ver MosaicMap.vue).
 //
@@ -12,10 +12,13 @@
 // dominio y el overlay de cobertura.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useActor } from '@xstate/vue'
+import { feedbackMachine } from '../../../../machines/feedback'
+import { shouldShowNudge } from '../../../../utils/feedback/nudge'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
 import type { OverlayLayerId } from '../../../../machines/overlay'
 import type {
+  FeedbackSubmission,
   LightningBucketFile,
   LightningBucketMeta,
   MosaicRasterMeta,
@@ -68,6 +71,33 @@ const { t } = useI18n()
 // porque el template la asigna a MosaicMap vía `ref="radarMap"`
 const radarMap = ref(null)
 const prefsDialog = ref<{ open: () => void }>()
+
+// ── Feedback (misma máquina y diálogo que el viewer de un solo radar) ──
+const { snapshot: feedbackSnapshot, send: feedbackSend } = useActor(feedbackMachine)
+const feedbackCtx = computed(() => feedbackSnapshot.value.context)
+
+onMounted(() => {
+  feedbackSend({ type: 'FETCH_MINE' })
+  const nudgeInterval = setInterval(() => {
+    feedbackSend({ type: 'CHECK_NUDGE', nowMs: Date.now() })
+  }, 10000)
+  onBeforeUnmount(() => clearInterval(nudgeInterval))
+})
+
+function onFeedbackSwitchTab(tab: 'submit' | 'mine') {
+  feedbackSend({ type: 'SWITCH_TAB', tab })
+  if (tab === 'mine') feedbackSend({ type: 'FETCH_MINE' })
+}
+
+function onFeedbackSubmit(payload: FeedbackSubmission) {
+  feedbackSend({ type: 'SUBMIT_FEEDBACK', submission: payload })
+  feedbackSend({ type: 'FETCH_MINE' })
+}
+
+const showNudge = computed(() => {
+  if (typeof window === 'undefined') return false
+  return shouldShowNudge(feedbackCtx.value.identity.nudge, feedbackCtx.value.sessionStartTimeMs, Date.now())
+})
 const timelineMenu = ref<{ open: () => void }>()
 
 const { data: domains, error: domainsError } = await useFetch('/api/mosaic/domains')
@@ -386,6 +416,20 @@ function onSelectDay(day: string) {
   send({ type: 'SELECT_DAY', day })
 }
 
+const feedbackMapContext = computed(() => ({
+  url: route.fullPath,
+  view: 'mosaic',
+  domain: ctx.value.domain,
+  product: ctx.value.product,
+  slotTime: raster.value?.slot_time ?? null,
+  layers: ctx.value.layers,
+  windLevel: ctx.value.windLevel,
+  baseMap: ctx.value.base,
+  buildId: useRuntimeConfig().public.buildId,
+  locale: typeof navigator !== 'undefined' ? navigator.language : 'es-ES',
+  userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+}))
+
 const slotTimeParts = computed(() => (raster.value ? formatFullParts(raster.value.slot_time, ctx.value.clock) : null))
 
 const cursor = ref<{ lon: number, lat: number, level: number | null, value: number | null, rangeFolded: boolean } | null>(null)
@@ -500,11 +544,11 @@ const singleRadarPath = computed(() => {
            toca entre vistas; el enlace de vuelta vive en el chip -->
       <div class="pointer-events-none absolute inset-x-0 top-0 z-30 hidden md:flex justify-center">
         <div
-          class="pointer-events-auto flex h-11 w-72 items-center justify-center gap-2 bg-gradient-to-b from-slate-950/80 to-slate-700/80 px-6 shadow-lg ring-1 ring-inset ring-white/10"
-          style="clip-path: path('M0,0 L288,0 L257.06,32.42 Q246,44 230,44 L58,44 Q42,44 30.94,32.42 Z')"
+          class="pointer-events-auto flex h-10 w-[230px] items-center justify-center gap-2 bg-slate-900 px-6 pb-1"
+          style="clip-path: path('M0,0 L230,0 C222,5 219.53,17.94 214.53,28.42 Q209,40 201,40 L29,40 Q21,40 15.47,28.42 C10.47,17.94 8,5 0,0 Z')"
         >
           <AppLogo :size="24" class="shrink-0 text-teal-400" />
-          <span class="text-sm font-bold tracking-wide text-slate-100">LAMULA<sup class="text-[0.6em]">™</sup> WebViewer</span>
+          <span class="whitespace-nowrap text-[13px] font-bold tracking-wide text-slate-100">LAMULA<sup class="text-[0.6em]">™</sup> WebViewer</span>
         </div>
       </div>
 
@@ -539,6 +583,27 @@ const singleRadarPath = computed(() => {
         @set-pref="onSetPref"
       />
 
+      <FeedbackDialog
+        :open="feedbackCtx.dialogOpen"
+        :active-tab="feedbackCtx.activeTab"
+        :profile="feedbackCtx.identity.profile"
+        :items="feedbackCtx.items"
+        :map-context="feedbackMapContext"
+        :submitting="feedbackSnapshot.matches({ form: 'submitting' })"
+        :submission-error="feedbackCtx.submissionError"
+        @close="feedbackSend({ type: 'CLOSE_DIALOG' })"
+        @switch-tab="onFeedbackSwitchTab"
+        @submit="onFeedbackSubmit"
+        @mark-read="feedbackSend({ type: 'MARK_READ' })"
+      />
+
+      <FeedbackNudge
+        v-if="showNudge"
+        @open="feedbackSend({ type: 'NUDGE_ACTION', action: 'open' })"
+        @later="feedbackSend({ type: 'NUDGE_ACTION', action: 'later' })"
+        @never="feedbackSend({ type: 'NUDGE_ACTION', action: 'never' })"
+      />
+
       <PrefsDialog
         ref="prefsDialog"
         :coverage="ctx.coverage"
@@ -547,7 +612,7 @@ const singleRadarPath = computed(() => {
         @set-pref="onSetPref"
       />
 
-      <div class="pointer-events-none absolute bottom-6 left-4 right-4 z-10 md:left-8 md:right-8">
+      <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-10">
         <div class="pointer-events-auto">
           <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded bg-amber-900/80 p-3 text-sm text-amber-200 shadow">
             {{ t('status.timeline.mosaicError', { detail: timelineFetchError }) }}
@@ -597,6 +662,8 @@ const singleRadarPath = computed(() => {
       :lightning-info="lightningInfo"
       :available-days="availableDays"
       :day="ctx.day"
+      :unread-feedback-count="feedbackCtx.unreadCount"
+      @open-feedback="feedbackSend({ type: 'OPEN_DIALOG' })"
       @select-base="onSelectBase"
       @opacity-input="onOpacityInput"
       @toggle-show-palette="onToggleShowPalette"

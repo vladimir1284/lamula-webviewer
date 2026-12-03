@@ -14,6 +14,7 @@ import type { UnitsPref } from '../utils/units'
 // Import explícito (no auto-import de Nuxt): así el componente también monta
 // en los tests de vitest, que corren fuera del runtime de Nuxt.
 import { useProductLabel } from '../composables/useProductLabel'
+import { useAutoHidePanel } from '../composables/useAutoHidePanel'
 
 const props = defineProps<{
   domains: MosaicDomain[]
@@ -49,8 +50,13 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const productLabel = useProductLabel()
 
-// Un solo control de despliegue, igual que `RadarProductChip.vue` (D56).
+// Mismos dos controles independientes que `RadarProductChip.vue`: la cabecera
+// abre los selectores (se esconden solos a los pocos segundos) y el botón de
+// paleta colapsa/expande los paneles de debajo (md+, nace abierto).
 const expanded = ref(false)
+const detailsOpen = ref(true)
+const selectorsEl = ref<HTMLElement | null>(null)
+const selectorsAutoHide = useAutoHidePanel(expanded, selectorsEl)
 const hasError = computed(() => Boolean(props.domainsError || props.rasterFetchError || !props.productDef))
 
 const currentDomain = computed(() => props.domains.find(d => d.domain_id === props.domain) ?? null)
@@ -93,17 +99,17 @@ const fmtDbz = (v: number | null) => (v === null ? '—' : v.toFixed(0))
 </script>
 
 <template>
-  <div class="pointer-events-auto absolute left-4 top-4 z-20 w-auto md:w-72 max-w-[calc(100vw-9rem)] md:max-w-[calc(100vw-2rem)]">
+  <div class="pointer-events-auto absolute left-4 top-4 z-20 w-auto md:w-80 max-w-[calc(100vw-9rem)] md:max-w-[calc(100vw-2rem)]">
     <div class="rounded-lg border border-slate-700 bg-slate-900/95 shadow-lg" :class="expanded ? 'rounded-b-none border-b-0' : ''">
-      <!-- cabecera en dos filas y un solo despliegue: ver `RadarProductChip.vue` (D56) -->
-      <div class="px-3 py-2">
+      <!-- cabecera en rejilla de 2 filas en md+ y enlace duplicado: ver `RadarProductChip.vue` -->
+      <div class="px-3 py-2 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-2">
         <button
           type="button"
           data-testid="mosaic-chip-toggle"
-          class="flex min-h-11 w-full items-center gap-2.5 text-left md:min-h-0"
+          class="flex min-h-11 w-full items-center gap-2.5 text-left md:col-start-1 md:row-start-1 md:min-h-0"
           :aria-expanded="expanded"
           aria-controls="mosaic-chip-selectors mosaic-chip-details"
-          @click="expanded = !expanded"
+          @click="selectorsAutoHide.toggle"
         >
           <span class="min-w-0 flex-1 text-sm font-bold">
             {{ currentDomain?.name ?? domain }} · {{ productLabel(productDef, t('mosaic.noPaletteShort')) }}
@@ -111,25 +117,52 @@ const fmtDbz = (v: number | null) => (v === null ? '—' : v.toFixed(0))
           <span class="shrink-0 text-slate-400" aria-hidden="true">{{ expanded ? '︿' : '⌄' }}</span>
         </button>
 
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300">
-          <span v-if="slotTimeParts" class="font-mono font-semibold text-teal-400">{{ slotTimeParts.time }}</span>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300 md:col-span-2 md:row-start-2 md:flex-nowrap">
+          <span v-if="slotTimeParts" class="font-mono font-semibold text-teal-400 md:whitespace-nowrap md:text-base md:leading-tight">{{ slotTimeParts.time }}</span>
           <span class="whitespace-nowrap rounded bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-400">{{ t('mosaic.badgeLabel') }}</span>
           <NuxtLink
             v-if="singleRadarPath"
             :to="singleRadarPath"
             data-testid="mosaic-exit-link"
-            class="inline-flex min-h-11 items-center rounded bg-slate-800 px-1.5 py-1 text-[11px] text-teal-400 underline hover:bg-slate-700 md:min-h-0"
+            class="inline-flex min-h-11 items-center rounded bg-slate-800 px-1.5 py-1 text-[11px] text-teal-400 underline hover:bg-slate-700 md:hidden"
           >
             {{ t('mosaic.singleRadarLink') }}
           </NuxtLink>
+          <button
+            type="button"
+            data-testid="mosaic-chip-details-toggle"
+            class="ml-auto hidden h-6 w-6 shrink-0 place-items-center rounded hover:bg-slate-700 md:grid"
+            :class="detailsOpen ? 'bg-slate-700 text-teal-400' : 'bg-slate-800 text-slate-400'"
+            :aria-expanded="detailsOpen"
+            aria-controls="mosaic-chip-details"
+            :aria-label="detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand')"
+            :title="detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand')"
+            @click="detailsOpen = !detailsOpen"
+          >
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="15" cy="7" r="1" /></svg>
+          </button>
         </div>
+        <NuxtLink
+          v-if="singleRadarPath"
+          :to="singleRadarPath"
+          data-testid="mosaic-exit-link-desktop"
+          class="hidden items-center rounded bg-slate-800 px-1.5 py-1 text-[11px] text-teal-400 underline hover:bg-slate-700 md:col-start-2 md:row-start-1 md:inline-flex"
+        >
+          {{ t('mosaic.singleRadarLink') }}
+        </NuxtLink>
       </div>
     </div>
 
     <div
       v-if="expanded"
       id="mosaic-chip-selectors"
+      ref="selectorsEl"
       class="space-y-3 rounded-b-lg border border-t border-slate-700 border-t-slate-700/60 bg-slate-900/95 p-3 text-sm shadow-lg"
+      @pointerenter="selectorsAutoHide.pause"
+      @focusin="selectorsAutoHide.pause"
+      @pointerleave="selectorsAutoHide.resume"
+      @focusout="selectorsAutoHide.resume"
+      @change="selectorsAutoHide.afterChange"
     >
       <label class="block">
         <span class="mb-1 block text-slate-400">{{ t('mosaic.domainLabel') }}</span>
@@ -163,7 +196,7 @@ const fmtDbz = (v: number | null) => (v === null ? '—' : v.toFixed(0))
     <div
       id="mosaic-chip-details"
       class="mt-1.5 space-y-2"
-      :class="(expanded || hasError) ? 'block' : 'hidden md:block'"
+      :class="[(expanded || hasError) ? 'block' : 'hidden', (detailsOpen || hasError) ? 'md:block' : 'md:hidden']"
     >
       <p
         v-if="domainsError"
