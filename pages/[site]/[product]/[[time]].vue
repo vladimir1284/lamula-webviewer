@@ -16,6 +16,7 @@ import type {
 import { zLightningBucketFile, zWindGridFile } from '#shared/contract'
 import { rasterProductDef } from '#shared/products'
 import { loadAnnotations, saveAnnotations } from '../../../composables/useAnnotations'
+import { useSeoPage, useSeoProduct } from '../../../composables/useSeoPage'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../composables/useViewerPrefs'
 import type { ReferenceSpacing } from '../../../composables/useReferenceSpacing'
 import { loadSpacing, saveSpacing } from '../../../composables/useReferenceSpacing'
@@ -252,6 +253,24 @@ const mosaicPath = computed(() =>
 )
 const rasterProducts = computed(() => ctx.value.products.filter(p => p.kind === 'raster'))
 const productDef = computed(() => rasterProductDef(ctx.value.product))
+
+// SEO: título/descr./canonical por radar+producto. El canonical omite el
+// instante del path (ver useSeoPage) y el texto va a <SeoIntro>.
+const seoProduct = useSeoProduct()
+const seo = computed(() => {
+  const product = seoProduct(ctx.value.product, ctx.value.products)
+  const vars = { site: ctx.value.site, product: product.name }
+  const description = t('seo.viewerDescription', vars)
+  return {
+    title: t('seo.viewerTitle', vars),
+    description,
+    path: `/${ctx.value.site}/${ctx.value.product}`,
+    heading: t('seo.viewerHeading', vars),
+    paragraphs: [description, product.about, t('seo.about')].filter(Boolean),
+  }
+})
+useSeoPage(seo)
+
 const raster = computed(() => (snapshot.value.matches({ raster: 'shown' }) ? ctx.value.raster : null))
 const rasterEmpty = computed(() => snapshot.value.matches({ raster: 'empty' }))
 const rasterFetchError = computed(() =>
@@ -833,6 +852,7 @@ function onSatOpacityInput(event: Event) {
 
 <template>
   <div class="relative flex h-screen w-screen overflow-hidden bg-slate-900 text-slate-100">
+    <SeoIntro :heading="seo.heading" :paragraphs="seo.paragraphs" />
     <div class="relative min-w-0 flex-1 overflow-hidden">
       <PrefsDialog
         ref="prefsDialog"

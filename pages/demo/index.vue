@@ -8,6 +8,8 @@ interface Caso { id: string, titulo: string, icao: string, site_id: string, desd
 interface Vol { key: string, bytes: number, time: string }
 
 const { t } = useI18n()
+// Página de servicio (token/estado de un job), nada que indexar.
+useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
 const localePath = useLocalePath()
 const token = ref('')
 const entered = ref(false)

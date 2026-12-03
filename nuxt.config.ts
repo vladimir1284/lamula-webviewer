@@ -17,6 +17,7 @@ const LOCALE_FILES = [
   'mosaic.json',
   'prefs.json',
   'products.json',
+  'seo.json',
   'status.json',
   'timeline.json',
   'vcp.json',
@@ -35,13 +36,11 @@ export default defineNuxtConfig({
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'theme-color', content: '#0f172a' },
 
-        // Open Graph / Facebook
+        // og:image/twitter:image van en app.vue: necesitan URL absoluta
+        // (baseUrl de arranque) y alt traducido.
         { property: 'og:type', content: 'website' },
-        { property: 'og:image', content: '/og-image.png' },
-
-        // Twitter
+        { property: 'og:site_name', content: 'LAMULA WebViewer' },
         { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:image', content: '/og-image.png' },
       ],
       link: [
         { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },

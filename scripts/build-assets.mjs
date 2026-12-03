@@ -63,36 +63,9 @@ const tempAppleSvg = path.join(scratchDir, 'apple-touch-icon.svg')
 writeFileSync(tempAppleSvg, appleIconSvg)
 execSync(`convert -background none "${tempAppleSvg}" "${path.join(publicDir, 'apple-touch-icon.png')}"`)
 
-// 6. Generate Social OpenGraph Preview Card (og-image.png - 1200x630)
-console.log('Generating og-image.png (1200x630)...')
-const ogSvg = `
-<svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd">
-  <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#1e293b"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#51c5ab" stop-opacity="0.2"/>
-      <stop offset="100%" stop-color="#51c5ab" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <!-- Background -->
-  <rect width="1200" height="630" fill="url(#bgGrad)"/>
-  <rect width="1200" height="630" fill="url(#glow)"/>
-  
-  <!-- Top Accent Bar -->
-  <rect x="0" y="0" width="1200" height="6" fill="#51c5ab"/>
-  
-  <!-- Centered Logo Mark (400x400) -->
-  <g transform="translate(400, 115) scale(2.32)">
-    ${squareSvg.slice(squareSvg.indexOf('<g'), squareSvg.indexOf('</svg>'))}
-  </g>
-</svg>
-`
-const tempOgSvg = path.join(scratchDir, 'og-image.svg')
-writeFileSync(tempOgSvg, ogSvg)
-execSync(`convert -background none "${tempOgSvg}" "${path.join(publicDir, 'og-image.png')}"`)
+// 6. La tarjeta Open Graph (public/og-image.jpg) NO se genera: es una
+// captura real del visor, commiteada a mano. Regenerarla aquí la pisaría
+// en cada build.
 
 // 7. Write site.webmanifest
 console.log('Writing site.webmanifest...')

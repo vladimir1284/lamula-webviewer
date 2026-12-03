@@ -15,6 +15,8 @@ interface JobStatus {
 const route = useRoute()
 const localePath = useLocalePath()
 const { t } = useI18n()
+// Página de servicio (token/estado de un job), nada que indexar.
+useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
 const status = ref<JobStatus | null>(null)
 const problem = ref<'notFound' | 'unreachable' | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined

@@ -1,7 +1,8 @@
 {
   "app": {
-    "title": "LAMULA WebViewer — NEXRAD Radar Viewer",
-    "shortTitle": "LAMULA WebViewer — NEXRAD Radar",
-    "description": "Web viewer for NEXRAD Level III radar products with OpenLayers WebGL"
+    "title": "LAMULA — Live NEXRAD Weather Radar",
+    "shortTitle": "LAMULA — Live Weather Radar",
+    "description": "Live weather radar: rain, storms, lightning and wind on an interactive map, with animated loops and NEXRAD data from the US National Weather Service (NWS).",
+    "ogImageAlt": "Viewer screenshot: base reflectivity from the EOX radar over the southeastern US"
   }
 }

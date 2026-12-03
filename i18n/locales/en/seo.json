@@ -1,0 +1,25 @@
+{
+  "seo": {
+    "viewerHeading": "{site} radar — {product}, live",
+    "viewerTitle": "{site} radar — {product}, live · LAMULA",
+    "viewerDescription": "{product} from NEXRAD radar {site}, live: animated loop of the last hours, storm cells, lightning and wind on an interactive map.",
+    "mosaicHeading": "{domain} radar mosaic — {product}",
+    "mosaicTitle": "{domain} radar mosaic — {product} · LAMULA",
+    "mosaicDescription": "{product} combined from radars {sites} in a single map, updated every 5 minutes, with storm cells, lightning and wind.",
+    "homeHeading": "Live NEXRAD weather radar",
+    "about": "LAMULA shows NEXRAD Level III radar products from the US National Weather Service (NWS) a few minutes after each scan. Animate the last hours, track storm cells and mesocyclones, see lightning and wind, and share or export the view as an image or video.",
+    "radarsHeading": "Radars",
+    "radarLink": "{site} radar — {product}",
+    "mosaicsHeading": "Multi-radar mosaics",
+    "mosaicLink": "{domain} mosaic ({sites})",
+    "products": {
+      "N0B": "Base reflectivity shows how intense the rain and hail detected by the radar are, in dBZ: the higher the value, the heavier the precipitation.",
+      "N0G": "Radial velocity shows whether the wind moves toward or away from the radar; it helps spot rotation inside storms.",
+      "EET": "Echo tops show the maximum height of precipitating clouds; high tops point to strong storms.",
+      "DVL": "VIL (vertically integrated liquid) estimates the water held in the storm column; high values suggest hail.",
+      "DAA": "Rainfall accumulated over the last hour, estimated by the radar.",
+      "DU3": "Rainfall accumulated over the last 3 hours, estimated by the radar.",
+      "DTA": "Total rainfall since the storm event began, estimated by the radar."
+    }
+  }
+}

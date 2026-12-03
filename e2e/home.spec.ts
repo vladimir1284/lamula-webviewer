@@ -28,8 +28,9 @@ async function gotoHydrated(page: import('@playwright/test').Page, url: string) 
 
 test('el shell renderiza servido por el runtime de Pages', async ({ page }) => {
   await page.goto('/')
-  await expect(page).toHaveTitle(/LAMULA WebViewer/)
   await expect(page.getByTestId('radar-chip-toggle')).toBeVisible()
+  // título por radar+producto (D59), no el genérico de la app
+  await expect(page).toHaveTitle(/^Radar [A-Z0-9]{3} — .+ · LAMULA$/)
 })
 
 test('/ redirige al viewer y materializa el vol_time resuelto en la URL', async ({ page }) => {

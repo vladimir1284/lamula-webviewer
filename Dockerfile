@@ -1,6 +1,6 @@
 FROM node:22-bookworm-slim AS build
 # imagemagick+librsvg2-bin: build:assets (postinstall + build) usa `convert`
-# para generar favicons/og-image; convert delega el rasterizado de SVG a rsvg-convert.
+# para generar favicons; convert delega el rasterizado de SVG a rsvg-convert.
 RUN apt-get update && apt-get install -y --no-install-recommends imagemagick librsvg2-bin \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

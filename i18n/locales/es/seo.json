@@ -1,0 +1,25 @@
+{
+  "seo": {
+    "viewerHeading": "Radar {site} — {product} en vivo",
+    "viewerTitle": "Radar {site} — {product} en vivo · LAMULA",
+    "viewerDescription": "{product} del radar NEXRAD {site} en tiempo real: animación de las últimas horas, celdas de tormenta, rayos y viento sobre un mapa interactivo.",
+    "mosaicHeading": "Mosaico de radar {domain} — {product}",
+    "mosaicTitle": "Mosaico de radar {domain} — {product} · LAMULA",
+    "mosaicDescription": "Mosaico de {product} que combina los radares {sites} en un solo mapa, actualizado cada 5 minutos, con celdas de tormenta, rayos y viento.",
+    "homeHeading": "Radar meteorológico NEXRAD en tiempo real",
+    "about": "LAMULA muestra los productos de radar NEXRAD Level III del Servicio Meteorológico Nacional de EE. UU. (NWS) pocos minutos después de cada barrido. Puedes animar las últimas horas, seguir celdas de tormenta y mesociclones, ver rayos y viento, y compartir o exportar la vista como imagen o vídeo.",
+    "radarsHeading": "Radares",
+    "radarLink": "Radar {site} — {product}",
+    "mosaicsHeading": "Mosaicos multi-radar",
+    "mosaicLink": "Mosaico {domain} ({sites})",
+    "products": {
+      "N0B": "La reflectividad base muestra la intensidad de la lluvia y el granizo que detecta el radar, en dBZ: cuanto más alto el valor, más fuerte la precipitación.",
+      "N0G": "La velocidad radial muestra si el viento se acerca o se aleja del radar; sirve para detectar rotación dentro de las tormentas.",
+      "EET": "Los topes de eco indican la altura máxima de las nubes de precipitación; topes altos señalan tormentas fuertes.",
+      "DVL": "El VIL (líquido integrado verticalmente) estima el agua que contiene la columna de la tormenta; valores altos sugieren granizo.",
+      "DAA": "Lluvia acumulada en la última hora, estimada por el radar.",
+      "DU3": "Lluvia acumulada en las últimas 3 horas, estimada por el radar.",
+      "DTA": "Lluvia total acumulada desde el inicio del episodio de tormenta, estimada por el radar."
+    }
+  }
+}

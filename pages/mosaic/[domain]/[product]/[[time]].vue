@@ -13,6 +13,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useActor } from '@xstate/vue'
 import { useFeedbackActor } from '../../../../composables/useFeedbackActor'
+import { useSeoPage, useSeoProduct } from '../../../../composables/useSeoPage'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
 import type { OverlayLayerId } from '../../../../machines/overlay'
@@ -302,6 +303,26 @@ const rasterEmpty = computed(() => snapshot.value.matches({ raster: 'empty' }))
 const rasterFetchError = computed(() => (snapshot.value.matches({ raster: 'error' }) ? ctx.value.rasterError : null))
 
 const currentDomain = computed(() => (domains.value ?? []).find(d => d.domain_id === ctx.value.domain) ?? null)
+
+// SEO: mismo esquema que el viewer de un solo radar (canonical sin instante).
+const seoProduct = useSeoProduct()
+const seo = computed(() => {
+  const product = seoProduct(ctx.value.product, products.value ?? [])
+  const vars = {
+    domain: currentDomain.value?.name ?? ctx.value.domain,
+    product: product.name,
+    sites: (currentDomain.value?.site_ids ?? []).join(', '),
+  }
+  const description = t('seo.mosaicDescription', vars)
+  return {
+    title: t('seo.mosaicTitle', vars),
+    description,
+    path: `/mosaic/${ctx.value.domain}/${ctx.value.product}`,
+    heading: t('seo.mosaicHeading', vars),
+    paragraphs: [description, product.about, t('seo.about')].filter(Boolean),
+  }
+})
+useSeoPage(seo)
 const domainSites = computed<CoverageSite[]>(() => {
   if (!currentDomain.value || !radars.value) return []
   const ids = new Set(currentDomain.value.site_ids)
@@ -490,6 +511,7 @@ const singleRadarPath = computed(() => {
 
 <template>
   <div class="relative flex h-screen w-screen overflow-hidden bg-slate-900 text-slate-100">
+    <SeoIntro :heading="seo.heading" :paragraphs="seo.paragraphs" />
     <div class="relative min-w-0 flex-1 overflow-hidden">
       <ClientOnly>
         <MosaicMap
