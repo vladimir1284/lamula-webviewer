@@ -12,13 +12,11 @@
 // dominio y el overlay de cobertura.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useActor } from '@xstate/vue'
-import { feedbackMachine } from '../../../../machines/feedback'
-import { shouldShowNudge } from '../../../../utils/feedback/nudge'
+import { useFeedbackActor } from '../../../../composables/useFeedbackActor'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
 import type { OverlayLayerId } from '../../../../machines/overlay'
 import type {
-  FeedbackSubmission,
   LightningBucketFile,
   LightningBucketMeta,
   MosaicRasterMeta,
@@ -72,32 +70,24 @@ const { t } = useI18n()
 const radarMap = ref(null)
 const prefsDialog = ref<{ open: () => void }>()
 
-// ── Feedback (misma máquina y diálogo que el viewer de un solo radar) ──
-const { snapshot: feedbackSnapshot, send: feedbackSend } = useActor(feedbackMachine)
-const feedbackCtx = computed(() => feedbackSnapshot.value.context)
-
-onMounted(() => {
-  feedbackSend({ type: 'FETCH_MINE' })
-  const nudgeInterval = setInterval(() => {
-    feedbackSend({ type: 'CHECK_NUDGE', nowMs: Date.now() })
-  }, 10000)
-  onBeforeUnmount(() => clearInterval(nudgeInterval))
-})
-
-function onFeedbackSwitchTab(tab: 'submit' | 'mine') {
-  feedbackSend({ type: 'SWITCH_TAB', tab })
-  if (tab === 'mine') feedbackSend({ type: 'FETCH_MINE' })
-}
-
-function onFeedbackSubmit(payload: FeedbackSubmission) {
-  feedbackSend({ type: 'SUBMIT_FEEDBACK', submission: payload })
-  feedbackSend({ type: 'FETCH_MINE' })
-}
-
-const showNudge = computed(() => {
-  if (typeof window === 'undefined') return false
-  return shouldShowNudge(feedbackCtx.value.identity.nudge, feedbackCtx.value.sessionStartTimeMs, Date.now())
-})
+// ── Feedback (mismo composable que el viewer de un solo radar, D58) ──
+const {
+  snapshot: feedbackSnapshot,
+  send: feedbackSend,
+  ctx: feedbackCtx,
+  switchTab: onFeedbackSwitchTab,
+  submit: onFeedbackSubmit,
+  mapContext: feedbackMapContext,
+  showNudge,
+} = useFeedbackActor(() => ({
+  view: 'mosaic',
+  domain: ctx.value.domain,
+  product: ctx.value.product,
+  slotTime: raster.value?.slot_time ?? null,
+  layers: ctx.value.layers,
+  windLevel: ctx.value.windLevel,
+  baseMap: ctx.value.base,
+}))
 const timelineMenu = ref<{ open: () => void }>()
 
 const { data: domains, error: domainsError } = await useFetch('/api/mosaic/domains')
@@ -415,20 +405,6 @@ function onTimelineStep(dir: 1 | -1) {
 function onSelectDay(day: string) {
   send({ type: 'SELECT_DAY', day })
 }
-
-const feedbackMapContext = computed(() => ({
-  url: route.fullPath,
-  view: 'mosaic',
-  domain: ctx.value.domain,
-  product: ctx.value.product,
-  slotTime: raster.value?.slot_time ?? null,
-  layers: ctx.value.layers,
-  windLevel: ctx.value.windLevel,
-  baseMap: ctx.value.base,
-  buildId: useRuntimeConfig().public.buildId,
-  locale: typeof navigator !== 'undefined' ? navigator.language : 'es-ES',
-  userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
-}))
 
 const slotTimeParts = computed(() => (raster.value ? formatFullParts(raster.value.slot_time, ctx.value.clock) : null))
 
