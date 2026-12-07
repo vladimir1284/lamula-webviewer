@@ -4,13 +4,11 @@
 // monta también satélite (zIndex 3), viento (15) y rayos (19) con las
 // MISMAS clases de capa que RadarMap.vue — lo que sigue fuera a propósito
 // es VWP/meso/trayectorias, anotaciones y export (ver
-// machines/mosaic-viewer.ts). SOLO modo estático — el pool
-// de animación (utils/map/frame-pool.ts) asume una única proyección
-// compartida por toda la ventana de frames, y la geometría del mosaico es
-// POR FILA (añadir un radar recalcula la malla, docs/decisiones.md D43):
-// animar una ventana que cruza un recálculo de dominio reproyectaría mal
-// los frames viejos. Queda para una iteración futura (requiere detectar el
-// caso común — proj4 estable en la ventana — y degradar con aviso si no).
+// machines/mosaic-viewer.ts). Modo dual como RadarMap.vue (P4.1): `raster`
+// estático, o `frames` + `activeFrame` sobre el pool de animación. El pool
+// resuelve la proyección POR FRAME (`registerDomainProjection(f.proj4)`),
+// que es lo que el mosaico necesita: la geometría es por fila — añadir un
+// radar recalcula la malla (D43) — y una ventana puede cruzar ese recálculo.
 //
 // Capa propia (zIndex 10, igual que la máscara de cobertura de un solo
 // radar en RadarMap.vue): máscara de opacidad que oscurece todo el mapa
@@ -42,6 +40,7 @@ import { getCogBlob } from '../utils/map/cog-cache'
 import type { CoverageSite } from '../utils/map/coverage-rings-layer'
 import { buildCoverageCenterFeatures, coverageCenterStyle } from '../utils/map/coverage-rings-layer'
 import { buildMaskCircles, CoverageMaskLayer } from '../utils/map/coverage-mask-layer'
+import { FramePool } from '../utils/map/frame-pool'
 import { registerDomainProjection } from '../utils/map/projection'
 import { rasterStyle } from '../utils/map/raster-style'
 import { buildMosaicCellFeatures, mosaicCellStyle } from '../utils/map/mosaic-cells-layer'
@@ -70,6 +69,10 @@ const props = withDefaults(defineProps<{
   windGrid?: WindGridFile | null
   /** descargas de la ventana del slot, unidas entre sitios; null = capa limpia */
   lightningStrikes?: NormalizedStrike[] | null
+  /** ventana de frames del pool de animación (P4.1); null/vacío = modo estático */
+  frames?: MosaicRasterMeta[] | null
+  activeFrame?: number
+  animPlaying?: boolean
 }>(), {
   baseMap: 'osm',
   showCoverage: true,
@@ -80,12 +83,18 @@ const props = withDefaults(defineProps<{
   satOpacity: 0.6,
   windGrid: null,
   lightningStrikes: null,
+  frames: null,
+  activeFrame: 0,
+  animPlaying: false,
 })
 
 const emit = defineEmits<{
   cursor: [sample: CursorSample | null]
   rasterError: [message: string]
   selectCell: [cellId: string | null]
+  frameReady: [index: number]
+  frameError: [index: number, message: string]
+  moveEnd: []
 }>()
 
 const { t } = useI18n()
@@ -112,7 +121,29 @@ let satelliteLayer: ReturnType<typeof createSatelliteLayer> | undefined
 let windLayer: WindParticleLayer | undefined
 let lightningLayer: LightningLayer | undefined
 let rasterLayer: WebGLTileLayer | undefined
+let pool: FramePool<MosaicRasterMeta> | undefined // modo animación (P4.1)
 let rasterRequestId = 0
+
+const animationMode = () => Array.isArray(props.frames) && props.frames.length > 0
+
+/** fila mostrada: frame activo en animación, `raster` en modo estático */
+function activeMeta(): MosaicRasterMeta | null {
+  return (animationMode() ? props.frames?.[props.activeFrame] : props.raster) ?? null
+}
+
+// Filtro de origen del 'moveend' — mismo problema y misma solución que en
+// RadarMap.vue (D41): OL emite moveend al asentar su propio render, y
+// animationMachine lo lee como pan/zoom del usuario y pausa el playback
+// recién arrancado. Ver el comentario largo de allá.
+let userGesture = false
+let moveFromUser = false
+function markUserGesture() {
+  userGesture = true
+}
+function resetMoveOrigin() {
+  userGesture = false
+  moveFromUser = false
+}
 const coverageCenterSource = new VectorSource()
 const cellsSource = new VectorSource()
 
@@ -126,7 +157,11 @@ function domainCenter(): [number, number] {
 }
 
 function updateCoverage() {
-  const contributingSet = new Set(props.contributing)
+  // en animación la cobertura la manda el FRAME (contributing viaja dentro de
+  // la fila, sin red): qué radares aportaron cambia de slot a slot y una
+  // máscara congelada mentiría sobre el frame visible.
+  const meta = animationMode() ? activeMeta() : null
+  const contributingSet = new Set(meta ? meta.contributing.map(c => c.site) : props.contributing)
   coverageMaskLayer?.setCircles(buildMaskCircles(props.sites, props.radiusM, contributingSet))
   coverageCenterSource.clear()
   const contributingSites = props.sites.filter(site => contributingSet.has(site.site_id))
@@ -141,13 +176,15 @@ function updateCells() {
 
 // ── Capas de overlay compartidas con el viewer de un solo radar (D49) ────
 // Mismos zIndex que RadarMap.vue: satélite bajo el raster (3 < 5), viento
-// 15, rayos 19 (sobre labels 18, bajo celdas 20). Sin animación en esta
-// vista, así que ninguna se pausa: `setPaused(false)` siempre.
+// 15, rayos 19 (sobre labels 18, bajo celdas 20). Mismo contrato que allá
+// durante la reproducción (D33/D31): el viento sigue vivo sobre el grid
+// congelado, los rayos se ocultan.
 function updateSatellite() {
   if (!satelliteLayer) return
   satelliteLayer.setVisible(props.satEnabled)
   if (props.satEnabled) {
-    setSatelliteTime(satelliteLayer, props.raster ? `${props.raster.slot_time}Z` : null)
+    const meta = activeMeta()
+    setSatelliteTime(satelliteLayer, meta ? `${meta.slot_time}Z` : null)
   }
 }
 
@@ -159,7 +196,7 @@ function updateWind() {
 
 function updateLightning() {
   if (!lightningLayer) return
-  lightningLayer.setPaused(false)
+  lightningLayer.setPaused(props.animPlaying)
   lightningLayer.setStrikes(props.lightningStrikes)
 }
 
@@ -221,6 +258,58 @@ function updateRasterLayer() {
     })
 }
 
+// ── Modo animación (P4.1) ────────────────────────────────────────────────
+
+function teardownPool() {
+  pool?.dispose()
+  pool = undefined
+}
+
+function initOrUpdatePool() {
+  if (!map || !props.productDef || !animationMode()) return
+  // altas/bajas de capa hacen que OL emita un moveend propio: que no herede
+  // un gesto viejo y se lo lleve puesto el playback recién arrancado
+  resetMoveOrigin()
+  const frames = props.frames!
+  // calibración canónica del producto, fija entre slots (shared/contract):
+  // un solo estilo vale para toda la ventana
+  const style = rasterStyle(
+    props.productDef.palette,
+    frames[0]!.value_scale,
+    frames[0]!.value_offset,
+    frames[0]!.max_level,
+  )
+  if (!pool) {
+    // proyección POR FRAME: la malla del dominio se recalcula al añadir un
+    // radar, así que dos frames de la misma ventana pueden traer proj4 distinto
+    pool = new FramePool<MosaicRasterMeta>(map, f => registerDomainProjection(f.proj4), style, {
+      onFrameReady: (i) => {
+        emit('frameReady', i)
+        if (i === props.activeFrame) rasterLoaded.value = 'true'
+      },
+      onFrameError: (i, message) => {
+        emit('frameError', i, message)
+        emit('rasterError', message)
+      },
+    }, props.opacity)
+  }
+  else {
+    pool.setStyle(style)
+  }
+  rasterLoaded.value = 'false'
+  pool.setFrames(frames)
+  pool.activate(props.activeFrame)
+}
+
+// scrubbing / avance: swap dentro del mismo pool, sin refetch si ya estaba listo
+function showFrame(i: number) {
+  if (!animationMode() || !pool) return
+  pool.activate(i)
+  rasterLoaded.value = pool.isReady(i) ? 'true' : 'false'
+  updateCoverage()
+  updateSatellite()
+}
+
 onMounted(() => {
   const { base, labels } = createBaseMapSources(props.baseMap)
   baseLayer = new TileLayer({ source: base ?? undefined, zIndex: 0, visible: base !== null })
@@ -277,17 +366,33 @@ onMounted(() => {
       return
     }
     const [lon, lat] = toLonLat(evt.coordinate)
-    if (!rasterLayer || !props.raster) {
+    const activeLayer = animationMode() ? pool?.getActiveLayer() : rasterLayer
+    const meta = activeMeta()
+    if (!activeLayer || !meta) {
       emit('cursor', { lon, lat, level: null, value: null, rangeFolded: false })
       return
     }
-    const data = rasterLayer.getData(evt.pixel)
+    const data = activeLayer.getData(evt.pixel)
     const level = data && !(data instanceof DataView) && data.length > 0 ? Number(data[0]) : Number.NaN
-    const sample = sampleFromLevel(level, props.raster.value_scale, props.raster.value_offset, false)
+    const sample = sampleFromLevel(level, meta.value_scale, meta.value_offset, false)
     emit('cursor', { lon, lat, level: sample?.level ?? null, value: sample?.value ?? null, rangeFolded: sample?.rangeFolded ?? false })
   })
   const viewport = map.getViewport()
   viewport.addEventListener('pointerleave', () => emit('cursor', null))
+  // marca de gesto del usuario: ver el comentario de resetMoveOrigin()
+  viewport.addEventListener('pointerdown', markUserGesture)
+  viewport.addEventListener('wheel', markUserGesture, { passive: true })
+  viewport.addEventListener('keydown', markUserGesture)
+  map.on('movestart', () => {
+    moveFromUser = userGesture
+    userGesture = false
+  })
+  map.on('moveend', () => {
+    if (animationMode()) pool?.invalidateInactive()
+    if (!moveFromUser) return
+    moveFromUser = false
+    emit('moveEnd')
+  })
 
   map.on('singleclick', (evt) => {
     const cellId = map!.forEachFeatureAtPixel(
@@ -303,7 +408,8 @@ onMounted(() => {
   updateSatellite()
   updateWind()
   updateLightning()
-  updateRasterLayer()
+  if (animationMode()) initOrUpdatePool()
+  else updateRasterLayer()
 
   resizeObserver = new ResizeObserver(() => map?.updateSize())
   resizeObserver.observe(container.value!)
@@ -318,8 +424,39 @@ watch(() => props.sites, () => {
 watch(() => props.cells, updateCells)
 watch(() => props.selectedCell, updateCells)
 
-watch(() => [props.raster?.r2_key, props.productDef?.code], () => updateRasterLayer())
-watch(() => props.opacity, (opacity) => rasterLayer?.setOpacity(opacity))
+// cambio de dominio/producto/slot: reconstruye el modo que corresponda.
+// OJO: en modo animación `raster` sigue cambiando en cada pausa (SELECT_TIME
+// reasigna context.raster al frame visible). Sin el chequeo de identidad de
+// abajo, pausar dispararía un rebuild completo del pool — mismo motivo que
+// en RadarMap.vue.
+watch(
+  () => [props.raster?.r2_key, props.productDef?.code, props.frames] as const,
+  (curr, prev) => {
+    const [, prodCode, frames] = curr
+    const [, prevProdCode, prevFrames] = prev ?? []
+    if (animationMode()) {
+      if (frames === prevFrames && prodCode === prevProdCode) return
+      if (rasterLayer) {
+        map?.removeLayer(rasterLayer)
+        rasterLayer.dispose()
+        rasterLayer = undefined
+      }
+      initOrUpdatePool()
+      updateCoverage()
+      updateSatellite()
+    }
+    else {
+      teardownPool()
+      updateRasterLayer()
+    }
+  },
+)
+watch(() => props.activeFrame, showFrame)
+watch(() => props.animPlaying, updateLightning)
+watch(() => props.opacity, (opacity) => {
+  rasterLayer?.setOpacity(opacity)
+  pool?.setOpacity(opacity)
+})
 watch(() => props.baseMap, updateBaseMap)
 watch(theme, applyTheme)
 watch(() => props.showCoverage, (show) => {
@@ -328,7 +465,7 @@ watch(() => props.showCoverage, (show) => {
 })
 watch(() => props.contributing, updateCoverage)
 watch(() => props.radiusM, updateCoverage)
-watch(() => [props.satEnabled, props.raster?.slot_time], updateSatellite)
+watch(() => [props.satEnabled, props.raster?.slot_time, props.activeFrame], updateSatellite)
 watch(() => props.satOpacity, o => satelliteLayer?.setOpacity(o))
 watch(() => props.satVariant, (v) => {
   if (satelliteLayer) setSatelliteVariant(satelliteLayer, v)
@@ -338,6 +475,7 @@ watch(() => props.lightningStrikes, updateLightning)
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
+  teardownPool()
   windLayer?.dispose()
   windLayer = undefined
   lightningLayer?.dispose()

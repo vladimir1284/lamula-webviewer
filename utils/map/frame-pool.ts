@@ -9,6 +9,12 @@
 //    postrender del mapa (propiedad semi-pública del renderer; ver
 //    docs/maquinas-estado.md § riesgos).
 //
+// Proyección: cada entry resuelve la suya. `projCode` acepta un string (una
+// sola proyección para toda la serie — radar único, AEQD:<site>) o una
+// función del frame (mosaico: la geometría es POR FILA, añadir un radar
+// recalcula la malla, D43). Cada WebGLTileLayer reproyecta por su cuenta,
+// así que una ventana que cruza un recálculo de dominio sale correcta.
+//
 // Fetch único por frame: los COGs (<2MB, single-site/product) se traen
 // enteros con fetch() propio y se pasan como `blob` a GeoTIFF en vez de
 // `url` — evita las ~50 range requests que geotiff.js emite por tile/overview
@@ -50,7 +56,7 @@ export class FramePool<T extends CogFrame = RasterMeta> {
 
   constructor(
     private readonly map: Map,
-    private readonly projCode: string,
+    private readonly projCode: string | ((frame: T) => string),
     private style: WebGLStyle,
     private readonly callbacks: FramePoolCallbacks,
     opacity = 1,
@@ -78,6 +84,22 @@ export class FramePool<T extends CogFrame = RasterMeta> {
   private async fetchEntry(index: number) {
     const entry = this.entries[index]
     if (!entry || entry.state !== 'pending') return
+
+    // sin origen R2 configurado el mapper deja cog_url en null: marcar error
+    // en vez de disparar un fetch de `undefined`.
+    if (!entry.frame.cog_url) {
+      entry.state = 'error'
+      // diferido: setFrames() puede correr ANTES de que el llamador mande
+      // SET_FRAMES a la máquina, y un FRAME_FAILED que llega sin actores
+      // spawneados se pierde (el frame quedaría pending para siempre). El
+      // camino de red no tiene este problema porque ya es asíncrono.
+      setTimeout(() => {
+        if (this.entries[index] !== entry) return // serie reemplazada
+        this.callbacks.onFrameError(index, `No se pudo cargar el COG (${entry.frame.r2_key})`)
+        this.schedulePrefetch()
+      }, 0)
+      return
+    }
     entry.state = 'fetching'
 
     let blob: Blob
@@ -85,7 +107,7 @@ export class FramePool<T extends CogFrame = RasterMeta> {
       // cacheado por r2_key (utils/map/cog-cache.ts): un frame ya visto en
       // una ventana anterior no vuelve a bajar por red, solo reconstruye la
       // capa GL a partir del blob ya en memoria.
-      blob = await getCogBlob(entry.frame.r2_key, entry.frame.cog_url!)
+      blob = await getCogBlob(entry.frame.r2_key, entry.frame.cog_url)
     }
     catch {
       if (this.entries[index] !== entry) return // serie reemplazada por setFrames: descartar
@@ -100,7 +122,7 @@ export class FramePool<T extends CogFrame = RasterMeta> {
       sources: [{ blob }],
       normalize: false,
       interpolate: false,
-      projection: this.projCode,
+      projection: typeof this.projCode === 'function' ? this.projCode(entry.frame) : this.projCode,
       transition: 0,
     })
     source.on('change', () => {

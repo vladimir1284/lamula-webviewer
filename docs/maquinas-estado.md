@@ -18,7 +18,7 @@ Principios:
 | `overlayMachine` | `machines/overlay.ts` | Fenómenos + VWP: índices del día, join temporal, serie de celda, perfiles | implementada |
 | `annotationMachine` | `machines/annotation.ts` | Anotaciones del usuario sobre el mapa: modo de dibujo, herramienta, colección por sitio | implementada |
 | `feedbackMachine` | `machines/feedback.ts` | Feedback de usuarios (D39): identidad/nudge, diálogo, envío, hilo de respuestas | implementada |
-| `mosaicViewerMachine` | `machines/mosaic-viewer.ts` | Raíz de `pages/mosaic/[domain]/[product]/[[time]].vue` (D43/D45): hermana reducida de `viewerMachine`, indexada por dominio+slot_time; región `cells` para celdas multi-radar (P5) | implementada (sin animación — ver nota abajo) |
+| `mosaicViewerMachine` | `machines/mosaic-viewer.ts` | Raíz de `pages/mosaic/[domain]/[product]/[[time]].vue` (D43/D45): hermana reducida de `viewerMachine`, indexada por dominio+slot_time; región `cells` para celdas multi-radar (P5) | implementada |
 
 ## `viewerMachine`
 
@@ -135,16 +135,24 @@ trayectorias, sin anotaciones/export/feedback. Satélite, viento y rayos SÍ
 están desde D49: el satélite es un WMS global (nada que unir) y viento/rayos
 se resuelven uniendo los N sitios del dominio (ver regiones abajo). Celdas de tormenta SÍ
 llegan (P5, región `cells`), porque ahí la pregunta ("¿qué radares ven
-tormentas ahora?") es del dominio, no de un radar. **Sin animación
-todavía**: el pool de frames (`utils/map/frame-pool.ts`, genérico desde
-D43 sobre `CogFrame` para aceptar tanto `RasterMeta` como `MosaicRasterMeta`)
-asume una única proyección compartida por toda la ventana de frames, pero
-la geometría del mosaico es **por fila** (añadir un radar recalcula la
-malla del dominio) — animar una ventana que cruza ese recálculo
-reproyectaría mal los frames viejos. `MosaicMap.vue` solo renderiza el modo
-estático; `TimelineStrip.vue` gana un prop `showPlay` (default `true`, sin
-tocar el llamador existente) para ocultar el botón play/pause acá en vez de
-dejarlo inerte.
+tormentas ahora?") es del dominio, no de un radar. **Animación desde P4.1
+(D60)**: la página instancia su propio `animationMachine` y `MosaicMap.vue`
+monta el mismo `FramePool`, que ahora resuelve la proyección **por frame**
+(`registerDomainProjection(f.proj4)`) — la geometría del mosaico es por fila
+y una ventana puede cruzar un recálculo de malla. `TimelineStrip.vue`
+conserva su prop `showPlay` (default `true`) de D44, pero el mosaico ya no
+lo pasa.
+
+**Esta máquina no sabe que existe la animación, y es a propósito.** Durante
+el playback la URL no se toca (contrato F3), así que `ROUTE_CHANGED` no
+llega y las regiones `cells`/`wind`/`lightning` se congelan en el slot de
+arranque — el mismo efecto que el viewer de un solo radar consigue con un
+guard explícito en la página (`if (animPlaying.value) return` antes de
+`SET_TIME` a `overlayMachine`). Al pausar, el `SELECT_TIME` con el slot
+visible las despierta por la vía normal; por eso acá no hace falta el
+temporizador `OVERLAY_RESUME_DELAY_MS` del radar único. Lo que SÍ sigue al
+frame activo son la máscara de cobertura (su `contributing` viaja dentro de
+la fila del frame: cero red) y el `time` del satélite.
 
 **Contexto:** `domain`, `product`, `time` (ISO naive; `null` = vista live),
 `nowT`, `raster: MosaicRasterMeta | null`, `rasterError`, `day`, `times:
@@ -579,4 +587,6 @@ No es una máquina XState — es el driver imperativo que habla con OpenLayers y
 - Prefetch acotado a `PREFETCH_CONCURRENCY = 3` concurrentes; tope de seguridad `MAX_POOL = 24` frames (memoria) — 20 frames típicos caben sin evicción.
 - `invalidateInactive()` (llamado en `moveend` del mapa): el frame activo se conserva; el resto solo se oculta (`setVisible(false)`) para no pagar su render bajo el nuevo extent — el `state` de la entry no cambia, no hay refetch (el blob ya es válido para cualquier extent).
 
-**Limitación conocida de los goldens/fixtures para e2e:** solo el `vol_time` más reciente de cada `(site, product)` tiene un COG golden commiteado (`tests/fixtures/cogs/r2/`) — el resto 404 en el entorno offline de CI. Los e2e de animación (`e2e/animation.spec.ts`) validan que la máquina no se cuelga y el ciclado es correcto ante fallos reales, pero **no** pueden validar el ciclado fluido de múltiples frames reales cargando a la vez; eso es la puerta manual contra datos vivos (`docs/validaciones.md`).
+**Proyección: un código para toda la serie, o uno por frame.** `projCode` acepta `string` (radar único: `AEQD:<site>`, la malla no cambia dentro de una serie) o `(frame) => string` (mosaico: la geometría es por fila, D43/D60). Cada `WebGLTileLayer` reproyecta por su cuenta, así que frames con `proj4` distinto conviven en la misma ventana sin mezclarse. Un frame sin `cog_url` se marca `error` sin fetch, en el siguiente turno del bucle de eventos — notificarlo de forma síncrona llegaría antes del `SET_FRAMES` del llamador y el `FRAME_FAILED` se perdería.
+
+**Limitación conocida de los goldens/fixtures para e2e:** solo el `vol_time` más reciente de cada `(site, product)` tiene un COG golden commiteado (`tests/fixtures/cogs/r2/`) — el resto 404 en el entorno offline de CI. El mosaico es la excepción: sus COG son sintéticos y deterministas (`scripts/make-mosaic-cogs.mjs`, uno por slot del fixture, con el núcleo desplazado en cada uno), así que `e2e/mosaic-animation.spec.ts` sí verifica avance real de frames. Los e2e de animación (`e2e/animation.spec.ts`) validan que la máquina no se cuelga y el ciclado es correcto ante fallos reales, pero **no** pueden validar el ciclado fluido de múltiples frames reales cargando a la vez; eso es la puerta manual contra datos vivos (`docs/validaciones.md`).

@@ -91,8 +91,8 @@ test('timeline: dibuja la ventana de observaciones, no el día entero', async ({
   await expect(slider).toBeVisible()
   expect(Number(await slider.getAttribute('aria-valuemax'))).toBeLessThanOrEqual(11)
   expect(await page.locator('[data-testid=timeline-tick]').count()).toBeLessThanOrEqual(12)
-  // sin botón play (no hay animación en esta vista todavía)
-  await expect(page.locator('[data-testid=anim-play]')).toHaveCount(0)
+  // con botón play desde P4.1 (la animación se cubre en mosaic-animation.spec.ts)
+  await expect(page.locator('[data-testid=anim-play]')).toHaveCount(1)
 })
 
 test('celdas: apagadas por defecto, ?layers=cells las enciende y la URL lo refleja', async ({ page }) => {

@@ -113,7 +113,7 @@ Regresión en `e2e/mobile.spec.ts` (geometría real: en jsdom todo `getBoundingC
 
 Coste en móvil, medido y asumido: la tarjeta pasa de 90 a 126 px de alto a 360 px y a 166 a 320 px — el alto es el precio de que tres o cuatro piezas dejen de solaparse en 190 px útiles. El chip **no se puede ensanchar**: `max-w-[calc(100vw-9rem)]` reserva el botón de capas (107 px, 5 px de aire a 320). **Queda de F5** `LayersMenu.vue` desplegado en móvil.
 
-> **Puerta:** mosaico con los 3 radares del demo animando sin caer del presupuesto de frames (**nota**: la animación del mosaico quedó diferida por la decisión 44 — la geometría por fila puede cambiar dentro de una ventana; la puerta se renegocia o se cubre con la vista estática validada en P6); auditoría i18n sin strings hardcodeados ✅; pase de accesibilidad básico ✅; timebar y chip de identidad usables en móvil ✅ (queda `LayersMenu` desplegado).
+> **Puerta:** mosaico con los 3 radares del demo animando sin caer del presupuesto de frames (**la animación llegó en P4.1, decisión 60**: el pool resuelve la proyección por frame, así que la geometría por fila que la decisión 44 señalaba ya no la bloquea; falta medir el presupuesto de frames contra datos vivos); auditoría i18n sin strings hardcodeados ✅; pase de accesibilidad básico ✅; timebar y chip de identidad usables en móvil ✅ (queda `LayersMenu` desplegado).
 
 ### F6 — Validación E2E + endurecimiento (sem. 24–26) → **M5**
 
