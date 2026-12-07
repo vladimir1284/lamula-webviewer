@@ -2,8 +2,9 @@
 // Vista de mosaico multi-radar (D43/P4) — hermana reducida de
 // pages/[site]/[product]/[[time]].vue: mismo patrón SSR + XState + URL
 // manda, pero SIN VWP/anotaciones/export (alcance
-// recortado, ver machines/mosaic-viewer.ts) y SIN animación aún (geometría
-// por fila, ver MosaicMap.vue).
+// recortado, ver machines/mosaic-viewer.ts). La animación (P4.1) es la del
+// viewer de un solo radar: mismo animationMachine, mismo pool, misma ventana
+// de frames — el pool resuelve la proyección por frame (ver MosaicMap.vue).
 //
 // D48: la vista usa los MISMOS componentes de chrome que el viewer de un
 // solo radar — misma cinta de marca, mismo LayersMenu (`variant="mosaic"`,
@@ -30,6 +31,7 @@ import { zLightningBucketFile, zWindGridFile } from '#shared/contract'
 import { rasterProductDef } from '#shared/products'
 import { mosaicLayersQueryPatch, mosaicQueryPatch, parseMosaicRoute, useMosaicNavigate } from '../../../../composables/useMosaicRoute'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../../composables/useViewerPrefs'
+import { animationMachine } from '../../../../machines/animation'
 import { mosaicViewerMachine } from '../../../../machines/mosaic-viewer'
 import type {
   MosaicDisplayQueryParams,
@@ -423,6 +425,104 @@ function onTimelineSelect(time: string) {
 function onTimelineStep(dir: 1 | -1) {
   send({ type: 'STEP', dir })
 }
+
+// ── Animación (P4.1) ─────────────────────────────────────────────────────
+// Calcado del viewer de un solo radar: modo estático hasta el primer play, y
+// a partir de ahí MosaicMap queda en modo pool aun en pausa (el scrubbing
+// reutiliza el mismo pool). La ventana de frames es `timelineWindowMeta`, la
+// misma que dibuja la strip.
+const ANIM_BASE_FPS = 2
+const { snapshot: animSnapshot, send: animSend } = useActor(animationMachine, {
+  input: { fps: ANIM_BASE_FPS, lastFrameDwellMs: 1500 },
+})
+const animationEngaged = ref(false)
+const pendingAutoPlay = ref(false)
+
+const animSpeed = ref(1)
+function onSpeedChange(speed: number) {
+  animSpeed.value = speed
+  animSend({ type: 'SPEED', fps: ANIM_BASE_FPS * speed })
+}
+
+const _rawAnimFrames = computed(() => {
+  if (!animationEngaged.value) return null
+  return timelineWindowMeta.value.length > 0 ? timelineWindowMeta.value : null
+})
+
+// identidad por r2_key: `timelineWindowMeta` se recomputa en cada cambio de
+// contexto y un array nuevo con los mismos frames rebuildearía el pool entero
+const animFrames = ref<MosaicRasterMeta[] | null>(null)
+watch(_rawAnimFrames, (newFrames) => {
+  if (!newFrames) {
+    animFrames.value = null
+    return
+  }
+  const oldFrames = animFrames.value
+  const changed = !oldFrames
+    || oldFrames.length !== newFrames.length
+    || newFrames.some((f, i) => f.r2_key !== oldFrames[i]!.r2_key)
+  if (changed) animFrames.value = newFrames
+}, { immediate: true })
+
+const animPlaying = computed(() => animSnapshot.value.matches('playing'))
+
+const activeFrameIndex = computed(() => {
+  const frames = animFrames.value
+  if (!frames || frames.length === 0) return 0
+  if (animPlaying.value) return animSnapshot.value.context.index
+  const idx = frames.findIndex(r => r.slot_time === ctx.value.time)
+  return Math.max(0, idx)
+})
+
+function engageAnimation() {
+  animationEngaged.value = true
+  // el tick de refresco "en vivo" (30 s) saltaría al último slot y pisaría el
+  // frame reproducido
+  send({ type: 'SET_LIVE_REFRESH', value: false })
+  if (animSnapshot.value.matches('paused')) animSend({ type: 'PLAY' })
+  else pendingAutoPlay.value = true
+}
+
+function onToggleAnimation() {
+  if (!animationEngaged.value) {
+    engageAnimation()
+    return
+  }
+  const wasPlaying = animSnapshot.value.matches('playing')
+  animSend({ type: 'TOGGLE' })
+  if (wasPlaying) {
+    // durante el playback la URL no se toca (contrato F3); al pausar, replace
+    // con el slot visible. Ese ROUTE_CHANGED es además lo que despierta a las
+    // regiones cells/wind/lightning, congeladas mientras reproducía.
+    const slotTime = animFrames.value?.[animSnapshot.value.context.index]?.slot_time
+    if (slotTime) send({ type: 'SELECT_TIME', time: slotTime })
+  }
+}
+
+watch(() => animSnapshot.value.value, (state) => {
+  if (state === 'paused' && pendingAutoPlay.value) {
+    pendingAutoPlay.value = false
+    animSend({ type: 'PLAY' })
+  }
+})
+
+watch(() => animFrames.value, (frames) => {
+  animSend({ type: 'SET_FRAMES', count: frames?.length ?? 0, startIndex: activeFrameIndex.value })
+}, { immediate: true })
+
+// stepping/select manual con la animación pausada: mantener el índice en sync
+// para que "play" retome desde el frame visible
+watch(() => ctx.value.time, () => {
+  if (!animationEngaged.value || animSnapshot.value.matches('playing')) return
+  const idx = animFrames.value?.findIndex(r => r.slot_time === ctx.value.time) ?? 0
+  animSend({ type: 'SEEK', index: Math.max(0, idx) })
+})
+
+/** slot mostrado: frame de la animación si está enganchada, si no el raster */
+const displayedSlotTime = computed(() =>
+  (animationEngaged.value ? animFrames.value?.[activeFrameIndex.value]?.slot_time : null) ?? raster.value?.slot_time ?? ctx.value.time,
+)
+
 function onSelectDay(day: string) {
   send({ type: 'SELECT_DAY', day })
 }
@@ -532,9 +632,15 @@ const singleRadarPath = computed(() => {
           :sat-opacity="ctx.satOpacity"
           :wind-grid="windGridShown"
           :lightning-strikes="lightningStrikesShown"
+          :frames="animFrames"
+          :active-frame="activeFrameIndex"
+          :anim-playing="animPlaying"
           @cursor="onCursor"
           @raster-error="send({ type: 'COG_ERROR', message: $event })"
           @select-cell="onSelectCell"
+          @frame-ready="i => animSend({ type: 'FRAME_READY', index: i })"
+          @frame-error="(i, message) => animSend({ type: 'FRAME_FAILED', index: i, message })"
+          @move-end="animSend({ type: 'MOVE_END' })"
         />
       </ClientOnly>
 
@@ -577,8 +683,9 @@ const singleRadarPath = computed(() => {
       <TimelineMenu
         ref="timelineMenu"
         :animation-frames="ctx.animationFrames"
-        :show-speed="false"
+        :speed="animSpeed"
         @set-pref="onSetPref"
+        @speed="onSpeedChange"
       />
 
       <FeedbackDialog
@@ -621,17 +728,16 @@ const singleRadarPath = computed(() => {
           <TimelineStrip
             v-else-if="timelineReady"
             :times="timelineTimes"
-            :current="raster?.slot_time ?? ctx.time"
+            :current="displayedSlotTime"
             :gaps="timelineGaps"
             :can-prev="canStepPrev"
             :can-next="canStepNext"
             :clock="ctx.clock"
-            :playing="false"
-            :show-play="false"
+            :playing="animPlaying"
             :live-refresh="ctx.liveRefresh"
             @select="onTimelineSelect"
             @step="onTimelineStep"
-            @toggle="() => {}"
+            @toggle="onToggleAnimation"
             @set-live-refresh="value => send({ type: 'SET_LIVE_REFRESH', value })"
             @menu="timelineMenu?.open()"
           />

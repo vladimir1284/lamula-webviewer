@@ -18,7 +18,10 @@
 //  - un slot de 300 s por cada rejilla que contenga al menos un vol_time
 //    grabado, con `contributing` real derivado de esos vol_times;
 //  - al menos un slot con un solo radar aportando, para que el overlay de
-//    cobertura tenga el caso "mosaico parcial" en modo fixture.
+//    cobertura tenga el caso "mosaico parcial" en modo fixture;
+//  - el último slot con la malla RECALCULADA (otro proj4 y otro tamaño), que
+//    es lo que pasa en producción al añadir un radar al dominio (D43) y lo
+//    que obliga al pool de animación a resolver la proyección por frame.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import proj4 from 'proj4'
@@ -111,6 +114,17 @@ const r2KeyFor = (slot) => {
 // — mismo criterio que los cubos de 0 strikes de make-lightning-fixture.mjs.
 const SLOT_PARCIAL = 1
 
+// Recálculo de malla en el último slot: en producción el dominio se recalcula
+// al añadir un radar y los COG anteriores conservan su geometría, así que una
+// ventana de animación puede cruzar dos proyecciones. Se simula desplazando
+// el centro ~0.08° y ensanchando la malla; `mosaic_domains` mantiene la
+// geometría original a propósito — la fila manda sobre el dominio.
+const latRecalc = Number((lat0 + 0.08).toFixed(6))
+const lonRecalc = Number((lon0 - 0.08).toFixed(6))
+const projRecalc = `+proj=aeqd +lat_0=${latRecalc} +lon_0=${lonRecalc} +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs`
+const widthRecalc = width + 40
+const heightRecalc = height + 40
+
 const rows = []
 let soloUno = false
 for (const [indice, slot] of slots.entries()) {
@@ -158,6 +172,15 @@ if (!soloUno) {
   process.exit(1)
 }
 
+const recalculado = rows.at(-1)
+if (!recalculado || rows.length < 2) {
+  console.error('fixture con menos de 2 slots: la ventana de animación no cruzaría el recálculo de malla')
+  process.exit(1)
+}
+recalculado.proj4 = projRecalc
+recalculado.width = widthRecalc
+recalculado.height = heightRecalc
+
 const domains = [{
   domain_id: DOMAIN_ID,
   name: DOMAIN_ID,
@@ -181,6 +204,6 @@ const parciales = rows.filter(r => JSON.parse(r.contributing).length < siteIds.l
 console.log(
   `mosaico: dominio ${DOMAIN_ID} ${width}x${height} @ ${CELL_M} m, `
   + `${siteIds.length} sitios (${siteIds.join(',')}), ${rows.length} slots `
-  + `(${parciales} parciales)`
+  + `(${parciales} parciales, último con malla recalculada ${widthRecalc}x${heightRecalc})`
   + (aislados.length ? `; fuera por aislamiento: ${aislados.join(',')}` : ''),
 )
