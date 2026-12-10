@@ -20,10 +20,10 @@ const { t } = useI18n()
 
 const props = withDefaults(defineProps<{
   /** 'mosaic' (D48) oculta lo que no existe en la vista de mosaico
-      (meso/trayectorias, Tendencia/VWP, anotaciones, export y el
-      suavizado del raster) — el resto del menú es EL MISMO componente, para
-      que las dos vistas se vean y se operen igual. Satélite, viento y rayos
-      SÍ existen en las dos desde D49. */
+      (meso/trayectorias, Tendencia/VWP, anotaciones y el suavizado del
+      raster) — el resto del menú es EL MISMO componente, para que las dos
+      vistas se vean y se operen igual. Satélite, viento y rayos SÍ existen
+      en las dos desde D49; el export de imagen/animación desde D61. */
   variant?: 'radar' | 'mosaic'
   base: BaseMapId
   /** true con el dock de Datos abierto (D37): oculta también los pills
@@ -81,8 +81,8 @@ const props = withDefaults(defineProps<{
   unreadFeedbackCount: 0,
 })
 
-/** la vista de mosaico no tiene satélite/viento/rayos/tendencia/VWP/
- * anotaciones/export/feedback ni suavizado del raster (MosaicMap.vue) */
+/** la vista de mosaico no tiene meso/trayectorias/tendencia/VWP,
+ * anotaciones ni suavizado del raster (MosaicMap.vue) */
 const isRadar = computed(() => props.variant === 'radar')
 
 /** capas Natural Earth (#22): solo toggle, sin espaciado */
@@ -639,7 +639,6 @@ function openAnnotations() {
             {{ t('layers.prefs.annotations') }}
           </button>
           <button
-            v-if="isRadar"
             type="button"
             data-testid="export-open"
             class="flex min-h-11 w-full items-center justify-center rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"

@@ -137,6 +137,10 @@ Compartir una vista hoy exige un deep-link, red y que el dato siga dentro de la 
 
 > **Puerta (F7.3):** dos exports GIF consecutivos de la misma vista son byte-idénticos **con viento y rayos encendidos** (cubre semilla del viento, fase de rayos, sub-paso y determinismo del encoder) — verificado en `e2e/export-animation.spec.ts`; GIF bajo 8 MB con cabecera `GIF89a`, extensión Netscape de bucle infinito y un descriptor de imagen por frame. Revisado a ojo sobre `pnpm shot:export` (2026-10-10): corregidos el largo de las estelas y la rampa del frame 0. Pendiente de validación del experto: que un GIF de la secuencia sea legible en un cliente de chat real.
 
+**F7.4 — el export también en la vista de mosaico (hecho).** `MosaicMap.vue` expone el mismo `MapCaptureHandle` que `RadarMap.vue` y la página monta el mismo `ExportDialog`: PNG WYSIWYG y GIF/vídeo de la secuencia de slots, con el chrome identificando el dominio como mosaico y la máscara de cobertura siguiendo al frame. Cero cambios en `utils/export/` ni en las máquinas (decisión 61). Las anotaciones siguen siendo solo del radar único.
+
+> **Puerta (F7.4):** PNG del mosaico con celdas/viento/rayos y cobertura, sin capas omitidas por tainting y con el nombre de fichero del dominio; GIF de la secuencia con un frame por slot de la ventana — `e2e/mosaic-export.spec.ts`. Muestras para revisar a ojo en `pnpm shot:export`.
+
 ## Hitos
 
 | Hito | Semana | Señal |

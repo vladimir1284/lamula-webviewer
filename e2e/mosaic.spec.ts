@@ -76,10 +76,13 @@ test('chrome compartido: misma cinta de marca y mismo menú de capas que el rada
   await expect(page.locator('[data-testid=layer-toggle-wind]')).toBeVisible()
   await expect(page.locator('[data-testid=layer-toggle-lightning]')).toBeVisible()
   await expect(page.locator('[data-testid=sat-toggle]')).toBeVisible()
-  // las que no: meso/trayectorias y los paneles de datos del radar único
+  // el export existe en las dos vistas desde D61
+  await expect(page.locator('[data-testid=export-open]')).toBeVisible()
+  // las que no: meso/trayectorias, los paneles de datos del radar único y
+  // las anotaciones
   await expect(page.locator('[data-testid=layer-toggle-meso]')).toHaveCount(0)
   await expect(page.locator('[data-testid=vwp-open]')).toHaveCount(0)
-  await expect(page.locator('[data-testid=export-open]')).toHaveCount(0)
+  await expect(page.locator('[data-testid=annotations-open]')).toHaveCount(0)
 })
 
 test('timeline: dibuja la ventana de observaciones, no el día entero', async ({ page }) => {

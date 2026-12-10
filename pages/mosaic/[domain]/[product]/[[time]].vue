@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Vista de mosaico multi-radar (D43/P4) — hermana reducida de
 // pages/[site]/[product]/[[time]].vue: mismo patrón SSR + XState + URL
-// manda, pero SIN VWP/anotaciones/export (alcance
-// recortado, ver machines/mosaic-viewer.ts). La animación (P4.1) es la del
+// manda, pero SIN VWP ni anotaciones (alcance recortado, ver
+// machines/mosaic-viewer.ts). El export de imagen/animación sí existe
+// desde D61: mismo ExportDialog, alimentado por el handle de MosaicMap. La animación (P4.1) es la del
 // viewer de un solo radar: mismo animationMachine, mismo pool, misma ventana
 // de frames — el pool resuelve la proyección por frame (ver MosaicMap.vue).
 //
@@ -40,6 +41,7 @@ import type {
   MosaicPrefsParams,
 } from '../../../../machines/mosaic-viewer'
 import type { CoverageSite } from '../../../../utils/map/coverage-rings-layer'
+import type { MapCaptureHandle } from '../../../../utils/export/types'
 import { nearestWithin, WIND_JOIN_TOLERANCE_S } from '../../../../utils/overlay/join'
 import {
   bucketsInWindow,
@@ -70,8 +72,12 @@ const route = useRoute()
 const { t } = useI18n()
 // sin export en esta vista todavía (P4 no lo incluye) — la ref solo existe
 // porque el template la asigna a MosaicMap vía `ref="radarMap"`
-const radarMap = ref(null)
+// handle de captura del mapa (D61): MosaicMap.vue expone el mismo
+// `MapCaptureHandle` que RadarMap.vue, así que ExportDialog funciona igual
+// en las dos vistas sin saber cuál está montada
+const radarMap = ref<MapCaptureHandle | null>(null)
 const prefsDialog = ref<{ open: () => void }>()
+const exportDialog = ref<{ open: () => void }>()
 
 // ── Feedback (mismo composable que el viewer de un solo radar, D58) ──
 const {
@@ -523,6 +529,21 @@ const displayedSlotTime = computed(() =>
   (animationEngaged.value ? animFrames.value?.[activeFrameIndex.value]?.slot_time : null) ?? raster.value?.slot_time ?? ctx.value.time,
 )
 
+// ── Export (D61) ─────────────────────────────────────────────────────────
+// Identidad del dato tal como la lee quien recibe la imagen fuera de la app:
+// el dominio no es un radar, así que el nombre legible lleva la palabra
+// "mosaico" — si no, un `GULF — Reflectividad` se confundiría con un sitio.
+const exportProductName = computed(() =>
+  productDef.value ? `${productDef.value.name} (${productDef.value.mnemonic})` : String(ctx.value.product),
+)
+const exportSiteName = computed(() => {
+  const label = t('mosaic.badgeLabel')
+  const name = currentDomain.value?.name
+  return name && name !== ctx.value.domain ? `${label} · ${name}` : label
+})
+// vol_times de la ventana del pool, en el orden en que el driver los recorre
+const animFrameTimes = computed(() => animFrames.value?.map(f => f.slot_time) ?? null)
+
 function onSelectDay(day: string) {
   send({ type: 'SELECT_DAY', day })
 }
@@ -717,6 +738,24 @@ const singleRadarPath = computed(() => {
         @set-pref="onSetPref"
       />
 
+      <!-- mismo diálogo que el viewer de un solo radar (D61): `site` es el
+           domain_id y `siteName` dice que es un mosaico -->
+      <ExportDialog
+        ref="exportDialog"
+        :handle="radarMap"
+        :site="ctx.domain"
+        :site-name="exportSiteName"
+        :product-name="exportProductName"
+        :product-slug="productDef?.mnemonic ?? ctx.product"
+        :palette="ctx.showPalette ? (productDef?.palette ?? null) : null"
+        :vol-time="displayedSlotTime"
+        :clock="ctx.clock"
+        :units="ctx.units"
+        :base="ctx.base"
+        :sat-enabled="ctx.sat"
+        :frame-times="animFrameTimes"
+      />
+
       <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-10">
         <div class="pointer-events-auto">
           <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded bg-amber-900/80 p-3 text-sm text-amber-200 shadow">
@@ -747,8 +786,8 @@ const singleRadarPath = computed(() => {
     </div>
 
     <!-- mismo menú de capas que el viewer de un solo radar (D48): el variant
-         'mosaic' oculta satélite/viento/rayos/tendencia/VWP/anotaciones/
-         export/feedback y el suavizado, que no existen en esta vista -->
+         'mosaic' oculta meso/trayectorias, Tendencia/VWP, anotaciones y el
+         suavizado, que no existen en esta vista -->
     <LayersMenu
       variant="mosaic"
       :base="ctx.base"
@@ -778,6 +817,7 @@ const singleRadarPath = computed(() => {
       @select-wind-level="onSelectWindLevel"
       @select-day="onSelectDay"
       @open-prefs="prefsDialog?.open()"
+      @open-export="exportDialog?.open()"
     />
   </div>
 </template>

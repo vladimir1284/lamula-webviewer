@@ -14,6 +14,10 @@
 // descarga el PNG en modo franja y en modo superpuesto, y un GIF del bucle
 // de rayos (lo único que valida que el bucle empalma sin costura es verlo).
 //
+// Desde D61 hace lo mismo con la vista de MOSAICO: PNG en franja y GIF de la
+// secuencia de slots (ahí el chrome lleva el domain_id y la palabra
+// "mosaico", y la máscara de cobertura cambia de slot a slot).
+//
 // Zona horaria fijada a America/New_York: la hora del chrome se formatea en
 // local, y sin esto la muestra cambia según la máquina.
 import { spawn } from 'node:child_process'
@@ -47,6 +51,21 @@ function deepLinkPath() {
   const [site, volTime] = best[0].split('|')
   const row = rasters.find(r => r.site_id === site && r.vol_time === volTime)
   return `/${site}/${row.product_code}/${volTime.replace(/[-:]/g, '')}`
+}
+
+// Mismo criterio que derive.ts (mosaicDay): el grupo dominio|producto|día
+// con más slots grabados.
+function mosaicDeepLinkPath() {
+  const groups = new Map()
+  for (const m of fixture('mosaic-rasters')) {
+    const key = `${m.domain_id}|${m.product_code}|${m.slot_time.slice(0, 10)}`
+    groups.set(key, [...(groups.get(key) ?? []), m])
+  }
+  const best = [...groups.entries()].sort((a, b) => b[1].length - a[1].length)[0]
+  if (!best) throw new Error('fixtures insuficientes: ningún mosaico grabado')
+  const [domain, product] = best[0].split('|')
+  const first = best[1].sort((a, b) => a.slot_time.localeCompare(b.slot_time))[0]
+  return `/mosaic/${domain}/${product}/${first.slot_time.replace(/[-:]/g, '')}`
 }
 
 const children = []
@@ -128,6 +147,35 @@ try {
   ])
   await gif.saveAs(join(OUT, 'export-rayos.gif'))
   console.log('guardado', join(OUT, 'export-rayos.gif'))
+
+  // ── Mosaico (D61) ──────────────────────────────────────────────────────
+  const mosaicPath = mosaicDeepLinkPath()
+  console.log('deep link mosaico:', mosaicPath)
+  await page.goto(`http://127.0.0.1:${APP_PORT}${mosaicPath}?base=osm&layers=cells,wind,lightning&coverage=1`)
+  await page.waitForSelector('[data-testid="mosaic-map"][data-raster-loaded="true"]', { timeout: 60_000 })
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(2500)
+
+  await page.getByTestId('layers-menu-toggle').click()
+  await page.getByTestId('export-open').click()
+  await grab('export-mosaico-franja.png')
+  await page.getByTestId('export-close').click()
+
+  // la secuencia de slots necesita el pool: dar a play y pausar
+  await page.getByTestId('anim-play').click()
+  await page.waitForTimeout(4000)
+  await page.getByTestId('anim-play').click()
+  await page.waitForTimeout(1000)
+  await page.getByTestId('layers-menu-toggle').click()
+  await page.getByTestId('export-open').click()
+  await page.waitForSelector('[data-testid="export-anim-sequence"]:not([disabled])', { timeout: 60_000 })
+  await page.getByTestId('export-anim-sequence').click()
+  const [mosaicGif] = await Promise.all([
+    page.waitForEvent('download', { timeout: 180_000 }),
+    page.getByTestId('export-anim-run').click(),
+  ])
+  await mosaicGif.saveAs(join(OUT, 'export-mosaico-secuencia.gif'))
+  console.log('guardado', join(OUT, 'export-mosaico-secuencia.gif'))
 }
 finally {
   await browser?.close()

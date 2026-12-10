@@ -3,8 +3,9 @@
 // mismo patrón de fondo OSM + raster WebGL desde un COG de R2. Desde D49
 // monta también satélite (zIndex 3), viento (15) y rayos (19) con las
 // MISMAS clases de capa que RadarMap.vue — lo que sigue fuera a propósito
-// es VWP/meso/trayectorias, anotaciones y export (ver
-// machines/mosaic-viewer.ts). Modo dual como RadarMap.vue (P4.1): `raster`
+// es VWP/meso/trayectorias y anotaciones (ver machines/mosaic-viewer.ts);
+// el export de imagen y animación SÍ existe desde D61 (`MapCaptureHandle`
+// expuesto al final del fichero, mismo contrato que RadarMap.vue). Modo dual como RadarMap.vue (P4.1): `raster`
 // estático, o `frames` + `activeFrame` sobre el pool de animación. El pool
 // resuelve la proyección POR FRAME (`registerDomainProjection(f.proj4)`),
 // que es lo que el mosaico necesita: la geometría es por fila — añadir un
@@ -48,6 +49,7 @@ import { createSatelliteLayer, setSatelliteTime, setSatelliteVariant, type SatVa
 import { WindParticleLayer } from '../utils/map/wind-layer'
 import { LightningLayer } from '../utils/map/lightning-layer'
 import type { NormalizedStrike } from '../utils/overlay/lightning-join'
+import type { MapCaptureHandle } from '../utils/export/types'
 
 const props = withDefaults(defineProps<{
   raster: MosaicRasterMeta | null
@@ -485,7 +487,59 @@ onBeforeUnmount(() => {
   map?.setTarget(undefined)
 })
 
-defineExpose({ rasterLoaded })
+// ── Captura para el export (F7, D61) ─────────────────────────────────────
+// Mismo handle que RadarMap.vue, palabra por palabra en su contrato: se
+// expone una CAPACIDAD, no la instancia `ol/Map` — `utils/export/` sigue
+// agnóstico al renderer. Lo único propio del mosaico es que `activateFrame`
+// cae en el `showFrame` de acá, que además re-tiempa la máscara de cobertura
+// y el satélite: la cobertura viaja dentro de la fila del frame (D60), así
+// que el PNG/GIF exportado dice la verdad sobre qué radares compusieron cada
+// slot.
+const captureHandle: MapCaptureHandle = {
+  viewportEl: () => container.value ?? null,
+  size: () => {
+    const size = map?.getSize()
+    return size && size.length === 2 ? [size[0]!, size[1]!] as const : null
+  },
+  settle: (timeoutMs = 2000) => new Promise<boolean>((resolve) => {
+    if (!map) {
+      resolve(false)
+      return
+    }
+    map.renderSync()
+    let done = false
+    const timer = setTimeout(() => {
+      if (done) return
+      done = true
+      resolve(false)
+    }, timeoutMs)
+    map.once('rendercomplete', () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      resolve(true)
+    })
+    // `rendercomplete` NO se vuelve a disparar si el mapa ya estaba en reposo
+    // cuando se enganchó el `once` — forzar un frame más garantiza el evento
+    map.render()
+  }),
+
+  frameCount: () => (animationMode() ? (pool?.size() ?? 0) : 0),
+  activeFrame: () => pool?.activeFrame() ?? -1,
+  activateFrame: showFrame,
+  frameSettled: (i: number) => pool?.isSettled(i) ?? false,
+  setExportClock: (clock) => {
+    windLayer?.setExportMode(clock ? clock.windDtS : null)
+    lightningLayer?.setExportPhase(clock ? clock.lightningPhase : null)
+    if (clock) windLayer?.stepExport()
+  },
+  setExportPixelRatio: (r) => {
+    windLayer?.setExportPixelRatio(r)
+    lightningLayer?.setExportPixelRatio(r)
+  },
+}
+
+defineExpose({ ...captureHandle, rasterLoaded })
 </script>
 
 <template>
