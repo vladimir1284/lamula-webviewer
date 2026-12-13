@@ -46,6 +46,13 @@ export interface ChromeSpec {
   parts: ChromeParts
   /** foto del usuario, ya decodificada; null = sin avatar (F7.2) */
   avatar?: BrandImage | null
+  /**
+   * Tema de la cinta (D62). Sigue al tema RESUELTO del usuario: el export es
+   * WYSIWYG desde D40, y una cinta oscura bajo un mapa claro —o al revés— se
+   * lee como un recorte de otra captura. Ausente = oscuro, que es lo que la
+   * cinta era antes del rediseño: ningún llamador viejo cambia de aspecto.
+   */
+  theme?: 'light' | 'dark'
 }
 
 export const FONT_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
@@ -66,15 +73,35 @@ const LEGEND_FRACTION = 0.36
 const AVATAR_MIN = 32
 const AVATAR_MAX = 56
 
-const COLORS = {
-  barBg: 'rgba(15, 23, 42, 0.94)',
-  pillBg: 'rgba(15, 23, 42, 0.78)',
-  head: '#f1f5f9',
-  meta: '#cbd5e1',
-  title: '#5eead4',
-  attr: '#94a3b8',
-  legendInk: '#e2e8f0',
+/**
+ * Paleta de la cinta, en los dos temas (D62). Es Canvas2D, no CSS: aquí no
+ * llegan las variables de `assets/css/tokens.css`, así que los valores se
+ * copian a mano. Son LOS MISMOS tokens — si cambian allí, cambian aquí.
+ */
+const THEMES = {
+  dark: {
+    barBg: 'rgba(22, 28, 43, 0.94)', // --lm-surface (oscuro)
+    pillBg: 'rgba(22, 28, 43, 0.82)',
+    head: '#ECEFF5', // --lm-text
+    meta: '#A3ABBD', // --lm-text-muted
+    title: '#A5A3F5', // --lm-accent
+    attr: '#6B7385', // --lm-icon-subtle
+    legendInk: '#ECEFF5',
+  },
+  light: {
+    barBg: 'rgba(255, 255, 255, 0.96)', // --lm-surface (claro)
+    pillBg: 'rgba(255, 255, 255, 0.88)',
+    head: '#141A2A',
+    meta: '#4A5268',
+    title: '#3D3AB8',
+    attr: '#8A91A3',
+    legendInk: '#141A2A',
+  },
 } as const
+
+function colorsOf(spec: ChromeSpec) {
+  return THEMES[spec.theme ?? 'dark']
+}
 
 export interface ChromeTextLine { text: string, size: number, color: string, weight: string }
 
@@ -99,15 +126,15 @@ function headLine(spec: ChromeSpec): string {
 function textLines(spec: ChromeSpec): ChromeTextLine[] {
   const lines: ChromeTextLine[] = []
   if (spec.parts.title && spec.title) {
-    lines.push({ text: spec.title, size: TITLE_SIZE, color: COLORS.title, weight: '600' })
+    lines.push({ text: spec.title, size: TITLE_SIZE, color: colorsOf(spec).title, weight: '600' })
   }
   if (spec.parts.meta) {
-    lines.push({ text: headLine(spec), size: HEAD_SIZE, color: COLORS.head, weight: '600' })
+    lines.push({ text: headLine(spec), size: HEAD_SIZE, color: colorsOf(spec).head, weight: '600' })
     if (spec.timeIso) {
       lines.push({
         text: formatFull(spec.timeIso, spec.clock),
         size: META_SIZE,
-        color: COLORS.meta,
+        color: colorsOf(spec).meta,
         weight: '400',
       })
     }
@@ -198,8 +225,8 @@ interface RoundRectCapable {
   roundRect?: (x: number, y: number, w: number, h: number, r: number) => void
 }
 
-function fillPill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  ctx.fillStyle = COLORS.pillBg
+function fillPill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, pillBg: string): void {
+  ctx.fillStyle = pillBg
   const rr = (ctx as unknown as RoundRectCapable).roundRect
   if (typeof rr === 'function') {
     ctx.beginPath()
@@ -216,6 +243,7 @@ function drawLegend(
   palette: Palette,
   units: UnitsPref,
   box: { x: number, y: number, width: number },
+  ink: string,
 ): void {
   const g = legendGeometry(palette, units, box.width)
   ctx.save()
@@ -232,8 +260,8 @@ function drawLegend(
     ctx.fillRect(r.x, g.barY, r.width, g.barH)
   }
 
-  ctx.strokeStyle = COLORS.legendInk
-  ctx.fillStyle = COLORS.legendInk
+  ctx.strokeStyle = ink
+  ctx.fillStyle = ink
   ctx.lineWidth = 1
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
@@ -264,6 +292,7 @@ export function drawChrome(
   px: { widthCss: number, heightCss: number, scale: number },
 ): void {
   if (spec.mode === 'none') return
+  const colors = colorsOf(spec)
   const layout = chromeLayout(spec, px.widthCss, px.heightCss)
   if (layout.lines.length === 0 && !layout.legend && !layout.attribution && !layout.avatar) return
 
@@ -274,7 +303,7 @@ export function drawChrome(
   const textH = linesHeight(layout.lines)
 
   if (spec.mode === 'bar') {
-    ctx.fillStyle = COLORS.barBg
+    ctx.fillStyle = colors.barBg
     ctx.fillRect(0, px.heightCss, px.widthCss, layout.barHeight)
   }
 
@@ -298,7 +327,7 @@ export function drawChrome(
       const avatarW = layout.avatar ? layout.avatar.size + GAP : 0
       const boxW = Math.min(px.widthCss - PAD * 2, avatarW + w + GAP * 2)
       const boxH = Math.max(textH, layout.avatar?.size ?? 0) + GAP * 2
-      fillPill(ctx, PAD, PAD, boxW, boxH, 10)
+      fillPill(ctx, PAD, PAD, boxW, boxH, 10, colors.pillBg)
     }
     y = PAD + GAP
   }
@@ -327,14 +356,15 @@ export function drawChrome(
         layout.legend.width + GAP * 2,
         legendHeight + GAP * 2 + attrExtra,
         10,
+        colors.pillBg,
       )
     }
-    drawLegend(ctx, spec.palette, spec.units, layout.legend)
+    drawLegend(ctx, spec.palette, spec.units, layout.legend, colors.legendInk)
   }
 
   if (layout.attribution) {
     ctx.font = `400 ${ATTR_SIZE}px ${FONT_STACK}`
-    ctx.fillStyle = COLORS.attr
+    ctx.fillStyle = colors.attr
     ctx.textAlign = 'left'
     if (spec.mode === 'bar') {
       ctx.textBaseline = 'alphabetic'
@@ -349,8 +379,8 @@ export function drawChrome(
         : px.heightCss - PAD - GAP - ATTR_SIZE
       if (!layout.legend) {
         const w = ctx.measureText(layout.attribution).width
-        fillPill(ctx, ax - GAP, ay - GAP, w + GAP * 2, ATTR_SIZE + GAP * 2, 8)
-        ctx.fillStyle = COLORS.attr
+        fillPill(ctx, ax - GAP, ay - GAP, w + GAP * 2, ATTR_SIZE + GAP * 2, 8, colors.pillBg)
+        ctx.fillStyle = colors.attr
       }
       ctx.fillText(layout.attribution, ax, ay)
     }

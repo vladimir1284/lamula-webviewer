@@ -139,7 +139,7 @@ Misma estructura que en móvil. **Izquierda:** qué estás viendo (marca, estado
 
 ## Cómo añadir o migrar un componente
 
-1. Solo tokens `lm-*`: nada de `slate-*`, `teal-*` ni hex sueltos en plantillas (los colores del radar vienen de `shared/products/`).
+1. Solo tokens `lm-*`: nada de `slate-*`, `teal-*` ni hex sueltos en plantillas (los colores del radar vienen de `shared/products/`). **`pnpm check:tokens` lo vigila en CI**: escanea `components/` y `pages/`, admite `tokens-ignore` por línea y lleva una lista blanca de ficheros, cada uno con el motivo escrito. Si un color de verdad no es de interfaz, entra ahí; si no, es un token que falta.
 2. Una historia por estado relevante (`components/X.stories.ts`), revisada en claro y en oscuro y sin violaciones de accesibilidad.
 3. Textos por i18n (es + en), como siempre (`pnpm check:i18n`).
 4. Si cambia la geometría de algo que entra en el export (leyenda, cinta), revisar `utils/export/` con `pnpm shot:export`.

@@ -4,7 +4,7 @@
 // toda la interfaz. Lo que cambia es la presentación: pasa a `LmStatusPill`,
 // con punto + texto y tokens semánticos, en vez de las clases
 // `bg-emerald-900` / `bg-red-900` de antes.
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { minutesSince, freshnessParts } from '~/utils/freshness'
 
 const props = withDefaults(defineProps<{
@@ -15,6 +15,20 @@ const props = withDefaults(defineProps<{
 }>(), { testid: 'freshness-badge' })
 
 const { t } = useI18n()
+
+/**
+ * La antigüedad se calcula SOLO en cliente. El servidor y el navegador tienen
+ * relojes distintos: con unos minutos de desfase, SSR y cliente deciden cosas
+ * distintas sobre el umbral de 30 min, y Vue conserva las clases del servidor
+ * aunque el texto se actualice — queda una pastilla ámbar que dice «En vivo».
+ * Se vio al capturar la tarjeta OG con el reloj del navegador falseado, pero
+ * el usuario con el reloj adelantado lo sufre igual.
+ *
+ * Mientras no haya montado no se dibuja nada: una insignia ausente durante un
+ * fotograma es mejor que una insignia que miente.
+ */
+const mounted = ref(false)
+onMounted(() => { mounted.value = true })
 
 const minutes = computed(() => minutesSince(props.lastSeenAt))
 const stale = computed(() => minutes.value > 30)
@@ -28,6 +42,7 @@ const label = computed(() => {
 
 <template>
   <LmStatusPill
+    v-if="mounted"
     :state="stale ? 'late' : 'live'"
     :data-testid="props.testid"
     class="ml-2"

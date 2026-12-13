@@ -29,10 +29,9 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
     data-testid="legend-card"
     class="pointer-events-auto absolute bottom-5 left-5 z-20 hidden w-[360px] rounded-lm-panel border border-lm-border bg-lm-surface p-3 shadow-lm-float md:block"
   >
-    <p class="mb-1 flex items-baseline justify-between gap-2">
-      <span class="truncate text-lm-body-sm font-semibold text-lm-text">{{ title }}</span>
-      <span class="shrink-0 text-lm-caption text-lm-text-muted">{{ palette.unit }}</span>
-    </p>
+    <!-- Sin repetir la unidad: `MapLegend` ya la imprime al final de la
+         barra, y en la captura se leía «kg/m2» dos veces. -->
+    <p class="mb-1 truncate text-lm-body-sm font-semibold text-lm-text">{{ title }}</p>
 
     <MapLegend :palette="palette" :units="units" />
 
