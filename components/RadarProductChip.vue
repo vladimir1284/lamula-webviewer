@@ -7,9 +7,12 @@
 // una docena de códigos de cuatro letras no se busca en un móvil— y la
 // leyenda bajó a la hoja del tiempo, que es donde se mira.
 //
-// El bloque de estado del raster (hora del volumen, VCP, elevación, valor
-// bajo el cursor) sigue aquí tras un botón de detalle: en F3 se muda al panel
-// izquierdo de escritorio y a la tarjeta de «tocar el mapa» en móvil.
+// En `md:` el mismo componente ES el panel izquierdo de escritorio (D62/F3):
+// marca, estado, botón de radar con su atajo, y «bajo el cursor» con la
+// rejilla de barrido/elevación/VCP. En móvil es la pastilla flotante y el
+// detalle vive tras un botón; el dato del punto, en la tarjeta de «tocar el
+// mapa». Un solo componente y un solo juego de props para las dos formas:
+// duplicarlo garantizaba que se desincronizaran.
 import { computed, ref } from 'vue'
 import type { MosaicDomain, Radar, Product, RasterMeta } from '#shared/contract'
 import type { RasterProductDef } from '#shared/products'
@@ -66,13 +69,24 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
 </script>
 
 <template>
-  <div class="pointer-events-auto absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex w-[calc(100vw-5.75rem)] flex-col items-start gap-2 md:w-80 md:max-w-[calc(100vw-2rem)]">
+  <div
+    class="pointer-events-auto absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex w-[calc(100vw-5.75rem)] flex-col items-start gap-2 md:left-5 md:top-5 md:w-[360px] md:max-w-[calc(100vw-2rem)] md:gap-3 md:rounded-lm-panel md:border md:border-lm-border md:bg-lm-surface md:p-4 md:shadow-lm-float"
+  >
+    <!-- Fila de marca: solo en escritorio. En móvil la marca no cabe sin
+         robarle sitio al mapa, y el favicon ya identifica la pestaña. -->
+    <div class="hidden w-full flex-wrap items-center gap-x-2 gap-y-1 md:flex">
+      <AppLogo :size="30" class="shrink-0" />
+      <span class="text-[16px] text-lm-text">
+        <strong class="font-brand font-bold">LAMULA</strong> WebViewer
+      </span>
+      <FreshnessBadge v-if="radar" :last-seen-at="radar.last_seen_at" testid="freshness-badge-desktop" class="ml-0 shrink-0" />
+    </div>
     <!-- Pastilla: icono, qué radar y qué producto, y el chevron que abre la
          hoja de cambio. 56 px de alto, el objetivo táctil del rediseño. -->
     <button
       type="button"
       data-testid="radar-chip-toggle"
-      class="flex h-14 w-full items-center gap-3 rounded-lm-xl border border-lm-border bg-lm-surface px-3 text-left shadow-lm-float"
+      class="flex h-14 w-full items-center gap-3 rounded-lm-xl border border-lm-border bg-lm-surface px-3 text-left shadow-lm-float md:bg-lm-surface-muted md:shadow-none"
       :aria-expanded="pickerOpen"
       aria-controls="radar-picker"
       @click="pickerOpen = true"
@@ -88,6 +102,9 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
         <span class="block truncate text-lm-body font-semibold text-lm-text">{{ site }}</span>
         <span class="block truncate text-lm-body-sm text-lm-text-muted">{{ productName }}</span>
       </span>
+      <!-- Tecla dibujada: el atajo existe de verdad (ver la página), así que
+           se enseña donde hay teclado. -->
+      <kbd class="hidden h-6 w-6 shrink-0 place-items-center rounded-lm-sm border border-lm-border bg-lm-surface text-lm-caption text-lm-text-muted md:grid">/</kbd>
       <svg class="shrink-0 text-lm-icon-subtle" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="m6 9 6 6 6-6" />
       </svg>
@@ -96,8 +113,8 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
     <!-- Fila de estado: frescura, acceso al mosaico y el botón de detalle.
          Fuera del <button> de arriba: un <a> dentro de un <button> es HTML
          inválido, y de paso el nombre accesible del botón queda limpio (D56). -->
-    <div class="flex flex-wrap items-center gap-2">
-      <FreshnessBadge v-if="radar" :last-seen-at="radar.last_seen_at" class="ml-0" />
+    <div class="flex w-full flex-wrap items-center gap-2">
+      <FreshnessBadge v-if="radar" :last-seen-at="radar.last_seen_at" class="ml-0 md:hidden" />
       <NuxtLink
         v-if="mosaicPath"
         data-testid="mosaic-enter-link"
@@ -109,7 +126,7 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       <button
         type="button"
         data-testid="radar-chip-details-toggle"
-        class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float"
+        class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float md:ml-auto md:shadow-none"
         :aria-expanded="detailsOpen"
         aria-controls="radar-chip-details"
         @click="detailsOpen = !detailsOpen; expanded = !expanded"
@@ -158,46 +175,54 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       <dl
         v-else-if="raster"
         data-testid="raster-meta"
-        class="space-y-1 rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm shadow-lm-float"
+        class="w-full space-y-2 rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm shadow-lm-float md:border-0 md:border-t md:border-lm-border md:p-0 md:pt-3 md:shadow-none"
       >
-        <div v-if="volTimeParts || raster.vcp != null || raster.el_angle != null" class="flex justify-between gap-4">
-          <div v-if="volTimeParts" class="flex flex-col">
-            <dd data-testid="raster-vol-time" class="font-mono text-lm-body font-semibold leading-tight text-lm-text">
-              {{ volTimeParts.time }}
+        <!-- «Bajo el cursor»: en escritorio es el bloque principal del panel;
+             en móvil el mismo dato llega por la tarjeta de tocar el mapa. -->
+        <p class="hidden text-lm-caption uppercase tracking-wide text-lm-text-muted md:block">
+          {{ t('chip.underCursor') }}
+        </p>
+        <div class="flex items-baseline justify-between gap-3">
+          <dt class="shrink-0 text-lm-text-muted md:hidden">{{ t('chip.cursorValueLabel') }}</dt>
+          <dd data-testid="cursor-value" class="font-mono md:text-lm-title">{{ cursorLabel ?? '—' }}</dd>
+          <dd data-testid="cursor-latlon" class="truncate font-mono text-lm-caption text-lm-text-muted">
+            {{ cursorLatLonLabel ?? '—' }}
+          </dd>
+        </div>
+
+        <!-- Rejilla de tres: barrido, elevación y modo VCP. Antes eran dos
+             columnas en un `justify-between` y a 328 px se montaban una sobre
+             otra — se vio en la captura de escritorio, no en un test. -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="min-w-0 rounded-lm-md bg-lm-surface-muted px-2 py-1.5">
+            <dt class="truncate text-lm-caption text-lm-text-muted">{{ t('map.point.sweep') }}</dt>
+            <dd data-testid="raster-vol-time" class="truncate font-mono text-lm-body-sm text-lm-text">
+              {{ volTimeParts?.time ?? '—' }}
             </dd>
-            <dd data-testid="raster-vol-date" class="font-mono text-lm-caption text-lm-text-muted">
-              {{ volTimeParts.date }}
+            <dd data-testid="raster-vol-date" class="truncate font-mono text-lm-caption text-lm-text-muted">
+              {{ volTimeParts?.date ?? '' }}
             </dd>
           </div>
-          <div v-if="raster.vcp != null || raster.el_angle != null" class="flex flex-col items-start gap-0.5">
-            <div v-if="raster.vcp != null" class="flex items-center gap-4">
-              <dt class="text-lm-text-muted">VCP</dt>
-              <span class="flex items-center gap-1">
-                <dd class="font-mono">{{ raster.vcp }}</dd>
-                <button
-                  type="button"
-                  data-testid="vcp-help-button"
-                  :aria-label="t('chip.vcpHelpAriaLabel')"
-                  class="grid h-4 w-4 shrink-0 -translate-y-px place-items-center rounded-full bg-lm-accent text-[10px] font-bold leading-none text-lm-on-accent hover:brightness-110"
-                  @click="vcpInfoModal?.open()"
-                >
-                  ?
-                </button>
-              </span>
-            </div>
-            <div v-if="raster.el_angle != null" class="flex gap-2">
-              <dt class="text-lm-text-muted">{{ t('chip.elevLabel') }}</dt>
-              <dd class="font-mono">{{ raster.el_angle }}°</dd>
-            </div>
+          <div class="min-w-0 rounded-lm-md bg-lm-surface-muted px-2 py-1.5">
+            <dt class="truncate text-lm-caption text-lm-text-muted">{{ t('map.point.elevation') }}</dt>
+            <dd class="font-mono text-lm-body-sm text-lm-text">
+              {{ raster.el_angle != null ? `${raster.el_angle}°` : '—' }}
+            </dd>
           </div>
-        </div>
-        <div class="flex justify-between">
-          <dt class="text-lm-text-muted">{{ t('chip.cursorValueLabel') }}</dt>
-          <dd data-testid="cursor-value" class="font-mono">{{ cursorLabel ?? '—' }}</dd>
-        </div>
-        <div class="flex justify-between">
-          <dt class="text-lm-text-muted">{{ t('chip.latLonLabel') }}</dt>
-          <dd data-testid="cursor-latlon" class="font-mono">{{ cursorLatLonLabel ?? '—' }}</dd>
+          <button
+            type="button"
+            data-testid="vcp-help-button"
+            class="min-w-0 rounded-lm-md bg-lm-surface-muted px-2 py-1.5 text-left"
+            :aria-label="t('chip.vcpHelpAriaLabel')"
+            :disabled="raster.vcp == null"
+            @click="vcpInfoModal?.open()"
+          >
+            <span class="flex items-center gap-1 text-lm-caption text-lm-text-muted">
+              <span class="truncate">{{ t('map.point.vcp') }}</span>
+              <span v-if="raster.vcp != null" aria-hidden="true" class="text-lm-accent">ⓘ</span>
+            </span>
+            <span class="block font-mono text-lm-body-sm text-lm-text">{{ raster.vcp ?? '—' }}</span>
+          </button>
         </div>
       </dl>
 

@@ -1,0 +1,88 @@
+<script setup lang="ts">
+// Menú «Más» de móvil (D62): lo que en escritorio vive en la barra superior
+// derecha — preferencias, anotar, exportar y opinión.
+//
+// Los accesos a datos (Celdas/Tendencia/VWP) NO están aquí: el panel de
+// capas los muestra en los dos tamaños, como en la maqueta de escritorio.
+//
+// Testids con sufijo `-mobile` a propósito: los mismos controles existen en
+// `MapToolbar.vue` para `md:`, y dos nodos con el mismo `data-testid` rompen
+// el modo estricto de Playwright aunque uno esté oculto. Mismo patrón que ya
+// usaban los dos botones ☰ del timebar antes del rediseño.
+
+withDefaults(defineProps<{
+  open: boolean
+  /** oculta lo que no existe en la vista de mosaico */
+  showAnnotations?: boolean
+  showFeedback?: boolean
+  unreadFeedbackCount?: number
+}>(), {
+  showAnnotations: true,
+  showFeedback: true,
+  unreadFeedbackCount: 0,
+})
+
+const emit = defineEmits<{
+  close: []
+  prefs: []
+  annotations: []
+  export: []
+  feedback: []
+}>()
+
+const { t } = useI18n()
+
+function choose(fn: () => void) {
+  emit('close')
+  fn()
+}
+</script>
+
+<template>
+  <LmSheet
+    :open="open"
+    testid="more-sheet"
+    height="half"
+    :title="t('map.toolbar.more')"
+    :close-label="t('common.close')"
+    @close="emit('close')"
+  >
+    <section class="flex flex-col gap-2">
+      <button
+        type="button"
+        data-testid="prefs-open-mobile"
+        class="flex min-h-lm-touch items-center rounded-lm-md border border-lm-border bg-lm-surface-muted px-3 text-left text-lm-body text-lm-text"
+        @click="choose(() => emit('prefs'))"
+      >
+        {{ t('map.toolbar.prefs') }}
+      </button>
+      <button
+        v-if="showAnnotations"
+        type="button"
+        data-testid="annotations-open-mobile"
+        class="flex min-h-lm-touch items-center rounded-lm-md border border-lm-border bg-lm-surface-muted px-3 text-left text-lm-body text-lm-text"
+        @click="choose(() => emit('annotations'))"
+      >
+        {{ t('map.toolbar.annotations') }}
+      </button>
+      <button
+        type="button"
+        data-testid="export-open-mobile"
+        class="flex min-h-lm-touch items-center rounded-lm-md border border-lm-border bg-lm-surface-muted px-3 text-left text-lm-body text-lm-text"
+        @click="choose(() => emit('export'))"
+      >
+        {{ t('map.toolbar.export') }}
+      </button>
+      <button
+        v-if="showFeedback"
+        type="button"
+        data-testid="menu-feedback-open-mobile"
+        class="flex min-h-lm-touch items-center justify-between rounded-lm-md border border-lm-border bg-lm-surface-muted px-3 text-left text-lm-body text-lm-text"
+        @click="choose(() => emit('feedback'))"
+      >
+        <span>{{ t('map.toolbar.feedback') }}</span>
+        <span v-if="unreadFeedbackCount > 0" class="h-2 w-2 rounded-full bg-lm-alert-dot" />
+      </button>
+    </section>
+  </LmSheet>
+</template>

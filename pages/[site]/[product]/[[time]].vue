@@ -36,6 +36,7 @@ import type { DisplayQueryParams, NavigateParams, OverlayQueryParams, PrefsParam
 import type { Annotation, AnnotationKind } from '../../../utils/export/annotations'
 import type { CursorSample } from '../../../utils/map/cursor'
 import type { MapCaptureHandle } from '../../../utils/export/types'
+import type { MapViewHandle } from '../../../utils/map/view-handle'
 import { formatFull, formatFullParts } from '../../../utils/time-display'
 import { dayWindow72h } from '../../../utils/time-window'
 import { computeGaps } from '../../../utils/timeline/gaps'
@@ -72,7 +73,9 @@ const prefsDialog = ref<{ open: () => void }>()
 const timelineMenu = ref<{ open: () => void }>()
 const exportDialog = ref<{ open: () => void }>()
 // handle de captura que expone RadarMap (F7) — no es la instancia de ol/Map
-const radarMap = ref<MapCaptureHandle | null>(null)
+// El mapa expone dos contratos: el de captura (export, D40) y el de vista
+// (zoom y ubicación, D62). La página sostiene los dos con la misma ref.
+const radarMap = ref<(MapCaptureHandle & MapViewHandle) | null>(null)
 
 const { data: radars, error: radarsError } = await useFetch('/api/radars')
 const { data: products } = await useFetch('/api/products')
@@ -295,8 +298,8 @@ function onAnimateHere() {
   if (!animPlaying.value) onToggleAnimation()
 }
 
-/** Compartir el punto: la URL actual, que ya reproduce lo que se está viendo. */
-async function onSharePoint() {
+/** Compartir: la URL actual, que ya reproduce exactamente lo que se ve. */
+async function onShare() {
   const url = window.location.href
   try {
     if (navigator.share) await navigator.share({ url })
@@ -855,9 +858,26 @@ function onKeydown(event: KeyboardEvent) {
   // El mapa es focusable (accesibilidad) y OL panea con las flechas. Sin este
   // guard un ArrowLeft con el foco en el mapa paneaba Y retrocedía de frame.
   // El dueño de las flechas es quien tiene el foco, no la página.
+  // `/` abre el buscador de radares (D62). Antes del guard del mapa: no es
+  // una tecla que OL prometa, y con el foco en el mapa se espera que funcione
+  // igual que en cualquier buscador de la web.
+  if (event.key === '/' && !event.metaKey && !event.ctrlKey) {
+    event.preventDefault()
+    radarChip.value?.openPicker()
+    return
+  }
+  // El mapa es focusable (accesibilidad) y OL panea con las flechas. Sin este
+  // guard un ArrowLeft con el foco en el mapa paneaba Y retrocedía de frame.
+  // El dueño de las flechas es quien tiene el foco, no la página.
   if (target?.closest('[role="application"]')) return
   if (event.key === 'ArrowLeft') onTimelineStep(-1)
   else if (event.key === 'ArrowRight') onTimelineStep(1)
+  // Espacio reproduce/pausa. Si el foco está en un botón, el navegador ya lo
+  // usa para activarlo: ahí no se toca, o un Espacio haría dos cosas.
+  else if (event.key === ' ' && target?.tagName !== 'BUTTON') {
+    event.preventDefault()
+    onToggleAnimation()
+  }
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -1043,17 +1063,6 @@ function onSatOpacityInput(event: Event) {
         />
       </ClientOnly>
 
-      <!-- marca centrada arriba: tab trapezoidal que sale del borde superior
-           (reemplaza el ícono que vivía dentro de RadarProductChip) -->
-      <div class="pointer-events-none absolute inset-x-0 top-0 z-30 hidden md:flex justify-center">
-        <div
-          class="pointer-events-auto flex h-10 w-[230px] items-center justify-center gap-2 bg-slate-900 px-6 pb-1"
-          style="clip-path: path('M0,0 L230,0 C222,5 219.53,17.94 214.53,28.42 Q209,40 201,40 L29,40 Q21,40 15.47,28.42 C10.47,17.94 8,5 0,0 Z')"
-        >
-          <AppLogo :size="24" class="shrink-0" />
-          <span class="whitespace-nowrap text-[13px] font-bold tracking-wide text-slate-100">LAMULA<sup class="text-[0.6em]">™</sup> WebViewer</span>
-        </div>
-      </div>
 
       <!-- plano demo: etiqueta fija «no oficial NWS» (D19, puerta de F4) -->
       <NotOfficialBadge v-if="demoJob" />
@@ -1101,11 +1110,21 @@ function onSatOpacityInput(event: Event) {
         @close="annotationSend({ type: 'DISABLE' })"
       />
 
+      <LegendCard
+        v-if="productDef && ctx.showPalette"
+        :palette="productDef.palette"
+        :units="ctx.units"
+        :with-words="isReflectivity(productDef)"
+        :title="exportProductName"
+      />
+
+      <MapZoomControls :handle="radarMap" :shifted="!!ctx.panel" />
+
       <!-- Hoja inferior (D62): la del tiempo, o la del punto tocado mientras
            esté abierta. Las dos ocupan el mismo sitio y compiten por el
            pulgar, así que se excluyen. -->
       <div
-        class="pointer-events-none absolute bottom-0 left-0 right-0 z-10"
+        class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-5 md:left-[400px] md:right-5"
       >
         <NearbyNotice
           v-if="nearbySite"
@@ -1122,7 +1141,7 @@ function onSatOpacityInput(event: Event) {
             :vol-time-label="volTimeParts?.time ?? null"
             @close="mapPoint = null"
             @animate="onAnimateHere"
-            @share="onSharePoint"
+            @share="onShare"
             @vcp-info="vcpInfoModal?.open()"
           />
         </div>
@@ -1241,6 +1260,7 @@ function onSatOpacityInput(event: Event) {
       @open-panel="send({ type: 'SELECT_PANEL', panel: $event })"
       @open-prefs="prefsDialog?.open()"
       @open-export="exportDialog?.open()"
+      @share="onShare"
       @open-annotations="annotationSend({ type: 'ENABLE' })"
       @open-feedback="feedbackSend({ type: 'OPEN_DIALOG' })"
     />

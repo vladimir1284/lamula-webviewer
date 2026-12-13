@@ -47,7 +47,7 @@ test('el diálogo abre, togglea coverage, persiste v5 y cierra con Esc', async (
   await gotoHydrated(page, `/${series.site}/${series.product}/${isoToPath(t)}`)
 
   // D36: prefs-open se mudó al menú de capas
-  await page.getByTestId('layers-menu-toggle').click()
+  await page.getByTestId('toolbar-more').click()
   await page.getByTestId('prefs-open').click() // único click, post-networkidle
   await expect(page.getByTestId('prefs-dialog')).toBeVisible()
 
@@ -103,7 +103,7 @@ test('migración: un v1 guardado arranca con defaults nuevos y el primer cambio 
   await expectVolTime(page, local(t))
 
   // primer cambio materializa v5 conservando lo guardado en v1
-  await page.getByTestId('layers-menu-toggle').click()
+  await page.getByTestId('toolbar-more').click()
   await page.getByTestId('prefs-open').click()
   await page.getByTestId('pref-units-si').click()
   await expect(async () => {
@@ -190,10 +190,12 @@ test('migración: un v4 guardado (pre-showPalette) arranca con la paleta activad
 
   await page.getByTestId('layers-menu-toggle').click()
   await expect(page.getByTestId('show-palette-toggle')).toBeChecked()
-  await expect(page.getByTestId('legend')).toBeVisible()
+  // D62: la leyenda vive en su tarjeta en escritorio y dentro de la hoja del
+  // tiempo en móvil — dos nodos en el árbol, uno visible según el ancho.
+  await expect(page.getByTestId('legend-card')).toBeVisible()
 
   await page.getByTestId('show-palette-toggle').click() // único click (toggle con efecto)
-  await expect(page.getByTestId('legend')).toBeHidden()
+  await expect(page.getByTestId('legend-card')).toBeHidden()
   await expect(async () => {
     const prefs = await readPrefs(page)
     expect(prefs).toMatchObject({ v: 5, smooth: false, smoothRadius: 1, showPalette: false })
@@ -232,7 +234,7 @@ test('coverage off sembrado: el viewer arranca sin la máscara y el toggle la re
   const t = series.times[1]
   await gotoHydrated(page, `/${series.site}/${series.product}/${isoToPath(t)}`)
 
-  await page.getByTestId('layers-menu-toggle').click()
+  await page.getByTestId('toolbar-more').click()
   await page.getByTestId('prefs-open').click()
   const checkbox = page.getByTestId('pref-coverage')
   await expect(checkbox).not.toBeChecked()
@@ -259,7 +261,7 @@ test('el tema se cambia en caliente y persiste en su propia clave', async ({ pag
   const t = series.times[1]
   await gotoHydrated(page, `/${series.site}/${series.product}/${isoToPath(t)}`)
 
-  await page.getByTestId('layers-menu-toggle').click()
+  await page.getByTestId('toolbar-more').click()
   await page.getByTestId('prefs-open').click() // único click, post-networkidle
   await expect(page.getByTestId('prefs-dialog')).toBeVisible()
 

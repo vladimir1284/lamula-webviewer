@@ -92,14 +92,29 @@ function onCellRow(id: string) {
 }
 
 const fmtDbz = (v: number | null) => (v === null ? '—' : v.toFixed(0))
+
+// El atajo `/` abre esta misma hoja, igual que en el viewer de un solo radar.
+defineExpose({ openPicker: () => { pickerOpen.value = true } })
 </script>
 
 <template>
-  <div class="pointer-events-auto absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex w-[calc(100vw-5.75rem)] flex-col items-start gap-2 md:w-80 md:max-w-[calc(100vw-2rem)]">
+  <div
+    class="pointer-events-auto absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex w-[calc(100vw-5.75rem)] flex-col items-start gap-2 md:left-5 md:top-5 md:w-[360px] md:max-w-[calc(100vw-2rem)] md:gap-3 md:rounded-lm-panel md:border md:border-lm-border md:bg-lm-surface md:p-4 md:shadow-lm-float"
+  >
+    <!-- Misma fila de marca que el viewer de un solo radar (D48/D62). -->
+    <div class="hidden w-full flex-wrap items-center gap-x-2 gap-y-1 md:flex">
+      <AppLogo :size="30" class="shrink-0" />
+      <span class="text-[16px] text-lm-text">
+        <strong class="font-brand font-bold">LAMULA</strong> WebViewer
+      </span>
+      <LmStatusPill v-if="siteRows.length > 0" state="live" class="shrink-0">
+        {{ t('mosaic.radarsCount', { n: siteRows.length }, siteRows.length) }}
+      </LmStatusPill>
+    </div>
     <button
       type="button"
       data-testid="mosaic-chip-toggle"
-      class="flex h-14 w-full items-center gap-3 rounded-lm-xl border border-lm-border bg-lm-surface px-3 text-left shadow-lm-float"
+      class="flex h-14 w-full items-center gap-3 rounded-lm-xl border border-lm-border bg-lm-surface px-3 text-left shadow-lm-float md:bg-lm-surface-muted md:shadow-none"
       :aria-expanded="pickerOpen"
       aria-controls="radar-picker"
       @click="pickerOpen = true"
@@ -120,16 +135,18 @@ const fmtDbz = (v: number | null) => (v === null ? '—' : v.toFixed(0))
           {{ productLabel(productDef, t('mosaic.noPaletteShort')) }}
         </span>
       </span>
+      <kbd class="hidden h-6 w-6 shrink-0 place-items-center rounded-lm-sm border border-lm-border bg-lm-surface text-lm-caption text-lm-text-muted md:grid">/</kbd>
       <svg class="shrink-0 text-lm-icon-subtle" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="m6 9 6 6 6-6" />
       </svg>
     </button>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex w-full flex-wrap items-center gap-2">
       <LmStatusPill
         v-if="siteRows.length > 0"
         state="live"
         data-testid="mosaic-badge"
+        class="md:hidden"
       >
         {{ t('mosaic.radarsCount', { n: siteRows.length }, siteRows.length) }}
       </LmStatusPill>
@@ -144,7 +161,7 @@ const fmtDbz = (v: number | null) => (v === null ? '—' : v.toFixed(0))
       <button
         type="button"
         data-testid="mosaic-chip-details-toggle"
-        class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float"
+        class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float md:ml-auto md:shadow-none"
         :aria-expanded="detailsOpen"
         aria-controls="mosaic-chip-details"
         @click="detailsOpen = !detailsOpen; expanded = !expanded"
@@ -193,37 +210,43 @@ const fmtDbz = (v: number | null) => (v === null ? '—' : v.toFixed(0))
       <dl
         v-else-if="raster"
         data-testid="mosaic-raster-meta"
-        class="space-y-1 rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm shadow-lm-float"
+        class="w-full space-y-2 rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm shadow-lm-float md:border-0 md:border-t md:border-lm-border md:p-0 md:pt-3 md:shadow-none"
       >
-        <div v-if="slotTimeParts" class="flex flex-col">
-          <dd data-testid="mosaic-slot-time" class="font-mono text-lm-body font-semibold leading-tight text-lm-text">
-            {{ slotTimeParts.time }}
-          </dd>
-          <dd data-testid="mosaic-slot-date" class="font-mono text-lm-caption text-lm-text-muted">
-            {{ slotTimeParts.date }}
+        <p class="hidden text-lm-caption uppercase tracking-wide text-lm-text-muted md:block">
+          {{ t('chip.underCursor') }}
+        </p>
+        <div class="flex items-baseline justify-between gap-3">
+          <dt class="shrink-0 text-lm-text-muted md:hidden">{{ t('mosaic.cursorValueLabel') }}</dt>
+          <dd data-testid="mosaic-cursor-value" class="font-mono md:text-lm-title">{{ cursorLabel ?? '—' }}</dd>
+          <dd data-testid="mosaic-cursor-latlon" class="truncate font-mono text-lm-caption text-lm-text-muted">
+            {{ cursorLatLonLabel ?? '—' }}
           </dd>
         </div>
-        <div class="flex justify-between">
-          <dt class="text-lm-text-muted">{{ t('mosaic.cursorValueLabel') }}</dt>
-          <dd data-testid="mosaic-cursor-value" class="font-mono">{{ cursorLabel ?? '—' }}</dd>
-        </div>
-        <div class="flex justify-between">
-          <dt class="text-lm-text-muted">{{ t('mosaic.latLonLabel') }}</dt>
-          <dd data-testid="mosaic-cursor-latlon" class="font-mono">{{ cursorLatLonLabel ?? '—' }}</dd>
-        </div>
-        <!-- cobertura en una línea: mismo dato que la máscara del mapa —
-             quien aportó al slot en el color de acento, el ausente atenuado -->
-        <div class="flex justify-between gap-4">
-          <dt class="text-lm-text-muted">{{ t('mosaic.sitesLabel') }}</dt>
-          <dd data-testid="mosaic-contributing" class="flex flex-wrap justify-end gap-x-1.5 font-mono">
-            <span
-              v-for="row in siteRows"
-              :key="row.site"
-              :data-contributing="row.contributing ? '1' : '0'"
-              :class="row.contributing ? 'font-semibold text-lm-accent' : 'text-lm-text-muted'"
-            >{{ row.site }}</span>
-            <span v-if="siteRows.length === 0">—</span>
-          </dd>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="min-w-0 rounded-lm-md bg-lm-surface-muted px-2 py-1.5">
+            <dt class="truncate text-lm-caption text-lm-text-muted">{{ t('map.point.sweep') }}</dt>
+            <dd data-testid="mosaic-slot-time" class="truncate font-mono text-lm-body-sm text-lm-text">
+              {{ slotTimeParts?.time ?? '—' }}
+            </dd>
+            <dd data-testid="mosaic-slot-date" class="truncate font-mono text-lm-caption text-lm-text-muted">
+              {{ slotTimeParts?.date ?? '' }}
+            </dd>
+          </div>
+          <!-- cobertura: mismo dato que la máscara del mapa — quien aportó al
+               slot en el color de acento, el ausente atenuado -->
+          <div class="min-w-0 rounded-lm-md bg-lm-surface-muted px-2 py-1.5">
+            <dt class="truncate text-lm-caption text-lm-text-muted">{{ t('mosaic.sitesLabel') }}</dt>
+            <dd data-testid="mosaic-contributing" class="flex flex-wrap gap-x-1.5 font-mono text-lm-body-sm">
+              <span
+                v-for="row in siteRows"
+                :key="row.site"
+                :data-contributing="row.contributing ? '1' : '0'"
+                :class="row.contributing ? 'font-semibold text-lm-accent' : 'text-lm-text-muted'"
+              >{{ row.site }}</span>
+              <span v-if="siteRows.length === 0">—</span>
+            </dd>
+          </div>
         </div>
       </dl>
 

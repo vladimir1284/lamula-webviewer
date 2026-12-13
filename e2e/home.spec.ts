@@ -66,7 +66,8 @@ test('el buscador de la hoja filtra por código de radar', async ({ page }) => {
 
 test('el viewer muestra leyenda y metadata del raster más cercano', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByTestId('legend')).toBeVisible()
+  // D62: en escritorio la leyenda es una tarjeta propia abajo a la izquierda
+  await expect(page.getByTestId('legend-card')).toBeVisible()
   await expect(page.getByTestId('radar-map')).toBeVisible()
   // las fixtures traen rasters recientes → closest resuelve o marca vacío
   await expect(

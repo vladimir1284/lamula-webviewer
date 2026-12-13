@@ -44,6 +44,7 @@ import type {
 } from '../../../../machines/mosaic-viewer'
 import type { CoverageSite } from '../../../../utils/map/coverage-rings-layer'
 import type { MapCaptureHandle } from '../../../../utils/export/types'
+import type { MapViewHandle } from '../../../../utils/map/view-handle'
 import { nearestWithin, WIND_JOIN_TOLERANCE_S } from '../../../../utils/overlay/join'
 import {
   bucketsInWindow,
@@ -78,7 +79,10 @@ const { t } = useI18n()
 // handle de captura del mapa (D61): MosaicMap.vue expone el mismo
 // `MapCaptureHandle` que RadarMap.vue, así que ExportDialog funciona igual
 // en las dos vistas sin saber cuál está montada
-const radarMap = ref<MapCaptureHandle | null>(null)
+// El mapa expone dos contratos: el de captura (export, D40) y el de vista
+// (zoom y ubicación, D62). La página sostiene los dos con la misma ref.
+const radarMap = ref<(MapCaptureHandle & MapViewHandle) | null>(null)
+const domainChip = ref<{ openPicker: () => void } | null>(null)
 const prefsDialog = ref<{ open: () => void }>()
 const exportDialog = ref<{ open: () => void }>()
 
@@ -584,6 +588,18 @@ function onSelectProduct(product: number) {
 // La hoja de cambio es la MISMA que la del viewer de un solo radar (D62), así
 // que desde el mosaico también se puede saltar a un radar suelto: eso es una
 // navegación de ruta, no un evento de esta máquina.
+/** Compartir: la URL actual, que ya reproduce exactamente lo que se ve. */
+async function onShare() {
+  const url = window.location.href
+  try {
+    if (navigator.share) await navigator.share({ url })
+    else await navigator.clipboard.writeText(url)
+  }
+  catch {
+    // el usuario canceló el diálogo nativo, o no hay permiso de portapapeles
+  }
+}
+
 function onSelectSite(site: string) {
   navigateTo(localePath(`/${site}/${ctx.value.product}`))
 }
@@ -635,9 +651,18 @@ function onKeydown(event: KeyboardEvent) {
   // El mapa es focusable (accesibilidad) y OL panea con las flechas. Sin este
   // guard un ArrowLeft con el foco en el mapa paneaba Y retrocedía de frame.
   // El dueño de las flechas es quien tiene el foco, no la página.
+  if (event.key === '/' && !event.metaKey && !event.ctrlKey) {
+    event.preventDefault()
+    domainChip.value?.openPicker()
+    return
+  }
   if (target?.closest('[role="application"]')) return
   if (event.key === 'ArrowLeft') onTimelineStep(-1)
   else if (event.key === 'ArrowRight') onTimelineStep(1)
+  else if (event.key === ' ' && target?.tagName !== 'BUTTON') {
+    event.preventDefault()
+    onToggleAnimation()
+  }
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -685,17 +710,9 @@ const singleRadarPath = computed(() => {
 
       <!-- misma cinta de marca que el viewer de un solo radar (D48): no se
            toca entre vistas; el enlace de vuelta vive en el chip -->
-      <div class="pointer-events-none absolute inset-x-0 top-0 z-30 hidden md:flex justify-center">
-        <div
-          class="pointer-events-auto flex h-10 w-[230px] items-center justify-center gap-2 bg-slate-900 px-6 pb-1"
-          style="clip-path: path('M0,0 L230,0 C222,5 219.53,17.94 214.53,28.42 Q209,40 201,40 L29,40 Q21,40 15.47,28.42 C10.47,17.94 8,5 0,0 Z')"
-        >
-          <AppLogo :size="24" class="shrink-0" />
-          <span class="whitespace-nowrap text-[13px] font-bold tracking-wide text-slate-100">LAMULA<sup class="text-[0.6em]">™</sup> WebViewer</span>
-        </div>
-      </div>
 
       <MosaicDomainChip
+        ref="domainChip"
         :domains="domains ?? []"
         :domain="ctx.domain"
         :raster-products="rasterProducts"
@@ -776,7 +793,17 @@ const singleRadarPath = computed(() => {
         :frame-times="animFrameTimes"
       />
 
-      <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-10">
+      <LegendCard
+        v-if="productDef && ctx.showPalette"
+        :palette="productDef.palette"
+        :units="ctx.units"
+        :with-words="isReflectivity(productDef)"
+        :title="exportProductName"
+      />
+
+      <MapZoomControls :handle="radarMap" />
+
+      <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-5 md:left-[400px] md:right-5">
         <div class="pointer-events-auto">
           <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float">
             {{ t('status.timeline.mosaicError', { detail: timelineFetchError }) }}
@@ -839,6 +866,7 @@ const singleRadarPath = computed(() => {
       @sat-opacity-input="onSatOpacityInput"
       @select-wind-level="onSelectWindLevel"
       @select-day="onSelectDay"
+      @share="onShare"
       @open-prefs="prefsDialog?.open()"
       @open-export="exportDialog?.open()"
     />

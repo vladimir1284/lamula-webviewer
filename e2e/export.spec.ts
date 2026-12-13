@@ -31,7 +31,6 @@ async function openExportDialog(page: Page, query: string) {
     timeout: 30_000,
   })
   await page.waitForLoadState('networkidle')
-  await page.getByTestId('layers-menu-toggle').click()
   await page.getByTestId('export-open').click()
   await expect(page.getByTestId('export-dialog')).toBeVisible()
   // el render de la captura es asíncrono: el botón se habilita al terminar

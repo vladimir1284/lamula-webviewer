@@ -11,15 +11,20 @@ import LmSheet from '~/components/ui/LmSheet.vue'
 import LmIconButton from '~/components/ui/LmIconButton.vue'
 import LmToggleChip from '~/components/ui/LmToggleChip.vue'
 import DayPicker from '~/components/DayPicker.vue'
+import MapToolbar from '~/components/MapToolbar.vue'
+import MoreSheet from '~/components/MoreSheet.vue'
 
 const base = {
   base: 'dark', panelOpen: false, hasPalette: true, opacity: 1, showPalette: true,
   layers: [], availableDays: [], day: '2017-09-10',
 } as never
 
-const global = { components: { LmSheet, LmIconButton, LmToggleChip, DayPicker } }
+const global = { components: { LmSheet, LmIconButton, LmToggleChip, DayPicker, MapToolbar, MoreSheet } }
 
-const CONTROLES = ['layer-toggle-wind', 'layer-toggle-lightning', 'menu-feedback-open']
+// D62: opinión salió del menú de capas al ⋯. El de escritorio vive dentro de
+// un menú que nace cerrado (`v-if`), así que lo que se mira es la copia de la
+// hoja móvil, que siempre está en el árbol.
+const CONTROLES = ['layer-toggle-wind', 'layer-toggle-lightning', 'menu-feedback-open-mobile']
 
 async function ver(demo: boolean, ids: string[]) {
   const w = mount(LayersMenu, { props: { ...(base as object), demo } as never, global })
@@ -32,7 +37,7 @@ describe('layersMenu en el plano demo', () => {
     expect(await ver(false, CONTROLES)).toEqual({
       'layer-toggle-wind': true,
       'layer-toggle-lightning': true,
-      'menu-feedback-open': true,
+      'menu-feedback-open-mobile': true,
     })
   })
 
@@ -40,7 +45,7 @@ describe('layersMenu en el plano demo', () => {
     expect(await ver(true, CONTROLES)).toEqual({
       'layer-toggle-wind': false,
       'layer-toggle-lightning': false,
-      'menu-feedback-open': false,
+      'menu-feedback-open-mobile': false,
     })
     // satélite y fenómenos sí existen en el plano demo
     expect(await ver(true, ['sat-toggle', 'layer-toggle-cells'])).toEqual({
