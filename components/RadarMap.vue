@@ -95,6 +95,8 @@ const props = withDefaults(defineProps<{
    * null = capa limpia. Lista nueva ⇒ el bucle reinicia en fase 0 */
   lightningStrikes?: NormalizedStrike[] | null
   /** anotaciones del sitio mostrado (F7.2); null = ninguna */
+  /** punto al que centrar la vista; cambiarlo anima el mapa (D62) */
+  centerOn?: { lat: number, lon: number } | null
   annotations?: Annotation[] | null
   /** herramienta de dibujo activa; null = modo anotación apagado */
   annotationTool?: AnnotationKind | null
@@ -149,6 +151,7 @@ const props = withDefaults(defineProps<{
   animPlaying: false,
   windGrid: null,
   lightningStrikes: null,
+  centerOn: null,
   annotations: null,
   annotationTool: null,
   annotationColor: '#f8fafc',
@@ -157,6 +160,8 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   cursor: [sample: CursorSample | null]
+  /** toque/click fuera de una celda: abre la tarjeta del punto (D62) */
+  mapPoint: [sample: CursorSample]
   rasterError: [message: string]
   frameReady: [index: number]
   frameError: [index: number, message: string]
@@ -633,17 +638,17 @@ onMounted(() => {
 
   applyTheme()
 
-  map.on('pointermove', (evt) => {
-    if (evt.dragging) {
-      emit('cursor', null)
-      return
-    }
+  /**
+   * Muestra bajo un píxel del mapa. La usan el `pointermove` (valor bajo el
+   * cursor) y el `singleclick` (tarjeta de «tocar el mapa», D62): en táctil no
+   * hay cursor, así que el toque tiene que dar el mismo dato.
+   */
+  function sampleAtPixel(evt: { pixel: number[], coordinate: number[] }): CursorSample {
     const [lon, lat] = toLonLat(evt.coordinate)
     const activeLayer = animationMode() ? pool?.getActiveLayer() : rasterLayer
     const activeMeta = animationMode() ? props.frames?.[props.activeFrame] : props.raster
     if (!activeLayer || !activeMeta) {
-      emit('cursor', { lon, lat, level: null, value: null, rangeFolded: false })
-      return
+      return { lon, lat, level: null, value: null, rangeFolded: false }
     }
     // getData() lee la superficie YA renderizada, no el pixel crudo del COG:
     // con 'smooth' (D32/D33) el nivel viene interpolado por GPU (radio 1) o
@@ -665,7 +670,15 @@ onMounted(() => {
       activeMeta.value_offset,
       props.smooth && props.productDef?.unit === 'dBZ',
     )
-    emit('cursor', { lon, lat, level: sample?.level ?? null, value: sample?.value ?? null, rangeFolded: sample?.rangeFolded ?? false })
+    return { lon, lat, level: sample?.level ?? null, value: sample?.value ?? null, rangeFolded: sample?.rangeFolded ?? false }
+  }
+
+  map.on('pointermove', (evt) => {
+    if (evt.dragging) {
+      emit('cursor', null)
+      return
+    }
+    emit('cursor', sampleAtPixel(evt))
   })
   const viewport = map.getViewport()
   viewport.addEventListener('pointerleave', () => emit('cursor', null))
@@ -695,7 +708,14 @@ onMounted(() => {
       f => (f.get('f4') === 'cell' ? (f.get('cellId') as string | null) ?? undefined : undefined),
       { layerFilter: l => l === phenomenaLayer, hitTolerance: 6 },
     )
-    if (cellId) emit('selectCell', cellId)
+    if (cellId) {
+      emit('selectCell', cellId)
+      return
+    }
+    // Fuera de una celda: la tarjeta del punto (D62). Con el modo anotar
+    // encendido el click es del `Draw`, así que no se abre nada.
+    if (props.annotationTool) return
+    emit('mapPoint', sampleAtPixel(evt))
   })
 
   updateCoverage()
@@ -713,6 +733,13 @@ onMounted(() => {
   // encima del borde real. ResizeObserver cubre ese caso.
   resizeObserver = new ResizeObserver(() => map?.updateSize())
   resizeObserver.observe(container.value!)
+})
+
+// «Animar esta zona» (D62): centrar sin tocar el zoom — el usuario eligió
+// ese encuadre, lo que pidió es mirar otro punto.
+watch(() => props.centerOn, (point) => {
+  if (!point || !map) return
+  map.getView().animate({ center: fromLonLat([point.lon, point.lat]), duration: 300 })
 })
 
 watch(() => props.radar.site_id, () => {

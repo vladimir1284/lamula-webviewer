@@ -66,8 +66,10 @@ test('chrome compartido: misma cinta de marca y mismo menú de capas que el rada
   await gotoHydrated(page, mosaicUrl(mosaicDay.slotTimes[0]!, 'base=off'))
 
   await expect(page.locator('[data-testid=mosaic-chip-toggle]')).toBeVisible()
-  // enlace de vuelta en el chip, no en la cinta de marca (D48)
-  await expect(page.locator('[data-testid=mosaic-exit-link-desktop]')).toBeVisible()
+  // enlace de vuelta en el chip, no en la cinta de marca (D48). D62 quitó el
+  // nodo duplicado para escritorio: el chip envuelve en vez de truncar, así
+  // que el enlace es uno solo en los dos tamaños.
+  await expect(page.locator('[data-testid=mosaic-exit-link]')).toBeVisible()
 
   await page.locator('[data-testid=layers-menu-toggle]').click()
   await expect(page.locator('[data-testid=layers-menu]')).toBeVisible()
@@ -113,7 +115,7 @@ test('viento: ?layers=wind une las grillas de los radares del dominio y pinta', 
   await gotoHydrated(page, mosaicUrl(slotWithWind!, 'base=off&layers=wind'))
 
   await page.locator('[data-testid=layers-menu-toggle]').click()
-  await expect(page.locator('[data-testid=layer-toggle-wind]')).toBeChecked()
+  await expect(page.locator('[data-testid=layer-toggle-wind]')).toHaveAttribute('aria-pressed', 'true')
   await expect
     .poll(() => paintedPixels(page, '.wind-particle-canvas'), { timeout: 15_000 })
     .toBeGreaterThan(100)
@@ -124,7 +126,7 @@ test('rayos: ?layers=lightning pinta las descargas del intervalo del slot', asyn
   await gotoHydrated(page, mosaicUrl(slotWithLightning!, 'base=off&layers=lightning'))
 
   await page.locator('[data-testid=layers-menu-toggle]').click()
-  await expect(page.locator('[data-testid=layer-toggle-lightning]')).toBeChecked()
+  await expect(page.locator('[data-testid=layer-toggle-lightning]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-testid=lightning-info]')).toContainText(/descargas|Sin descargas/)
   await expect
     .poll(() => paintedPixels(page, '.lightning-canvas'), { timeout: 15_000 })

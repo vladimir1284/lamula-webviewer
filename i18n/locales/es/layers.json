@@ -1,13 +1,5 @@
 {
   "layers": {
-    "pills": {
-      "menu": "Menú",
-      "feedback": "Feedback",
-      "satellite": "Satélite",
-      "phenomena": "Fenómenos",
-      "wind": "Viento",
-      "lightning": "Rayos"
-    },
     "panel": {
       "title": "Capas",
       "close": "Cerrar"
@@ -89,6 +81,12 @@
       "coast": "Costa",
       "borders": "Fronteras",
       "rivers": "Ríos"
+    },
+    "over": {
+      "legend": "Sobre el radar"
+    },
+    "more": {
+      "legend": "Más"
     }
   }
 }

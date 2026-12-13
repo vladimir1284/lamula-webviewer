@@ -30,7 +30,7 @@ import type {
   WindLevel,
 } from '#shared/contract'
 import { zLightningBucketFile, zWindGridFile } from '#shared/contract'
-import { rasterProductDef } from '#shared/products'
+import { isReflectivity, rasterProductDef } from '#shared/products'
 import { mosaicLayersQueryPatch, mosaicQueryPatch, parseMosaicRoute, useMosaicNavigate } from '../../../../composables/useMosaicRoute'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../../composables/useViewerPrefs'
 import { useThemeState } from '../../../../composables/useTheme'
@@ -71,6 +71,7 @@ definePageMeta({
 })
 
 const route = useRoute()
+const localePath = useLocalePath()
 const { t } = useI18n()
 // sin export en esta vista todavía (P4 no lo incluye) — la ref solo existe
 // porque el template la asigna a MosaicMap vía `ref="radarMap"`
@@ -577,14 +578,17 @@ const cursorLabel = computed(() => {
 })
 const cursorLatLonLabel = computed(() => (cursor.value ? `${cursor.value.lat.toFixed(4)}, ${cursor.value.lon.toFixed(4)}` : null))
 
-function onSelectDomain(event: Event) {
-  send({ type: 'SELECT_DOMAIN', domain: (event.target as HTMLSelectElement).value })
+function onSelectProduct(product: number) {
+  send({ type: 'SELECT_PRODUCT', product })
 }
-function onSelectProduct(event: Event) {
-  send({ type: 'SELECT_PRODUCT', product: Number((event.target as HTMLSelectElement).value) })
+// La hoja de cambio es la MISMA que la del viewer de un solo radar (D62), así
+// que desde el mosaico también se puede saltar a un radar suelto: eso es una
+// navegación de ruta, no un evento de esta máquina.
+function onSelectSite(site: string) {
+  navigateTo(localePath(`/${site}/${ctx.value.product}`))
 }
-function onSelectBase(event: Event) {
-  send({ type: 'SELECT_BASE', base: (event.target as HTMLSelectElement).value as BaseMapId })
+function onSelectBase(base: BaseMapId) {
+  send({ type: 'SELECT_BASE', base })
 }
 function onOpacityInput(event: Event) {
   send({ type: 'SET_OPACITY', value: Number((event.target as HTMLInputElement).value) })
@@ -705,13 +709,13 @@ const singleRadarPath = computed(() => {
         :cog-error="ctx.cogError"
         :cursor-label="cursorLabel"
         :cursor-lat-lon-label="cursorLatLonLabel"
-        :show-palette="ctx.showPalette"
         :units="ctx.units"
+        :radars="radars ?? []"
         :cells="cellsShown"
         :selected-cell="ctx.selectedCell"
         :single-radar-path="singleRadarPath"
-        @select-domain="onSelectDomain"
         @select-product="onSelectProduct"
+        @select-site="onSelectSite"
         @select-cell="onSelectCell"
       />
 
@@ -719,8 +723,10 @@ const singleRadarPath = computed(() => {
         ref="timelineMenu"
         :animation-frames="ctx.animationFrames"
         :speed="animSpeed"
+        :live-refresh="ctx.liveRefresh"
         @set-pref="onSetPref"
         @speed="onSpeedChange"
+        @set-live-refresh="value => send({ type: 'SET_LIVE_REFRESH', value })"
       />
 
       <FeedbackDialog
@@ -772,13 +778,13 @@ const singleRadarPath = computed(() => {
 
       <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-10">
         <div class="pointer-events-auto">
-          <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded bg-amber-900/80 p-3 text-sm text-amber-200 shadow">
+          <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float">
             {{ t('status.timeline.mosaicError', { detail: timelineFetchError }) }}
           </p>
-          <p v-else-if="timelineEmpty" data-testid="mosaic-timeline-empty" role="status" class="rounded bg-slate-800/80 p-3 text-sm text-slate-400 shadow">
+          <p v-else-if="timelineEmpty" data-testid="mosaic-timeline-empty" role="status" class="rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm text-lm-text-muted shadow-lm-float">
             {{ t('status.timeline.mosaicEmpty') }}
           </p>
-          <TimelineStrip
+          <TimeSheet
             v-else-if="timelineReady"
             :times="timelineTimes"
             :current="displayedSlotTime"
@@ -787,11 +793,14 @@ const singleRadarPath = computed(() => {
             :can-next="canStepNext"
             :clock="ctx.clock"
             :playing="animPlaying"
-            :live-refresh="ctx.liveRefresh"
+            :speed="animSpeed"
+            :palette="productDef?.palette ?? null"
+            :show-palette="ctx.showPalette"
+            :units="ctx.units"
+            :with-words="isReflectivity(productDef)"
             @select="onTimelineSelect"
             @step="onTimelineStep"
             @toggle="onToggleAnimation"
-            @set-live-refresh="value => send({ type: 'SET_LIVE_REFRESH', value })"
             @menu="timelineMenu?.open()"
           />
         </div>

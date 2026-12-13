@@ -1,13 +1,5 @@
 {
   "layers": {
-    "pills": {
-      "menu": "Menu",
-      "feedback": "Feedback",
-      "satellite": "Satellite",
-      "phenomena": "Phenomena",
-      "wind": "Wind",
-      "lightning": "Lightning"
-    },
     "panel": {
       "title": "Layers",
       "close": "Close"
@@ -89,6 +81,12 @@
       "coast": "Coastline",
       "borders": "Borders",
       "rivers": "Rivers"
+    },
+    "over": {
+      "legend": "Over the radar"
+    },
+    "more": {
+      "legend": "More"
     }
   }
 }

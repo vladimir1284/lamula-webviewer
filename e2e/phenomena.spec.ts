@@ -141,7 +141,7 @@ test('deep link completo reproduce capas + panel + celda tras hidratar', async (
   await page.locator('[data-testid=data-modal-close]').click()
   await expect(page.locator('[data-testid=data-modal]')).not.toBeVisible()
   await page.locator('[data-testid=layers-menu-toggle]').click()
-  await expect(page.locator('[data-testid=layer-toggle-cells]')).toBeChecked()
+  await expect(page.locator('[data-testid=layer-toggle-cells]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-testid=layer-toggle-meso]')).toBeChecked()
 })
 
@@ -159,7 +159,7 @@ test('toggle de capa refleja el estado en la URL sin tocar el path', async ({ pa
 test('params de overlay inválidos degradan al default, no rompen la ruta', async ({ page }) => {
   await gotoHydrated(page, viewerUrl(mesoRaster, 'base=off&layers=bogus,cells&panel=nope&cell=inv@lid'))
   await page.locator('[data-testid=layers-menu-toggle]').click()
-  await expect(page.locator('[data-testid=layer-toggle-cells]')).toBeChecked()
+  await expect(page.locator('[data-testid=layer-toggle-cells]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-testid=layer-toggle-meso]')).not.toBeChecked()
   // panel=nope no es un PanelId válido: DataModal existe en el DOM (native
   // <dialog>, D36) pero nunca se abre

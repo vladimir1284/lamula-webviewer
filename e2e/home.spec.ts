@@ -42,18 +42,25 @@ test('/ redirige al viewer y materializa el vol_time resuelto en la URL', async 
   ).toBeVisible()
 })
 
-test('el selector de radares se puebla desde el DAL (modo fixture)', async ({ page }) => {
+test('la hoja de cambiar radar se puebla desde el DAL (modo fixture)', async ({ page }) => {
   await gotoHydrated(page, '/')
-  // abrir el chip es un toggle con efecto real (D36) — un solo click tras
-  // networkidle, no reintentos (mismo hallazgo que el <select> de abajo,
-  // pero acá reintentar podría cerrar el chip si el primer click sí pegó)
+  // Abrir la hoja es una acción con efecto real: un solo click tras
+  // networkidle, nunca reintentos (carrera de hidratación de siempre).
   await page.getByTestId('radar-chip-toggle').click()
-  const select = page.getByTestId('radar-select')
-  await expect(select).toBeVisible()
+  await expect(page.getByTestId('radar-picker')).toBeVisible()
   for (const radar of radars) {
-    await expect(
-      select.locator('option', { hasText: radar.icao ?? radar.site_id }),
-    ).toHaveCount(1)
+    await expect(page.getByTestId(`radar-option-${radar.site_id}`)).toHaveCount(1)
+  }
+})
+
+test('el buscador de la hoja filtra por código de radar', async ({ page }) => {
+  await gotoHydrated(page, '/')
+  await page.getByTestId('radar-chip-toggle').click()
+  const target = radars[0]!
+  await page.getByTestId('radar-search').fill(target.site_id)
+  await expect(page.getByTestId(`radar-option-${target.site_id}`)).toBeVisible()
+  for (const other of radars.filter(r => r.site_id !== target.site_id)) {
+    await expect(page.getByTestId(`radar-option-${other.site_id}`)).toHaveCount(0)
   }
 })
 
@@ -152,20 +159,14 @@ test('cambiar radar navega con push (URL manda)', async ({ page }) => {
   const t = series.times[1]
   await gotoHydrated(page, `/${series.site}/${series.product}/${isoToPath(t)}`)
   const otherSite = radars.find(r => r.site_id !== series.site)!.site_id
-  // D36: el <select> vive detrás del toggle del chip — abrirlo es un click
-  // aparte (toggle con efecto, un solo intento tras networkidle) ANTES del
-  // toPass de abajo; reintentar el toggle dentro del toPass lo cerraría de
-  // nuevo si el primer click sí pegó.
+  // D62: la elección vive en una hoja propia. Abrirla es una acción con
+  // efecto (un solo click tras networkidle); elegir una fila también lo es,
+  // así que tampoco se reintenta: se espera a que la hoja esté visible, que
+  // es la señal de que la app ya hidrató.
   await page.getByTestId('radar-chip-toggle').click()
-  // La app SSR es una página async (varios useFetch top-level): justo tras
-  // el goto, la hidratación puede seguir en curso y el 'change' nativo
-  // llega antes de que Vue adjunte su listener (se pierde sin error, y la
-  // hidratación revierte el <select> a su valor SSR). toPass reintenta la
-  // interacción hasta que la app está hidratada — no es una espera fija.
-  await expect(async () => {
-    await page.getByTestId('radar-select').selectOption(otherSite)
-    await expect(page).toHaveURL(new RegExp(`/${otherSite}/${series.product}/`), { timeout: 500 })
-  }).toPass({ timeout: 5000 })
+  await expect(page.getByTestId('radar-picker')).toBeVisible()
+  await page.getByTestId(`radar-option-${otherSite}`).click()
+  await expect(page).toHaveURL(new RegExp(`/${otherSite}/${series.product}/`))
 })
 
 test('escritorio: el botón de detalles colapsa el panel de estado sin tocar los selectores', async ({ page }) => {
@@ -178,11 +179,12 @@ test('escritorio: el botón de detalles colapsa el panel de estado sin tocar los
   await expect(page.getByTestId('raster-meta')).toBeVisible()
 })
 
-test('los selectores se esconden solos a los pocos segundos', async ({ page }) => {
+test('la hoja de cambiar radar se cierra con su ✕', async ({ page }) => {
+  // El auto-ocultado de D58 murió con el panel en línea: una hoja modal no
+  // puede desaparecer sola mientras el usuario la está leyendo.
   await gotoHydrated(page, '/')
   await page.getByTestId('radar-chip-toggle').click()
-  await expect(page.getByTestId('radar-select')).toBeVisible()
-  // mover el puntero fuera del panel para que corra el temporizador
-  await page.mouse.move(600, 500)
-  await expect(page.getByTestId('radar-select')).toBeHidden({ timeout: 8000 })
+  await expect(page.getByTestId('radar-picker')).toBeVisible()
+  await page.getByTestId('radar-picker-close').click()
+  await expect(page.getByTestId('radar-picker')).toBeHidden()
 })

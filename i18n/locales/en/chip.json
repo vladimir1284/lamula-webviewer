@@ -13,6 +13,17 @@
     "vcpHelpAriaLabel": "What is this VCP",
     "elevLabel": "Elev",
     "cursorValueLabel": "Value under cursor",
-    "latLonLabel": "Lat/lon"
+    "latLonLabel": "Lat/lon",
+    "picker": {
+      "title": "Change radar",
+      "searchLabel": "Search radar",
+      "searchPlaceholder": "Radar code (e.g. HGX)",
+      "recent": "Recent",
+      "viewing": "Viewing now",
+      "mosaics": "Mosaics",
+      "combined": "{n} radar combined | {n} radars combined",
+      "allRadars": "All radars · {n}",
+      "late": "Late · {n} h"
+    }
   }
 }

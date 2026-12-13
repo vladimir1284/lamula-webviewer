@@ -88,7 +88,7 @@ test('deep link ?layers=lightning: toggle marcado, contador visible y destellos 
 
   // D36: layer-toggle-lightning/lightning-info se mudaron al menú de capas
   await page.locator('[data-testid=layers-menu-toggle]').click()
-  await expect(page.locator('[data-testid=layer-toggle-lightning]')).toBeChecked()
+  await expect(page.locator('[data-testid=layer-toggle-lightning]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-testid=lightning-info]'))
     .toHaveText(/\d+ descargas en el intervalo del frame\./)
 
