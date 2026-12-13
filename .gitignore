@@ -28,3 +28,4 @@ browser.html
 
 # editor / os
 .DS_Store
+storybook-static/

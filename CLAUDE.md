@@ -82,4 +82,6 @@ pnpm preview                                       # node .output/server/index.m
 pnpm test:e2e                                      # Playwright (requiere pnpm build previo)
 uvx --with mkdocs-material mkdocs serve            # preview docs en :8000
 uvx --with mkdocs-material mkdocs build --strict   # lo que corre CI de docs
+pnpm storybook                                     # Storybook del sistema de diseño en :6006 (D62)
+pnpm exec storybook build -o site/storybook        # lo que corre CI de docs tras mkdocs (D63)
 ```

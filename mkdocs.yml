@@ -6,16 +6,23 @@ repo_name: vladimir1284/lamula-webviewer
 theme:
   name: material
   language: es
+  # D62: marca LAMULA (colores en docs/stylesheets/lamula.css)
+  logo: assets/lamula-mark-white.svg
+  favicon: assets/favicon.svg
+  font:
+    text: Inter
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: deep purple
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Modo oscuro
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: deep purple
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Modo claro
@@ -24,8 +31,14 @@ theme:
     - navigation.top
     - content.code.copy
 
+extra_css:
+  - stylesheets/lamula.css
+
 markdown_extensions:
   - admonition
+  # D62: imágenes con tamaño ({ width=… }) y rejilla de capturas en sistema-diseno.md
+  - attr_list
+  - md_in_html
   - tables
   - pymdownx.superfences:
       custom_fences:
@@ -40,6 +53,9 @@ nav:
   - Inicio: index.md
   - Arquitectura: arquitectura.md
   - Decisiones de diseño: decisiones.md
+  - Sistema de diseño: sistema-diseno.md
+  # D63: Storybook se publica en el mismo Worker que estas docs, bajo /storybook/
+  - Storybook: /storybook/
   - Contrato de datos: contrato.md
   - Spec pipeline viento: pipeline-viento.md
   - Spec pipeline rayos: pipeline-rayos.md
