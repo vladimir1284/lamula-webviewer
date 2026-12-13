@@ -672,7 +672,7 @@ const singleRadarPath = computed(() => {
           class="pointer-events-auto flex h-10 w-[230px] items-center justify-center gap-2 bg-slate-900 px-6 pb-1"
           style="clip-path: path('M0,0 L230,0 C222,5 219.53,17.94 214.53,28.42 Q209,40 201,40 L29,40 Q21,40 15.47,28.42 C10.47,17.94 8,5 0,0 Z')"
         >
-          <AppLogo :size="24" class="shrink-0 text-teal-400" />
+          <AppLogo :size="24" class="shrink-0" />
           <span class="whitespace-nowrap text-[13px] font-bold tracking-wide text-slate-100">LAMULA<sup class="text-[0.6em]">™</sup> WebViewer</span>
         </div>
       </div>
