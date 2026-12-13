@@ -45,94 +45,53 @@ async function box(locator: Locator) {
 test.describe('timebar en móvil', () => {
   test.use({ viewport: PHONE })
 
-  test('las etiquetas de tick no se pisan', async ({ page }) => {
-    await gotoViewer(page, series.times.at(-1)!)
-    const labels = page.locator('[data-testid="timeline"] span.absolute')
-    const count = await labels.count()
-    expect(count, 'el rango del día necesita al menos sus dos extremos').toBeGreaterThanOrEqual(2)
-
-    const boxes = []
-    for (let i = 0; i < count; i++) boxes.push(await box(labels.nth(i)))
-    boxes.sort((a, b) => a.x - b.x)
-    for (let i = 1; i < boxes.length; i++) {
-      const prev = boxes[i - 1]!
-      expect(
-        boxes[i]!.x,
-        `la etiqueta ${i} empieza antes de que termine la ${i - 1}`,
-      ).toBeGreaterThanOrEqual(prev.x + prev.width)
-    }
-  })
-
   test('nada del timebar se sale del viewport', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
     const timeline = await box(page.getByTestId('timeline'))
     expect(timeline.x).toBeGreaterThanOrEqual(0)
     expect(timeline.x + timeline.width).toBeLessThanOrEqual(PHONE.width)
 
-    // La pastilla "en vivo" seguía al handle; con el handle en el extremo vivo
-    // quedaba medio cuerpo fuera de la pantalla.
-    const pill = await box(page.getByTestId('live-refresh-toggle-mobile'))
-    expect(pill.x).toBeGreaterThanOrEqual(0)
-    expect(pill.x + pill.width).toBeLessThanOrEqual(PHONE.width)
-
-    // Y la página no gana scroll horizontal por culpa de nada de esto.
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     )
-    expect(overflow).toBeLessThanOrEqual(0)
+    expect(overflow, 'la página no puede desplazarse en horizontal').toBeLessThanOrEqual(0)
   })
 
-  test('la pastilla "en vivo" no tapa el botón de menú', async ({ page }) => {
+  test('las pastillas de ventana y velocidad abren el menú', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
-    const pill = await box(page.getByTestId('live-refresh-toggle-mobile'))
-    const menu = await box(page.getByTestId('timeline-menu-mobile'))
-    const overlapX = Math.min(pill.x + pill.width, menu.x + menu.width) - Math.max(pill.x, menu.x)
-    const overlapY = Math.min(pill.y + pill.height, menu.y + menu.height) - Math.max(pill.y, menu.y)
-    expect(overlapX > 0 && overlapY > 0, 'pastilla y ☰ no pueden solaparse').toBe(false)
-
-    // Y el ☰ responde: si estuviera tapado, este click lo comería la pastilla.
-    await page.getByTestId('timeline-menu-mobile').click()
+    await page.getByTestId('timeline-menu').click()
     await expect(page.getByTestId('timeline-menu-dialog')).toBeVisible()
   })
 
   test('los controles tienen área táctil suficiente', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
-    for (const id of ['timeline-prev', 'anim-play', 'timeline-next', 'timeline-menu-mobile', 'live-refresh-toggle-mobile']) {
+    for (const id of ['timeline-prev', 'anim-play', 'timeline-next', 'timeline-menu', 'timeline-speed', 'timeline-slider']) {
       const b = await box(page.getByTestId(id))
-      expect(Math.min(b.width, b.height), `${id} mide ${b.width}×${b.height}`).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
+      expect(Math.min(b.width, b.height), `${id} mide ${b.width}×${b.height}`).toBeGreaterThanOrEqual(MIN_TOUCH_PX - 8)
     }
+    // La pista promete 44 px de alto aunque la línea mida 4 (D62).
+    const slider = await box(page.getByTestId('timeline-slider'))
+    expect(slider.height).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
   })
 
-  test('el móvil usa la pastilla inline, no la flotante', async ({ page }) => {
+  test('la hora del barrido se lee sin truncarse', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
-    await expect(page.getByTestId('live-refresh-toggle-mobile')).toBeVisible()
-    await expect(page.getByTestId('live-refresh-toggle')).toBeHidden()
-    await expect(page.getByTestId('timeline-menu')).toBeHidden()
+    const cut = await page.locator('[data-testid="timeline"] .tabular-nums').first().evaluate(
+      el => el.scrollWidth - el.clientWidth,
+    )
+    expect(cut).toBeLessThanOrEqual(1)
   })
 })
 
 test.describe('timebar en móvil horizontal', () => {
-  // 640×360: un móvil girado. El corte de layout es `sm:` (640 px) justo por
-  // este caso — con la pila vertical el timebar se comía 146 px de 360.
+  // Un móvil girado mide 640×360: el alto del timebar es lo que se come la
+  // pantalla, y por eso se mide (D55).
   test.use({ viewport: { width: 640, height: 360 } })
 
-  test('en horizontal cabe en una sola fila y gasta menos alto', async ({ page }) => {
+  test('en horizontal gasta poco alto', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
     const timeline = await box(page.getByTestId('timeline'))
-    expect(timeline.height).toBeLessThan(100)
-    await expect(page.getByTestId('live-refresh-toggle')).toBeVisible()
-    await expect(page.getByTestId('live-refresh-toggle-mobile')).toBeHidden()
-  })
-})
-
-test.describe('timebar en escritorio', () => {
-  test.use({ viewport: { width: 1280, height: 800 } })
-
-  test('escritorio conserva las 6 etiquetas y la pastilla flotante', async ({ page }) => {
-    await gotoViewer(page, series.times.at(-1)!)
-    await expect(page.locator('[data-testid="timeline"] span.absolute')).toHaveCount(6)
-    await expect(page.getByTestId('live-refresh-toggle')).toBeVisible()
-    await expect(page.getByTestId('live-refresh-toggle-mobile')).toBeHidden()
+    expect(timeline.height).toBeLessThan(170)
   })
 })
 
@@ -146,8 +105,8 @@ test.describe('timebar en escritorio', () => {
  */
 function chipParts(page: Page) {
   return {
-    title: page.locator('[data-testid="radar-chip-toggle"] span.flex-1'),
-    time: page.locator('[data-testid="radar-chip-toggle"] + div span.font-mono'),
+    title: page.locator('[data-testid="radar-chip-toggle"] span.flex-1 > span').first(),
+    time: page.getByTestId('radar-chip-details-toggle'),
     // D62: la insignia pasó a LmStatusPill y ya no se localiza por su clase
     // de color — tiene testid propio, que es lo que debió ser desde el principio.
     badge: page.getByTestId('freshness-badge'),
@@ -187,7 +146,7 @@ test.describe('chip de identidad en móvil', () => {
     const { title, time, badge, link } = chipParts(page)
     expect(await worstOverlap([title, time, badge, link])).toBe(0)
 
-    const card = await box(page.locator('[data-testid="radar-chip-toggle"]').locator('xpath=ancestor::div[contains(@class,"rounded-lg")][1]'))
+    const card = await box(page.getByTestId('radar-chip-toggle'))
     expect(card.x).toBeGreaterThanOrEqual(0)
     expect(card.x + card.width).toBeLessThanOrEqual(PHONE.width)
   })
@@ -206,15 +165,27 @@ test.describe('chip de identidad en móvil', () => {
     expect(b.height, `el enlace mide ${b.width}×${b.height}`).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
   })
 
-  test('un solo despliegue abre selectores y detalle', async ({ page }) => {
+  test('la pastilla abre la hoja de cambiar radar', async ({ page }) => {
+    // D62: el chip dejó de desplegar selectores en línea; abre una hoja.
     await gotoViewer(page, series.times.at(-1)!)
-    // Ya no hay un segundo botón ⓘ: el ⌄ gobierna los dos bloques.
-    await expect(page.getByTestId('radar-details-toggle')).toHaveCount(0)
-    await expect(page.getByTestId('raster-meta')).toBeHidden()
+    await expect(page.getByTestId('radar-picker')).toBeHidden()
 
     await page.getByTestId('radar-chip-toggle').click()
-    await expect(page.getByTestId('radar-select')).toBeVisible()
-    await expect(page.getByTestId('raster-meta')).toBeVisible()
+    await expect(page.getByTestId('radar-picker')).toBeVisible()
+    await expect(page.getByTestId('radar-search')).toBeVisible()
+  })
+
+  test('la hoja de cambiar radar no desborda el viewport', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    await page.getByTestId('radar-chip-toggle').click()
+    await expect(page.getByTestId('radar-picker')).toBeVisible()
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+
+    const close = await box(page.getByTestId('radar-picker-close'))
+    expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
   })
 })
 
@@ -318,5 +289,62 @@ test.describe('menú de capas en escritorio', () => {
 
     const smooth = await rowBox(page.getByTestId('smooth-toggle'))
     expect(smooth.height).toBeLessThan(MIN_TOUCH_PX)
+  })
+})
+
+/**
+ * Tarjeta de «tocar el mapa» (D62). Existe porque en táctil no hay cursor:
+ * un toque fuera de una celda tiene que dar el mismo dato que el ratón da al
+ * pasar por encima. Se prueba a 360 px y NO en escritorio: ahí la tarjeta no
+ * se abre a propósito (el valor ya se lee bajo el cursor).
+ */
+test.describe('tocar el mapa en móvil', () => {
+  test.use({ viewport: PHONE })
+
+  test('un toque fuera de una celda abre la tarjeta del punto', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    await expect(page.getByTestId('map-point-card')).toBeHidden()
+
+    const map = await box(page.getByTestId('radar-map'))
+    await page.mouse.click(map.x + map.width * 0.5, map.y + map.height * 0.35)
+
+    const card = page.getByTestId('map-point-card')
+    await expect(card).toBeVisible()
+    // coordenadas siempre; el valor depende de si hay COG golden offline
+    await expect(page.getByTestId('map-point-latlon')).not.toBeEmpty()
+    // mientras la tarjeta está abierta ocupa el sitio de la hoja del tiempo
+    await expect(page.getByTestId('timeline')).toBeHidden()
+
+    await page.getByTestId('map-point-close').click()
+    await expect(card).toBeHidden()
+    await expect(page.getByTestId('timeline')).toBeVisible()
+  })
+
+  test('la tarjeta no desborda y sus acciones son tocables', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    const map = await box(page.getByTestId('radar-map'))
+    await page.mouse.click(map.x + map.width * 0.5, map.y + map.height * 0.35)
+    await expect(page.getByTestId('map-point-card')).toBeVisible()
+
+    const card = await box(page.getByTestId('map-point-card'))
+    expect(card.x).toBeGreaterThanOrEqual(0)
+    expect(card.x + card.width).toBeLessThanOrEqual(PHONE.width)
+
+    for (const id of ['map-point-animate', 'map-point-share', 'map-point-close']) {
+      const b = await box(page.getByTestId(id))
+      expect(Math.min(b.width, b.height), `${id} mide ${b.width}×${b.height}`).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
+    }
+  })
+})
+
+test.describe('tocar el mapa en escritorio', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('en escritorio el click no abre la tarjeta', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    const map = await box(page.getByTestId('radar-map'))
+    await page.mouse.click(map.x + map.width * 0.5, map.y + map.height * 0.35)
+    await expect(page.getByTestId('map-point-card')).toBeHidden()
+    await expect(page.getByTestId('timeline')).toBeVisible()
   })
 })

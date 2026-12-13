@@ -1,3 +1,6 @@
+// La pista de la barra de tiempo (D62). Los controles de reproducción, la
+// hora y la leyenda viven en TimeSheet y se prueban en time-sheet.spec.ts;
+// el seguimiento en vivo se mudó a TimelineMenu (timeline-menu.spec.ts).
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import TimelineStrip from '../../components/TimelineStrip.vue'
@@ -12,10 +15,7 @@ const BASE_PROPS = {
   times: TIMES,
   current: TIMES[0],
   gaps: [],
-  canPrev: true,
-  canNext: true,
   playing: false,
-  liveRefresh: true,
 }
 
 describe('TimelineStrip', () => {
@@ -33,19 +33,6 @@ describe('TimelineStrip', () => {
     expect(wrapper.emitted('select')?.at(-1)).toEqual([TIMES[2]])
   })
 
-  it('emite step al hacer click en prev/next', async () => {
-    const wrapper = mount(TimelineStrip, { props: BASE_PROPS })
-    await wrapper.get('[data-testid="timeline-prev"]').trigger('click')
-    await wrapper.get('[data-testid="timeline-next"]').trigger('click')
-    expect(wrapper.emitted('step')).toEqual([[-1], [1]])
-  })
-
-  it('deshabilita prev/next según canPrev/canNext', () => {
-    const wrapper = mount(TimelineStrip, { props: { ...BASE_PROPS, canPrev: false, canNext: false } })
-    expect(wrapper.get('[data-testid="timeline-prev"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-testid="timeline-next"]').attributes('disabled')).toBeDefined()
-  })
-
   it('renderiza una banda por hueco', () => {
     const wrapper = mount(TimelineStrip, {
       props: { ...BASE_PROPS, gaps: [{ after: TIMES[0]!, before: TIMES[1]!, ms: 600_000 }] },
@@ -60,36 +47,37 @@ describe('TimelineStrip', () => {
     expect(slider.attributes('aria-valuetext')).toBeTruthy()
   })
 
-  it('muestra el ícono de play/pausa según playing y emite toggle', async () => {
-    const wrapper = mount(TimelineStrip, { props: BASE_PROPS })
-    expect(wrapper.get('[data-testid="anim-play"]').attributes('aria-label')).toBe('Reproducir')
-    await wrapper.get('[data-testid="anim-play"]').trigger('click')
-    expect(wrapper.emitted('toggle')).toHaveLength(1)
+  it('el teclado del slider mueve de frame y a los extremos (D54)', async () => {
+    const wrapper = mount(TimelineStrip, { props: { ...BASE_PROPS, current: TIMES[1] } })
+    const slider = wrapper.get('[data-testid="timeline-slider"]')
+    await slider.trigger('keydown', { key: 'ArrowRight' })
+    await slider.trigger('keydown', { key: 'ArrowLeft' })
+    expect(wrapper.emitted('step')).toEqual([[1], [-1]])
+    await slider.trigger('keydown', { key: 'Home' })
+    await slider.trigger('keydown', { key: 'End' })
+    expect(wrapper.emitted('select')?.slice(-2)).toEqual([[TIMES[0]], [TIMES[2]]])
+  })
 
+  it('«Ir a ahora» solo aparece cuando la vista se quedó atrás', async () => {
+    const wrapper = mount(TimelineStrip, { props: { ...BASE_PROPS, current: TIMES[0] } })
+    const go = wrapper.get('[data-testid="timeline-go-now"]')
+    await go.trigger('click')
+    expect(wrapper.emitted('select')?.at(-1)).toEqual([TIMES[2]])
+
+    await wrapper.setProps({ current: TIMES[2] })
+    expect(wrapper.find('[data-testid="timeline-go-now"]').exists()).toBe(false)
+  })
+
+  it('con hideLive no se ofrece volver al último barrido', () => {
+    // Instancia de casos (datos históricos fijos): «ahora» no significa nada.
+    const wrapper = mount(TimelineStrip, { props: { ...BASE_PROPS, hideLive: true } })
+    expect(wrapper.find('[data-testid="timeline-go-now"]').exists()).toBe(false)
+  })
+
+  it('la burbuja con la hora se ve mientras se reproduce', async () => {
+    const wrapper = mount(TimelineStrip, { props: BASE_PROPS })
+    expect(wrapper.find('[data-testid="timeline-tooltip"]').exists()).toBe(false)
     await wrapper.setProps({ playing: true })
-    expect(wrapper.get('[data-testid="anim-play"]').attributes('aria-label')).toBe('Pausar')
+    expect(wrapper.get('[data-testid="timeline-tooltip"]').text()).toBe('03:03')
   })
-
-  it('emite menu al clickear su botón', async () => {
-    const wrapper = mount(TimelineStrip, { props: BASE_PROPS })
-    await wrapper.get('[data-testid="timeline-menu"]').trigger('click')
-    expect(wrapper.emitted('menu')).toHaveLength(1)
-  })
-
-  it('el checkbox "en vivo" refleja la prop y emite set-live-refresh al des/marcar', async () => {
-    const wrapper = mount(TimelineStrip, { props: { ...BASE_PROPS, liveRefresh: true } })
-    const checkbox = wrapper.get('[data-testid="live-refresh-toggle"] input')
-    expect((checkbox.element as HTMLInputElement).checked).toBe(true)
-    await checkbox.setValue(false)
-    expect(wrapper.emitted('set-live-refresh')?.at(-1)).toEqual([false])
-
-    await wrapper.setProps({ liveRefresh: false })
-    expect((checkbox.element as HTMLInputElement).checked).toBe(false)
-  })
-
-  // El popup flotante de velocidad se eliminó (D36): quedaba redundante con
-  // el fieldset "Velocidad" de TimelineMenu — esa selección se cubre ahora
-  // en tests/unit/timeline-menu.spec.ts. "en vivo" ahora es una pastilla
-  // sobre el track en vez de un botón más del grupo izquierdo — cubierto
-  // arriba.
 })

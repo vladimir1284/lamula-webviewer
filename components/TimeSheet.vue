@@ -1,0 +1,190 @@
+<script setup lang="ts">
+// Hoja inferior fija con el tiempo (D62): reproducción, hora del barrido
+// mostrado, ventana y velocidad, la barra de tiempo y la leyenda.
+//
+// Reemplaza al timebar flotante de D36/D58, que vivía suelto sobre el mapa.
+// Lo que se usa a menudo —tiempo, reproducir, leyenda— va abajo, al alcance
+// del pulgar; lo que se usa una vez por sesión queda arriba.
+//
+// No es un `LmSheet`: la hoja del tiempo está SIEMPRE visible, no se abre ni
+// se cierra, así que no es un `<dialog>` ni necesita trampa de foco.
+import { computed } from 'vue'
+import { naiveUtcToEpochMs } from '#shared/contract'
+import type { Palette } from '#shared/products'
+import type { ClockPref } from '../utils/time-display'
+import { formatHhmm, zoneLabel } from '../utils/time-display'
+import type { Gap } from '../utils/timeline/gaps'
+import type { UnitsPref } from '../utils/units'
+
+const { t } = useI18n()
+
+const props = withDefaults(defineProps<{
+  times: string[]
+  current: string | null
+  gaps: Gap[]
+  canPrev: boolean
+  canNext: boolean
+  clock?: ClockPref
+  playing: boolean
+  /** oculta «Ir a ahora» (instancia de casos: datos históricos fijos) */
+  hideLive?: boolean
+  /** oculta el botón play/pause */
+  showPlay?: boolean
+  /** velocidad de la animación, para la pastilla «1×» */
+  speed?: number
+  /** paleta del producto activo; null = producto sin paleta en el catálogo */
+  palette?: Palette | null
+  /** la leyenda se puede apagar desde el menú de capas */
+  showPalette?: boolean
+  units?: UnitsPref
+  /** true solo para productos de reflectividad: la leyenda añade palabras */
+  withWords?: boolean
+}>(), {
+  clock: 'utc',
+  hideLive: false,
+  showPlay: true,
+  speed: 1,
+  palette: null,
+  showPalette: true,
+  units: 'imperial',
+  withWords: false,
+})
+
+const emit = defineEmits<{
+  select: [iso: string]
+  step: [dir: 1 | -1]
+  toggle: []
+  menu: []
+}>()
+
+/** Hora grande del barrido que se está viendo. */
+const timeLabel = computed(() => props.current ? formatHhmm(props.current, props.clock) : '—')
+const zone = computed(() => props.current ? zoneLabel(props.current, props.clock) : '')
+
+/** Fecha del barrido, en el renglón pequeño. */
+const dateLabel = computed(() => {
+  if (!props.current) return ''
+  return new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: props.clock === 'utc' ? 'UTC' : undefined,
+  }).format(naiveUtcToEpochMs(props.current))
+})
+
+/** Duración de la ventana dibujada, en minutos: la pastilla «50 min». */
+const windowMinutes = computed(() => {
+  const first = props.times[0]
+  const last = props.times.at(-1)
+  if (!first || !last) return 0
+  return Math.round((naiveUtcToEpochMs(last) - naiveUtcToEpochMs(first)) / 60_000)
+})
+
+const atLast = computed(() => !!props.current && props.current === props.times.at(-1))
+
+/** Las cuatro palabras de la leyenda, repartidas a lo ancho de la barra. */
+const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
+</script>
+
+<template>
+  <div
+    data-testid="timeline"
+    class="rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:px-6"
+  >
+    <!-- Pantalla baja (un móvil girado mide 640×360): la hoja se queda con lo
+         imprescindible. Sin esto se comía 273 px de 360 — medido, no estimado
+         (misma disciplina que D55). La condición es el ALTO del viewport, no
+         el ancho: en vertical a 360 px hay sitio de sobra. -->
+    <div class="mx-auto mb-2 h-1 w-9 rounded-full bg-lm-border md:hidden [@media(max-height:420px)]:hidden" aria-hidden="true" />
+
+    <div class="flex items-center gap-3">
+      <div class="flex shrink-0 items-center gap-1">
+        <LmIconButton
+          :label="t('timeline.prevVolume')"
+          size="float"
+          :disabled="!canPrev"
+          class="h-11 w-11 md:h-9 md:w-9"
+          data-testid="timeline-prev"
+          @click="emit('step', -1)"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M15.5 5v14L6 12z" /></svg>
+        </LmIconButton>
+
+        <button
+          v-if="showPlay"
+          type="button"
+          data-testid="anim-play"
+          :aria-label="playing ? t('timeline.pause') : t('timeline.play')"
+          class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-lm-primary text-lm-on-primary shadow-lm-float [@media(max-height:420px)]:h-10 [@media(max-height:420px)]:w-10"
+          @click="emit('toggle')"
+        >
+          <svg v-if="playing" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+          <svg v-else viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+        </button>
+
+        <LmIconButton
+          :label="t('timeline.nextVolume')"
+          size="float"
+          :disabled="!canNext"
+          class="h-11 w-11 md:h-9 md:w-9"
+          data-testid="timeline-next"
+          @click="emit('step', 1)"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8.5 5v14L18 12z" /></svg>
+        </LmIconButton>
+      </div>
+
+      <div class="min-w-0 flex-1">
+        <p class="flex items-baseline gap-1.5 truncate">
+          <span class="text-lm-time tabular-nums text-lm-text">{{ timeLabel }}</span>
+          <span class="text-lm-body-sm text-lm-text-muted">{{ zone }}</span>
+        </p>
+        <p class="truncate text-lm-body-sm text-lm-text-muted [@media(max-height:420px)]:hidden">
+          {{ dateLabel }} · {{ atLast ? t('timeline.lastSweep') : t('timeline.pastSweep') }}
+        </p>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-2">
+        <LmChip
+          :interactive="true"
+          data-testid="timeline-menu"
+          :label="t('timeline.menu')"
+          @click="emit('menu')"
+        >
+          {{ t('timeline.windowMinutes', { n: windowMinutes }) }}
+        </LmChip>
+        <LmChip
+          v-if="showPlay"
+          :interactive="true"
+          data-testid="timeline-speed"
+          :label="t('timeline.speed')"
+          @click="emit('menu')"
+        >
+          {{ speed }}×
+        </LmChip>
+      </div>
+    </div>
+
+    <div class="mt-1">
+      <TimelineStrip
+        :times="times"
+        :current="current"
+        :gaps="gaps"
+        :clock="clock"
+        :playing="playing"
+        :hide-live="hideLive"
+        @select="emit('select', $event)"
+        @step="emit('step', $event)"
+      />
+    </div>
+
+    <!-- El SVG de la leyenda tiene viewBox 320×46 y `w-full`: sin un tope de
+         ancho, a 1280 px crecía a 184 px de alto y la hoja entera se comía
+         medio mapa (lo cazó un e2e de paneo, no la vista). -->
+    <div v-if="palette && showPalette" class="mt-1 max-w-[28rem] [@media(max-height:420px)]:hidden" data-testid="legend-compact">
+      <MapLegend :palette="palette" :units="units" />
+      <p v-if="withWords" class="flex justify-between px-1 text-lm-caption text-lm-text-muted">
+        <span v-for="w in WORDS" :key="w">{{ t(`map.intensity.${w}`) }}</span>
+      </p>
+    </div>
+  </div>
+</template>

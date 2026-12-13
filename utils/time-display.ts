@@ -61,3 +61,17 @@ export function formatFull(iso: string, clock: ClockPref, tz?: string): string {
 export function clockSuffix(clock: ClockPref): string {
   return clock === 'utc' ? 'Z' : ''
 }
+
+/**
+ * Etiqueta corta de la zona horaria ('UTC', 'AST', 'GMT-4'…). La hora grande
+ * del rediseño (D62) va sin fecha ni segundos, así que la zona tiene que
+ * decirse aparte o el usuario no sabe en qué huso está leyendo.
+ */
+export function zoneLabel(iso: string, clock: ClockPref, tz?: string): string {
+  if (clock === 'utc') return 'UTC'
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    timeZoneName: 'short',
+  }).formatToParts(naiveUtcToEpochMs(iso))
+  return parts.find(p => p.type === 'timeZoneName')?.value ?? ''
+}

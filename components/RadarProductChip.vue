@@ -1,17 +1,22 @@
 <script setup lang="ts">
-// Chip flotante top-left (D36): reemplaza el <header> fijo + los selects de
-// radar/producto + el bloque de estado del raster que vivían en el aside
-// izquierdo. Identidad + estado de lo que se está mirando; los controles de
-// qué se dibuja ENCIMA del mapa viven en LayersMenu.vue, no acá.
+// Pastilla de identidad arriba a la izquierda (D62, enmienda D36/D56).
+//
+// Qué se está mirando y en qué estado está el dato, siempre visible. Lo que
+// cambió con el rediseño: los dos `<select>` que vivían detrás del chip se
+// fueron a una hoja propia (`RadarPickerSheet`) — un desplegable nativo con
+// una docena de códigos de cuatro letras no se busca en un móvil— y la
+// leyenda bajó a la hoja del tiempo, que es donde se mira.
+//
+// El bloque de estado del raster (hora del volumen, VCP, elevación, valor
+// bajo el cursor) sigue aquí tras un botón de detalle: en F3 se muda al panel
+// izquierdo de escritorio y a la tarjeta de «tocar el mapa» en móvil.
 import { computed, ref } from 'vue'
-import type { Radar, Product, RasterMeta } from '#shared/contract'
+import type { MosaicDomain, Radar, Product, RasterMeta } from '#shared/contract'
 import type { RasterProductDef } from '#shared/products'
-import { rasterProductDef } from '#shared/products'
 import type { UnitsPref } from '../utils/units'
 // Import explícito (no auto-import de Nuxt): así el componente también monta
 // en los tests de vitest, que corren fuera del runtime de Nuxt.
 import { useProductLabel } from '../composables/useProductLabel'
-import { useAutoHidePanel } from '../composables/useAutoHidePanel'
 
 const props = defineProps<{
   radars: Radar[]
@@ -28,165 +33,101 @@ const props = defineProps<{
   cogError: string | null
   cursorLabel: string | null
   cursorLatLonLabel: string | null
-  /** paleta de colores on/off (LayersMenu) — controla la leyenda de abajo */
-  showPalette: boolean
   units: UnitsPref
+  /** dominios de mosaico para la hoja de cambio; vacío si no están disponibles */
+  domains?: MosaicDomain[]
+  /** radares abiertos recientemente, el más reciente primero */
+  recent?: string[]
   /** ruta al mosaico que incluye este sitio (D43/P4); null = no pertenece a ninguno */
   mosaicPath?: string | null
 }>()
 
-defineEmits<{
-  'select-site': [event: Event]
-  'select-product': [event: Event]
+const emit = defineEmits<{
+  'select-site': [site: string]
+  'select-product': [code: number]
 }>()
 
 const { t } = useI18n()
 const productLabel = useProductLabel()
 
-// Un solo control de despliegue (D56). Antes había dos en una tarjeta de 216 px
-// de ancho: `⌄` abría los selectores y un botón ⓘ aparte abría el bloque de
-// estado. El ⓘ costaba 44 px de los 190 útiles (23 %) para exponer un panel que
-// de todas formas se apila bajo el otro. Ahora `expanded` gobierna los dos; en
-// `md:` el bloque de estado sigue visible siempre, como antes.
-const expanded = ref(false)
-// Dos controles independientes:
-//  1. Tocar la cabecera abre los selectores (`expanded`); en escritorio se
-//     esconden solos a los pocos segundos (reglas en `useAutoHidePanel`). En
-//     móvil no: ahí `expanded` también despliega el detalle (D56).
-//  2. El botón de la fila de estado (solo md+) colapsa/expande los paneles de
-//     debajo — estado del raster y leyenda (`detailsOpen`). Nace abierto.
+const pickerOpen = ref(false)
+// El detalle nace abierto en escritorio y cerrado en móvil, donde el mapa
+// manda; un error lo abre en los dos casos sin esperar a que nadie toque.
 const detailsOpen = ref(true)
-const selectorsEl = ref<HTMLElement | null>(null)
-const selectorsAutoHide = useAutoHidePanel(expanded, selectorsEl)
+const expanded = ref(false)
 const vcpInfoModal = ref<{ open: () => void }>()
 const hasError = computed(() => Boolean(props.radarsError || props.rasterFetchError || !props.productDef))
+
+const productName = computed(() => productLabel(props.productDef, String(props.product)))
+
+// El aviso de cercanía ofrece «Cambiar»: abre esta misma hoja, para que no
+// haya dos caminos distintos a la misma pantalla.
+defineExpose({ openPicker: () => { pickerOpen.value = true } })
 </script>
 
 <template>
-  <div class="pointer-events-auto absolute left-4 top-4 z-20 w-auto md:w-80 max-w-[calc(100vw-9rem)] md:max-w-[calc(100vw-2rem)]">
-    <div class="rounded-lg border border-slate-700 bg-slate-900/95 shadow-lg" :class="expanded ? 'rounded-b-none border-b-0' : ''">
-      <!--
-        Cabecera en dos filas, no en una (D56). El enlace a mosaico salió de la
-        fila del título: ahí le quitaba 62 px de los 190 útiles a 360 px y el
-        título se quedaba con 73, así que se cortaba en "AMX · ". En la fila de
-        estado cabe junto a la hora y la insignia, y a 1280 px entra en el mismo
-        renglón que ellas — el título recupera los 197 px que necesita y deja de
-        truncarse también en escritorio. La fila de estado no puede vivir dentro
-        del <button> porque lleva un <a>.
-      -->
-      <!--
-        Escritorio (md+): rejilla de 2 filas — fila 1 título + enlace a mosaico,
-        fila 2 hora + insignia + botón de detalles. El enlace existe DOS veces
-        (nodo duplicado, como los ☰ del timebar): ningún CSS mueve un nodo de
-        padre, y en móvil sigue en la fila de estado (D56). El botón y la fila
-        de estado siguen siendo hermanos adyacentes.
-      -->
-      <div class="px-3 py-2 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-2">
-        <button
-          type="button"
-          data-testid="radar-chip-toggle"
-          class="flex min-h-11 w-full items-center gap-2.5 text-left md:col-start-1 md:row-start-1 md:min-h-0"
-          :aria-expanded="expanded"
-          aria-controls="radar-chip-selectors radar-chip-details"
-          @click="selectorsAutoHide.toggle"
-        >
-          <!-- sin `truncate`: a ningún ancho de móvil cabe el título en un
-               renglón, y cortarlo deja "AMX · " sin producto. Envuelve. -->
-          <span class="min-w-0 flex-1 text-sm font-bold">
-            {{ radar?.icao ?? site }} · {{ productLabel(productDef, t('chip.noPaletteShort')) }}
-          </span>
-          <span class="shrink-0 text-slate-400" aria-hidden="true">{{ expanded ? '︿' : '⌄' }}</span>
-        </button>
-
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300 md:col-span-2 md:row-start-2 md:flex-nowrap">
-          <span v-if="volTimeParts" class="font-mono font-semibold text-teal-400 md:whitespace-nowrap md:text-base md:leading-tight">{{ volTimeParts.time }}</span>
-          <FreshnessBadge v-if="radar" :last-seen-at="radar.last_seen_at" class="ml-0" />
-          <NuxtLink
-            v-if="mosaicPath"
-            :to="mosaicPath"
-            data-testid="mosaic-enter-link"
-            class="inline-flex min-h-11 items-center rounded bg-slate-800 px-1.5 py-1 text-[11px] text-teal-400 underline hover:bg-slate-700 md:hidden"
-          >
-            {{ t('chip.mosaicLink') }}
-          </NuxtLink>
-          <button
-            type="button"
-            data-testid="radar-chip-details-toggle"
-            class="ml-auto hidden h-6 w-6 shrink-0 place-items-center rounded hover:bg-slate-700 md:grid"
-            :class="detailsOpen ? 'bg-slate-700 text-teal-400' : 'bg-slate-800 text-slate-400'"
-            :aria-expanded="detailsOpen"
-            aria-controls="radar-chip-details"
-            :aria-label="detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand')"
-            :title="detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand')"
-            @click="detailsOpen = !detailsOpen"
-          >
-            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="15" cy="7" r="1" /></svg>
-          </button>
-        </div>
-        <NuxtLink
-          v-if="mosaicPath"
-          :to="mosaicPath"
-          data-testid="mosaic-enter-link-desktop"
-          class="hidden items-center rounded bg-slate-800 px-1.5 py-1 text-[11px] text-teal-400 underline hover:bg-slate-700 md:col-start-2 md:row-start-1 md:inline-flex"
-        >
-          {{ t('chip.mosaicLink') }}
-        </NuxtLink>
-      </div>
-    </div>
-
-    <!-- selectores pegados al toggle: mismo card, sin gap -->
-    <div
-      v-if="expanded"
-      id="radar-chip-selectors"
-      ref="selectorsEl"
-      class="space-y-3 rounded-b-lg border border-t border-slate-700 border-t-slate-700/60 bg-slate-900/95 p-3 text-sm shadow-lg"
-      @pointerenter="selectorsAutoHide.pause"
-      @focusin="selectorsAutoHide.pause"
-      @pointerleave="selectorsAutoHide.resume"
-      @focusout="selectorsAutoHide.resume"
-      @change="selectorsAutoHide.afterChange"
+  <div class="pointer-events-auto absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex w-[calc(100vw-5.75rem)] flex-col items-start gap-2 md:w-80 md:max-w-[calc(100vw-2rem)]">
+    <!-- Pastilla: icono, qué radar y qué producto, y el chevron que abre la
+         hoja de cambio. 56 px de alto, el objetivo táctil del rediseño. -->
+    <button
+      type="button"
+      data-testid="radar-chip-toggle"
+      class="flex h-14 w-full items-center gap-3 rounded-lm-xl border border-lm-border bg-lm-surface px-3 text-left shadow-lm-float"
+      :aria-expanded="pickerOpen"
+      aria-controls="radar-picker"
+      @click="pickerOpen = true"
     >
-      <label class="block">
-        <span class="mb-1 block text-slate-400">{{ t('chip.radarLabel') }}</span>
-        <select
-          :value="site"
-          data-testid="radar-select"
-          class="w-full rounded border border-slate-500 bg-slate-800 p-2"
-          @change="$emit('select-site', $event)"
-        >
-          <option v-for="r in radars" :key="r.site_id" :value="r.site_id">
-            {{ r.icao ?? r.site_id }}
-          </option>
-        </select>
-      </label>
+      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lm-md bg-lm-accent-soft text-lm-accent" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="2.5" />
+          <path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5" />
+          <path d="M12 2a10 10 0 0 1 10 10" />
+        </svg>
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-lm-body font-semibold text-lm-text">{{ site }}</span>
+        <span class="block truncate text-lm-body-sm text-lm-text-muted">{{ productName }}</span>
+      </span>
+      <svg class="shrink-0 text-lm-icon-subtle" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </button>
 
-      <label class="block">
-        <span class="mb-1 block text-slate-400">{{ t('chip.productLabel') }}</span>
-        <select
-          :value="String(product)"
-          data-testid="product-select"
-          class="w-full rounded border border-slate-500 bg-slate-800 p-2"
-          @change="$emit('select-product', $event)"
-        >
-          <option v-for="p in rasterProducts" :key="p.code" :value="String(p.code)">
-            {{ productLabel(rasterProductDef(p.code), p.mnemonic) }} ({{ p.mnemonic }})
-          </option>
-        </select>
-      </label>
+    <!-- Fila de estado: frescura, acceso al mosaico y el botón de detalle.
+         Fuera del <button> de arriba: un <a> dentro de un <button> es HTML
+         inválido, y de paso el nombre accesible del botón queda limpio (D56). -->
+    <div class="flex flex-wrap items-center gap-2">
+      <FreshnessBadge v-if="radar" :last-seen-at="radar.last_seen_at" class="ml-0" />
+      <NuxtLink
+        v-if="mosaicPath"
+        data-testid="mosaic-enter-link"
+        :to="mosaicPath"
+        class="inline-flex min-h-lm-touch items-center rounded-full px-2 text-lm-body-sm font-medium text-lm-accent underline-offset-2 hover:underline"
+      >
+        {{ t('chip.mosaicLink') }}
+      </NuxtLink>
+      <button
+        type="button"
+        data-testid="radar-chip-details-toggle"
+        class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float"
+        :aria-expanded="detailsOpen"
+        aria-controls="radar-chip-details"
+        @click="detailsOpen = !detailsOpen; expanded = !expanded"
+      >
+        {{ detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand') }}
+      </button>
     </div>
 
-    <!-- estado del raster: visible siempre en md+, y en móvil solo si la tarjeta
-         está desplegada o si hay un error (un error nunca espera a un toque) -->
     <div
       id="radar-chip-details"
-      class="mt-1.5 space-y-2"
+      class="w-full space-y-2"
       :class="[(expanded || hasError) ? 'block' : 'hidden', (detailsOpen || hasError) ? 'md:block' : 'md:hidden']"
     >
       <p
         v-if="radarsError"
         data-testid="radars-error"
         role="alert"
-        class="rounded bg-amber-900/40 p-3 text-sm text-amber-200 shadow-lg"
+        class="rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float"
       >
         {{ t('chip.radarsUnavailable', { detail: radarsError.statusMessage ?? radarsError.message }) }}
       </p>
@@ -194,7 +135,7 @@ const hasError = computed(() => Boolean(props.radarsError || props.rasterFetchEr
         v-if="!productDef"
         data-testid="product-no-palette"
         role="alert"
-        class="rounded bg-amber-900/40 p-3 text-sm text-amber-200 shadow-lg"
+        class="rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float"
       >
         {{ t('chip.noPaletteCatalog') }}
       </p>
@@ -202,7 +143,7 @@ const hasError = computed(() => Boolean(props.radarsError || props.rasterFetchEr
         v-if="rasterFetchError"
         data-testid="raster-error"
         role="alert"
-        class="rounded bg-amber-900/40 p-3 text-sm text-amber-200 shadow-lg"
+        class="rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float"
       >
         {{ t('chip.rasterFetchError', { detail: rasterFetchError }) }}
       </p>
@@ -210,34 +151,34 @@ const hasError = computed(() => Boolean(props.radarsError || props.rasterFetchEr
         v-else-if="rasterEmpty"
         data-testid="raster-empty"
         role="status"
-        class="rounded bg-slate-900/95 p-3 text-sm text-slate-400 shadow-lg"
+        class="rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm text-lm-text-muted shadow-lm-float"
       >
         {{ t('chip.rasterEmpty') }}
       </p>
       <dl
         v-else-if="raster"
         data-testid="raster-meta"
-        class="space-y-1 rounded bg-slate-900/95 p-3 text-sm shadow-lg"
+        class="space-y-1 rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm shadow-lm-float"
       >
         <div v-if="volTimeParts || raster.vcp != null || raster.el_angle != null" class="flex justify-between gap-4">
           <div v-if="volTimeParts" class="flex flex-col">
-            <dd data-testid="raster-vol-time" class="font-mono text-lg font-semibold leading-tight">
+            <dd data-testid="raster-vol-time" class="font-mono text-lm-body font-semibold leading-tight text-lm-text">
               {{ volTimeParts.time }}
             </dd>
-            <dd data-testid="raster-vol-date" class="font-mono text-xs text-slate-400">
+            <dd data-testid="raster-vol-date" class="font-mono text-lm-caption text-lm-text-muted">
               {{ volTimeParts.date }}
             </dd>
           </div>
           <div v-if="raster.vcp != null || raster.el_angle != null" class="flex flex-col items-start gap-0.5">
             <div v-if="raster.vcp != null" class="flex items-center gap-4">
-              <dt class="text-slate-400">VCP</dt>
+              <dt class="text-lm-text-muted">VCP</dt>
               <span class="flex items-center gap-1">
                 <dd class="font-mono">{{ raster.vcp }}</dd>
                 <button
                   type="button"
                   data-testid="vcp-help-button"
                   :aria-label="t('chip.vcpHelpAriaLabel')"
-                  class="grid h-4 w-4 shrink-0 -translate-y-px place-items-center rounded-full bg-[#1565A8] text-[10px] font-bold leading-none text-white hover:brightness-110"
+                  class="grid h-4 w-4 shrink-0 -translate-y-px place-items-center rounded-full bg-lm-accent text-[10px] font-bold leading-none text-lm-on-accent hover:brightness-110"
                   @click="vcpInfoModal?.open()"
                 >
                   ?
@@ -245,42 +186,46 @@ const hasError = computed(() => Boolean(props.radarsError || props.rasterFetchEr
               </span>
             </div>
             <div v-if="raster.el_angle != null" class="flex gap-2">
-              <dt class="text-slate-400">{{ t('chip.elevLabel') }}</dt>
+              <dt class="text-lm-text-muted">{{ t('chip.elevLabel') }}</dt>
               <dd class="font-mono">{{ raster.el_angle }}°</dd>
             </div>
           </div>
         </div>
         <div class="flex justify-between">
-          <dt class="text-slate-400">{{ t('chip.cursorValueLabel') }}</dt>
+          <dt class="text-lm-text-muted">{{ t('chip.cursorValueLabel') }}</dt>
           <dd data-testid="cursor-value" class="font-mono">{{ cursorLabel ?? '—' }}</dd>
         </div>
         <div class="flex justify-between">
-          <dt class="text-slate-400">{{ t('chip.latLonLabel') }}</dt>
+          <dt class="text-lm-text-muted">{{ t('chip.latLonLabel') }}</dt>
           <dd data-testid="cursor-latlon" class="font-mono">{{ cursorLatLonLabel ?? '—' }}</dd>
         </div>
       </dl>
-
-      <!-- leyenda de colores (D36→checkbox "Mostrar paleta de colores" en
-           LayersMenu): debajo de lat/lon, no en la esquina inferior derecha -->
-      <div
-        v-if="showPalette && productDef"
-        data-testid="legend-chip"
-        class="rounded bg-slate-900/95 p-2 shadow-lg"
-      >
-        <MapLegend :palette="productDef.palette" :units="units" />
-      </div>
 
       <!-- fallo de carga del COG: aviso aparte, no oculta la metadata -->
       <p
         v-if="cogError"
         data-testid="cog-error"
         role="alert"
-        class="flex items-start gap-2 rounded bg-amber-900/40 p-3 text-sm text-amber-200 shadow-lg"
+        class="flex items-start gap-2 rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float"
       >
         <span aria-hidden="true">⚠️</span>
         <span class="min-w-0 break-words">{{ cogError }}</span>
       </p>
     </div>
+
+    <RadarPickerSheet
+      :open="pickerOpen"
+      :radars="radars"
+      :site="site"
+      :raster-products="rasterProducts"
+      :product="product"
+      :domains="domains"
+      :recent="recent"
+      :mosaic-path="mosaicPath"
+      @close="pickerOpen = false"
+      @select-site="emit('select-site', $event)"
+      @select-product="emit('select-product', $event)"
+    />
 
     <VcpInfoModal ref="vcpInfoModal" :vcp="raster?.vcp ?? null" />
   </div>

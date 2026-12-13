@@ -204,13 +204,13 @@ test('selector de mapa base: refleja ?base= en la URL y persiste en prefs', asyn
   const t = series.times[1]
   await gotoHydrated(page, `/${series.site}/${series.product}/${isoToPath(t)}`)
 
-  // D36: base-select se mudó al menú de capas
+  // D36: el mapa base vive en el menú de capas; D62 lo pasó de <select> a
+  // miniaturas. Elegir una es una acción con efecto: se espera a que la hoja
+  // esté visible (señal de que ya hidrató) y se hace un solo click.
   await page.getByTestId('layers-menu-toggle').click()
-  // <select>: acción idempotente — reintento seguro ante la carrera de hidratación
-  await expect(async () => {
-    await page.getByTestId('base-select').selectOption('carto-voyager')
-    await expect(page).toHaveURL(/base=carto-voyager/, { timeout: 2000 })
-  }).toPass({ timeout: 10_000 })
+  await expect(page.getByTestId('layers-menu')).toBeVisible()
+  await page.getByTestId('base-option-carto-voyager').click()
+  await expect(page).toHaveURL(/base=carto-voyager/)
 
   await expect(async () => {
     expect((await readPrefs(page)).base).toBe('carto-voyager')

@@ -4,6 +4,39 @@
     "rangeFoldedLegend": "RF — range folded",
     "dayPickerAriaLabel": "Day (UTC)",
     "ariaLabel": "Radar map. Arrow keys to pan, + and − to zoom.",
-    "ariaRoleDescription": "interactive map"
+    "ariaRoleDescription": "interactive map",
+    "intensity": {
+      "veryLight": "Very light",
+      "light": "Light",
+      "moderate": "Moderate",
+      "strong": "Heavy",
+      "veryStrong": "Very heavy",
+      "hail": "Hail possible"
+    },
+    "point": {
+      "title": "Map point",
+      "rangeFolded": "Range folding",
+      "noData": "No data at this point",
+      "fromRadar": "{km} km {dir} of the radar",
+      "sweep": "Sweep",
+      "elevation": "Elevation",
+      "vcp": "VCP mode",
+      "animateHere": "Animate this area",
+      "share": "Share"
+    },
+    "compass": {
+      "n": "N",
+      "ne": "NE",
+      "e": "E",
+      "se": "SE",
+      "s": "S",
+      "sw": "SW",
+      "w": "W",
+      "nw": "NW"
+    },
+    "nearby": {
+      "title": "Closest radar to your location: {site}",
+      "change": "Change"
+    }
   }
 }

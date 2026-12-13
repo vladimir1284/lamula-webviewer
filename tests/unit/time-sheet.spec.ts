@@ -1,0 +1,99 @@
+// Hoja inferior del tiempo (D62): reproducción, hora, ventana y leyenda.
+// La pista en sí vive en TimelineStrip y tiene su propio spec.
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import TimeSheet from '../../components/TimeSheet.vue'
+import TimelineStrip from '../../components/TimelineStrip.vue'
+import MapLegend from '../../components/MapLegend.vue'
+import LmChip from '../../components/ui/LmChip.vue'
+import LmIconButton from '../../components/ui/LmIconButton.vue'
+import { n0b } from '../../shared/products/defs/n0b'
+
+const TIMES = [
+  '2026-07-11T03:03:49',
+  '2026-07-11T03:06:27',
+  '2026-07-11T03:53:49',
+]
+
+const global = { components: { TimelineStrip, MapLegend, LmChip, LmIconButton } }
+
+const BASE_PROPS = {
+  times: TIMES,
+  current: TIMES[2],
+  gaps: [],
+  canPrev: true,
+  canNext: true,
+  playing: false,
+  clock: 'utc' as const,
+}
+
+function mountSheet(props: Record<string, unknown> = {}) {
+  return mount(TimeSheet, { props: { ...BASE_PROPS, ...props }, global })
+}
+
+describe('TimeSheet', () => {
+  it('muestra la hora del barrido y su zona', () => {
+    const w = mountSheet()
+    expect(w.text()).toContain('03:53')
+    expect(w.text()).toContain('UTC')
+  })
+
+  it('emite step al usar prev/next y los deshabilita según las props', async () => {
+    const w = mountSheet()
+    await w.get('[data-testid="timeline-prev"]').trigger('click')
+    await w.get('[data-testid="timeline-next"]').trigger('click')
+    expect(w.emitted('step')).toEqual([[-1], [1]])
+
+    await w.setProps({ canPrev: false, canNext: false })
+    expect(w.get('[data-testid="timeline-prev"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="timeline-next"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('el botón de reproducción cambia de nombre accesible y emite toggle', async () => {
+    const w = mountSheet()
+    expect(w.get('[data-testid="anim-play"]').attributes('aria-label')).toBe('Reproducir')
+    await w.get('[data-testid="anim-play"]').trigger('click')
+    expect(w.emitted('toggle')).toHaveLength(1)
+
+    await w.setProps({ playing: true })
+    expect(w.get('[data-testid="anim-play"]').attributes('aria-label')).toBe('Pausar')
+  })
+
+  it('sin reproducción no hay botón de play ni pastilla de velocidad', () => {
+    // Antes de D60 la vista de mosaico entraba por acá; el contrato sigue.
+    const w = mountSheet({ showPlay: false })
+    expect(w.find('[data-testid="anim-play"]').exists()).toBe(false)
+    expect(w.find('[data-testid="timeline-speed"]').exists()).toBe(false)
+  })
+
+  it('la pastilla de ventana mide el rango dibujado, no el número de frames', () => {
+    // 03:03:49 → 03:53:49 son 50 minutos, los mismos que muestra la maqueta.
+    expect(mountSheet().get('[data-testid="timeline-menu"]').text()).toBe('50 min')
+  })
+
+  it('las dos pastillas abren el mismo menú', async () => {
+    const w = mountSheet()
+    await w.get('[data-testid="timeline-menu"]').trigger('click')
+    await w.get('[data-testid="timeline-speed"]').trigger('click')
+    expect(w.emitted('menu')).toHaveLength(2)
+  })
+
+  it('la leyenda solo aparece con paleta y con la paleta encendida', async () => {
+    const w = mountSheet({ palette: n0b.palette })
+    expect(w.find('[data-testid="legend-compact"]').exists()).toBe(true)
+
+    await w.setProps({ showPalette: false })
+    expect(w.find('[data-testid="legend-compact"]').exists()).toBe(false)
+
+    await w.setProps({ showPalette: true, palette: null })
+    expect(w.find('[data-testid="legend-compact"]').exists()).toBe(false)
+  })
+
+  it('las palabras de intensidad solo acompañan a la reflectividad', async () => {
+    const w = mountSheet({ palette: n0b.palette, withWords: true })
+    expect(w.text()).toContain('Moderada')
+
+    await w.setProps({ withWords: false })
+    expect(w.text()).not.toContain('Moderada')
+  })
+})

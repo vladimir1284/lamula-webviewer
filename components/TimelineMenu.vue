@@ -15,11 +15,16 @@ withDefaults(defineProps<{
   /** false en la vista de mosaico (D48): no hay animación todavía, pero la
    * cantidad de observaciones sí define la ventana que dibuja la strip */
   showSpeed?: boolean
-}>(), { speed: 1, showSpeed: true })
+  /** seguimiento automático del último barrido */
+  liveRefresh?: boolean
+  /** oculta el seguimiento (instancia de casos: datos históricos fijos) */
+  hideLive?: boolean
+}>(), { speed: 1, showSpeed: true, liveRefresh: false, hideLive: false })
 
 const emit = defineEmits<{
   setPref: [patch: Partial<UserPrefsSlice>]
   speed: [value: number]
+  'set-live-refresh': [value: boolean]
 }>()
 
 const SPEEDS = [0.5, 1, 2]
@@ -36,26 +41,39 @@ defineExpose({
     ref="dialog"
     data-testid="timeline-menu-dialog"
     aria-labelledby="timeline-menu-title"
-    class="w-72 rounded-lg border border-slate-500 bg-slate-800 p-0 text-slate-100 backdrop:bg-slate-950/60"
+    class="w-72 rounded-lm-panel border border-lm-border bg-lm-surface p-0 text-lm-text backdrop:bg-[color:var(--lm-scrim)]"
   >
     <form method="dialog">
-      <div class="flex items-center justify-between border-b border-slate-700 px-4 py-2">
-        <h2 id="timeline-menu-title" class="text-sm font-bold">{{ showSpeed ? t('timeline.menuTitleAnimation') : t('timeline.menuTitleTimeline') }}</h2>
+      <div class="flex items-center justify-between border-b border-lm-border px-4 py-2">
+        <h2 id="timeline-menu-title" class="text-lm-body font-bold">{{ showSpeed ? t('timeline.menuTitleAnimation') : t('timeline.menuTitleTimeline') }}</h2>
         <button
           data-testid="timeline-menu-close"
           :aria-label="t('common.close')"
-          class="rounded px-2 py-1 text-slate-400 hover:bg-slate-700 hover:text-slate-100"
+          class="rounded-lm-sm px-2 py-1 text-lm-text-muted hover:bg-lm-surface-muted hover:text-lm-text"
         >
           ✕
         </button>
       </div>
 
-      <div class="space-y-4 p-4 text-sm">
+      <div class="space-y-4 p-4 text-lm-body-sm">
+        <label
+          v-if="!hideLive"
+          data-testid="live-refresh-toggle"
+          class="flex min-h-lm-touch items-center gap-2"
+        >
+          <input
+            type="checkbox"
+            :checked="liveRefresh"
+            @change="emit('set-live-refresh', ($event.target as HTMLInputElement).checked)"
+          >
+          <span>{{ t('timeline.followLive') }}</span>
+        </label>
+
         <label class="flex items-center gap-2">
           <span class="w-32">{{ t('timeline.observations') }}</span>
           <select
             data-testid="pref-animation-frames"
-            class="rounded border border-slate-500 bg-slate-800 px-2 py-1 flex-1"
+            class="flex-1 rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1"
             :value="String(animationFrames)"
             @change="emit('setPref', { animationFrames: Number(($event.target as HTMLSelectElement).value) })"
           >
@@ -66,8 +84,8 @@ defineExpose({
           </select>
         </label>
 
-        <fieldset v-if="showSpeed" class="rounded bg-slate-900/60 p-3">
-          <legend class="px-1 text-slate-400">{{ t('timeline.speed') }}</legend>
+        <fieldset v-if="showSpeed" class="rounded-lm-md bg-lm-surface-muted p-3">
+          <legend class="px-1 text-lm-text-muted">{{ t('timeline.speed') }}</legend>
           <label v-for="s in SPEEDS" :key="s" class="flex items-center gap-2">
             <input
               type="radio"

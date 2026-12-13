@@ -1,63 +1,36 @@
 <script setup lang="ts">
-// Barra de tiempo flotante estilo nowCOAST (maqueta de referencia): sin
-// panel contenedor, transparente sobre el mapa — por eso los botones son
-// círculos semi-opacos y las etiquetas llevan halo blanco (únicas técnicas
-// que garantizan legibilidad sobre cualquier color de fondo). Reproducción
-// (prev/play/next) — track — ☰ (D36: reordenado, play primero y agrandado;
-// la velocidad vive solo en TimelineMenu, dejó de duplicarse acá como popup
-// flotante). Paleta de 3 colores nada más (ver maqueta): azul primario,
-// gris pizarra (controles inactivos) y gris medio (track futuro).
+// Barra de tiempo (D62). SOLO la pista: los controles de reproducción, la
+// hora y la leyenda viven en `TimeSheet.vue`, que es quien la envuelve.
+//
+// El rediseño cambia la presentación, no la mecánica: la escala única `at()`
+// de D58, la conversión puntero→tiempo, el throttle del scrub y el teclado
+// del slider son los de siempre. Lo que se va son las marcas y la fila de
+// etiquetas medidas de D55: la pista nueva es una línea de 4 px con los dos
+// extremos rotulados y una burbuja que sigue al tirador mientras se arrastra
+// o se reproduce. El objetivo táctil sigue midiendo 44 px de alto aunque la
+// línea mida 4.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { naiveUtcToEpochMs } from '#shared/contract'
 import type { ClockPref } from '../utils/time-display'
-import { formatFull } from '../utils/time-display'
+import { formatFull, formatHhmm } from '../utils/time-display'
 import type { Gap } from '../utils/timeline/gaps'
-import { pickTickLabels } from '../utils/timeline/labels'
 
 const { t } = useI18n()
-
-// Botones, pista, handle y tooltip llevan el color de los paneles de la
-// esquina superior izquierda (slate-900); el tramo recorrido va en slate-600.
-const PANEL = 'rgba(15,23,42,0.95)'
-const BORDER = '1px solid rgba(255,255,255,0.85)'
-const FILL = '#475569'
-// "En vivo" encendido: único control con estado propio — si compartiera el
-// color de panel, encendido y apagado solo se distinguirían por el glifo ●/○.
-const LIVE_ON = '#0f766e'
-// Anillo del handle. El handle es del color de la pista, así que lo único que
-// comunica el valor (WCAG 1.4.11) es el anillo blanco: contraste alto tanto
-// contra la pista (slate-900) como contra el tramo recorrido (slate-600).
-const HANDLE_RING = '#ffffff'
-const TICK_TEXT = '#e2e8f0'
-// Media anchura de la pastilla "en vivo" (~92 px con `whitespace-nowrap`). La
-// pastilla sigue al handle con `-translate-x-1/2`, así que sin acotar el `left`
-// se sale del track por los dos extremos — con el handle en vivo (100%) queda
-// medio cuerpo fuera.
-const PILL_HALF_PX = 46
 
 const props = withDefaults(defineProps<{
   times: string[]
   current: string | null
   gaps: Gap[]
-  canPrev: boolean
-  canNext: boolean
   clock?: ClockPref
-  playing: boolean
-  liveRefresh: boolean
-  /** oculta la pastilla «EN VIVO» (instancia de casos: datos históricos fijos) */
+  /** la burbuja con la hora se queda fija mientras se reproduce */
+  playing?: boolean
+  /** oculta «Ir a ahora» (instancia de casos: datos históricos fijos) */
   hideLive?: boolean
-  /** oculta el botón play/pause (D43/P4: la vista de mosaico aún no anima —
-   * geometría por fila, ver utils/map/frame-pool.ts) — default true, ningún
-   * llamador existente lo pasa */
-  showPlay?: boolean
-}>(), { clock: 'utc', showPlay: true })
+}>(), { clock: 'utc', playing: false, hideLive: false })
 
 const emit = defineEmits<{
   select: [iso: string]
   step: [dir: 1 | -1]
-  toggle: []
-  'set-live-refresh': [value: boolean]
-  menu: []
 }>()
 
 const range = computed(() => {
@@ -75,13 +48,12 @@ function pct(iso: string): number {
   return ((naiveUtcToEpochMs(iso) - start) / (end - start)) * 100
 }
 
-// Escala de la pista: el rango de tiempo ocupa el ancho MENOS un margen a cada
-// lado, para que el handle (y la primera/última marca) no queden montados
-// sobre las esquinas redondeadas. TODO lo que se posiciona por tiempo — handle,
-// tramo recorrido, marcas, objetivos de click, etiquetas, huecos, tooltip,
-// pastilla "en vivo" — y la conversión puntero→tiempo usan esta misma escala;
-// si una sola pieza usa el `%` crudo, en los extremos se desalinea 8 px.
-const TRACK_INSET_PX = 8
+// Escala de la pista (D58): el rango de tiempo ocupa el ancho MENOS un margen
+// a cada lado, para que el tirador no quede montado sobre los extremos. TODO
+// lo que se posiciona por tiempo —tirador, tramo recorrido, objetivos de
+// click, huecos, burbuja— y la conversión puntero→tiempo usan esta misma
+// escala; si una sola pieza usa el `%` crudo, en los extremos se desalinea.
+const TRACK_INSET_PX = 12
 
 function at(p: number): string {
   return `calc(${TRACK_INSET_PX}px + (100% - ${2 * TRACK_INSET_PX}px) * ${p / 100})`
@@ -99,17 +71,12 @@ const gapBands = computed(() =>
   })),
 )
 
-// ── Drag-scrub del handle ─────────────────────────────────────────────────
-// `scrubIso` es puramente visual (handle/tooltip siguen el puntero cada
-// pointermove); el `select` real hacia el padre se throttlea a ~10/s para
-// no saturar SELECT_TIME/el render del mapa. El valor final del drag
+// ── Drag-scrub del tirador ────────────────────────────────────────────────
+// `scrubIso` es puramente visual (el tirador sigue al puntero en cada
+// pointermove); el `select` real hacia el padre se throttlea a ~10/s para no
+// saturar SELECT_TIME ni el render del mapa. El valor final del arrastre
 // SIEMPRE se emite en pointerup, aunque el throttle lo hubiera saltado.
 const trackEl = ref<HTMLElement | null>(null)
-// Ancho medido del track. Lo consume `tickLabels` para decidir cuántas
-// etiquetas caben: con 6 fijas (D36) se solapaban 48 px a 360 px de viewport y
-// 11 px incluso a 768 px — medido, no estimado. `0` significa "sin medir"
-// (SSR), y `tickLabelCount` devuelve ahí el máximo, que es lo que renderizaba
-// antes: el HTML del servidor coincide con el del cliente y no parpadea.
 const trackWidth = ref(0)
 let observer: ResizeObserver | null = null
 
@@ -121,8 +88,6 @@ function measure() {
 
 onMounted(() => {
   measure()
-  // ResizeObserver y no un listener de `resize`: el track también cambia de
-  // ancho sin que cambie el viewport (el panel de datos, rotar el móvil).
   if (typeof ResizeObserver === 'undefined') return
   observer = new ResizeObserver(() => measure())
   if (trackEl.value) observer.observe(trackEl.value)
@@ -136,9 +101,6 @@ onBeforeUnmount(() => {
 const dragging = ref(false)
 const scrubIso = ref<string | null>(null)
 const EMIT_THROTTLE_MS = 100
-// tras soltar (drag o click simple), el tooltip queda visible este tiempo
-// extra en vez de desaparecer con el pointerup — si no, un click sin arrastre
-// lo mostraba y ocultaba en el mismo tick de Vue (parpadeo)
 const TOOLTIP_HOLD_MS = 3000
 
 let lastEmitAt = 0
@@ -149,46 +111,36 @@ const displayIso = computed(() => scrubIso.value ?? props.current)
 const handlePct = computed(() => displayIso.value ? pct(displayIso.value) : 0)
 const displayIndex = computed(() => displayIso.value ? props.times.indexOf(displayIso.value) : -1)
 
-// Media anchura del tooltip del scrub ('Fri 7/10 11:16 pm GMT-4' ≈ 200 px).
-const TOOLTIP_HALF_PX = 100
+/** La burbuja se ve mientras se arrastra, justo después de soltar, y durante
+    toda la reproducción: es ahí cuando la hora cambia sin que nadie la mire. */
+const bubbleVisible = computed(() =>
+  !!displayIso.value && (dragging.value || tooltipHeld.value || props.playing),
+)
 
-/**
- * El tooltip sigue al handle centrado, así que en los extremos del track se
- * salía por el costado — en un móvil de 360 px eso es medio tooltip fuera de
- * pantalla justo mientras el dedo arrastra, que es cuando hace falta leerlo.
- * Se ancla al borde igual que las etiquetas de tick, y la flecha se queda
- * clavada al handle con un desplazamiento en px (así no hace falta conocer el
- * ancho real del tooltip, que depende del texto y del idioma).
- */
+// Media anchura de la burbuja ('08:50' ≈ 26 px, con holgura para formatos
+// largos). Se ancla al borde en los extremos para no salirse del track.
+const BUBBLE_HALF_PX = 32
+
 const handleX = computed(() =>
   TRACK_INSET_PX + (handlePct.value / 100) * Math.max(trackWidth.value - 2 * TRACK_INSET_PX, 0))
 
-const tooltipEdge = computed<'start' | 'mid' | 'end'>(() => {
+const bubbleEdge = computed<'start' | 'mid' | 'end'>(() => {
   const w = trackWidth.value
   if (w <= 0) return 'mid'
-  if (handleX.value < TOOLTIP_HALF_PX) return 'start'
-  if (handleX.value > w - TOOLTIP_HALF_PX) return 'end'
+  if (handleX.value < BUBBLE_HALF_PX) return 'start'
+  if (handleX.value > w - BUBBLE_HALF_PX) return 'end'
   return 'mid'
 })
 
-const tooltipStyle = computed(() => {
-  if (tooltipEdge.value === 'start') return { left: '0px' }
-  if (tooltipEdge.value === 'end') return { right: '0px' }
+const bubbleStyle = computed(() => {
+  if (bubbleEdge.value === 'start') return { left: '0px' }
+  if (bubbleEdge.value === 'end') return { right: '0px' }
   return { left: at(handlePct.value) }
 })
 
-const tooltipArrowStyle = computed(() => {
-  if (tooltipEdge.value === 'start') return { left: `${handleX.value}px` }
-  if (tooltipEdge.value === 'end') return { right: `${trackWidth.value - handleX.value}px` }
-  return { left: '50%' }
-})
-
-// Teclado del slider (accesibilidad). `role="slider"` promete flechas y
-// Home/End, y hasta ahora solo las flechas funcionaban — y por accidente: las
-// servía el listener global de `window` de la página. Al declararlas acá y
-// cortar la propagación, el dueño de la tecla pasa a ser quien tiene el foco,
-// que es lo que ya hacía falta para que el mapa (también focusable) pudiera
-// panear con flechas sin saltar de frame a la vez.
+// Teclado del slider (D54). `role="slider"` promete flechas y Home/End; al
+// declararlas acá y cortar la propagación, la tecla es de quien tiene el foco
+// y el mapa (también focusable) puede panear con flechas sin saltar de frame.
 function onSliderKeydown(event: KeyboardEvent) {
   const first = props.times[0]
   const last = props.times.at(-1)
@@ -270,301 +222,96 @@ function onPointerUp() {
   }, TOOLTIP_HOLD_MS)
 }
 
-// Flechas: ya cubiertas por el listener global de la página (dispara aunque
-// el foco esté en este handle, no está en EDITABLE_TAGS) — no duplicar acá
-// o el paso avanzaría dos veces por pulsación.
-
-function amPm(str: string): string {
-  return str.replace(/\b(AM|PM)\b/, m => m.toLowerCase()).replace(/,/g, '')
-}
-
-function dayKey(iso: string): string {
-  const tz = props.clock === 'utc' ? 'UTC' : undefined
-  return new Intl.DateTimeFormat('en-US', {
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    timeZone: tz,
-  }).format(naiveUtcToEpochMs(iso))
-}
-
-/** '5:40 am' siempre; si es el primer tick del día se le antepone un renglón
-    con la fecha '7/17' arriba — evita repetir fecha en cada etiqueta (sin
-    año/zona, la zona ya la da el tooltip) */
-function formatTickLabel(iso: string): string {
-  const tz = props.clock === 'utc' ? 'UTC' : undefined
-  return amPm(new Intl.DateTimeFormat('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    timeZone: tz,
-  }).format(naiveUtcToEpochMs(iso)))
-}
-
-function formatTickDate(iso: string): string {
-  const tz = props.clock === 'utc' ? 'UTC' : undefined
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'numeric',
-    day: 'numeric',
-    timeZone: tz,
-  }).format(naiveUtcToEpochMs(iso))
-}
-
-/** 'Fri 7/17 8:56 am UTC' en el tooltip del handle — timestamp exacto del frame, no interpolado */
-function formatScrubTooltip(iso: string): string {
-  const tz = props.clock === 'utc' ? 'UTC' : undefined
-  return amPm(new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    timeZoneName: 'short',
-    timeZone: tz,
-  }).format(naiveUtcToEpochMs(iso)))
-}
-
-// Etiquetas equiespaciadas (no una por vol_time — serían demasiadas e
-// ilegibles); cuántas caben lo decide el ancho medido del track, ver
-// `utils/timeline/labels.ts`. Se recalculan solas al cambiar `times` (otro día
-// cargado) y al cambiar el ancho (rotar el móvil).
-const tickLabels = computed(() => {
-  const n = props.times.length
-  if (n === 0) return []
-  const seenDays = new Set<string>()
-  const labels: { time: string, pct: number, date: string | null, text: string, edge: 'start' | 'end' | 'mid' }[] = []
-  for (const idx of pickTickLabels(props.times.map(pct), trackWidth.value)) {
-    const time = props.times[idx]
-    const edge = idx === 0 ? 'start' : idx === n - 1 ? 'end' : 'mid'
-    const day = dayKey(time)
-    const showDate = !seenDays.has(day)
-    seenDays.add(day)
-    labels.push({ time, pct: pct(time), date: showDate ? formatTickDate(time) : null, text: formatTickLabel(time), edge })
-  }
-  return labels
-})
+// ── Extremos y «Ir a ahora» ───────────────────────────────────────────────
+const lastTime = computed(() => props.times.at(-1) ?? null)
+const startLabel = computed(() => props.times[0] ? formatHhmm(props.times[0], props.clock) : '')
+const atLast = computed(() => !!props.current && props.current === lastTime.value)
 </script>
 
 <template>
-  <div data-testid="timeline" class="flex flex-col px-3 pb-[env(safe-area-inset-bottom)] md:px-6" style="overflow: visible;">
-    <!-- fila de controles (D36): ☰ + reproducción a la izquierda (play grande +
-         prev/next pegados, orden de reproductor de medios), track a
-         continuación al 80 % en escritorio — "en vivo" ya no es un botón más del grupo
-         izquierdo: es una pastilla que flota SOBRE el track, en la posición
-         del handle (ver más abajo), y el selector de velocidad flotante se
-         eliminó (quedaba redundante con el fieldset "Velocidad" de
-         TimelineMenu, que ya cubre lo mismo con menos protagonismo visual).
-         items-center centra todo contra el mismo eje que el track. -->
-    <!--
-      El corte de layout es `sm:` (640 px), no `md:`: un móvil en horizontal
-      mide 640×360 y con la pila vertical el timebar se comía 146 px de 360
-      (41 % de la pantalla) teniendo 608 px de ancho de sobra. El corte de
-      TAMAÑO de los botones sigue en `md:`, aparte: entre 640 y 768 px el
-      usuario sigue tocando con el dedo, así que prev/next se quedan en 44 px.
-      Las etiquetas viven DENTRO de la pista, así que se alinean con ella sin
-      medir nada y los dos cortes pueden no coincidir.
-    -->
-    <div class="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:gap-0" style="overflow: visible;">
-      <!-- Controles de reproducción + Botón Menú en móvil -->
-      <div class="flex items-center justify-between sm:mb-2 sm:justify-start">
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            data-testid="timeline-menu"
-            :aria-label="t('timeline.menu')"
-            class="hidden h-11 w-11 flex-none place-items-center rounded-full text-lg text-white shadow sm:grid"
-            :style="{ background: PANEL, border: BORDER }"
-            @click="emit('menu')"
-          >
-            ☰
-          </button>
-          <button
-            type="button"
-            data-testid="timeline-prev"
-            :disabled="!canPrev"
-            :aria-label="t('timeline.prevVolume')"
-            class="grid h-11 w-11 flex-none place-items-center rounded-full text-base text-white shadow disabled:opacity-30 md:h-9 md:w-9"
-            :style="{ background: PANEL, border: BORDER }"
-            @click="emit('step', -1)"
-          >
-            ‹
-          </button>
-          <button
-            v-if="showPlay"
-            type="button"
-            data-testid="anim-play"
-            :aria-label="playing ? t('timeline.pause') : t('timeline.play')"
-            class="grid h-14 w-14 flex-none place-items-center rounded-full shadow"
-            :style="{ background: PANEL, border: BORDER }"
-            @click="emit('toggle')"
-          >
-            <svg v-if="playing" viewBox="0 0 24 24" width="22" height="22" fill="white" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
-            <svg v-else viewBox="0 0 24 24" width="22" height="22" fill="white" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-          </button>
-          <button
-            type="button"
-            data-testid="timeline-next"
-            :disabled="!canNext"
-            :aria-label="t('timeline.nextVolume')"
-            class="grid h-11 w-11 flex-none place-items-center rounded-full text-base text-white shadow disabled:opacity-30 md:h-9 md:w-9"
-            :style="{ background: PANEL, border: BORDER }"
-            @click="emit('step', 1)"
-          >
-            ›
-          </button>
-        </div>
+  <div class="flex flex-col gap-1">
+    <div
+      ref="trackEl"
+      data-testid="timeline-slider"
+      class="relative h-11 touch-none select-none"
+      role="slider"
+      tabindex="0"
+      :aria-label="t('timeline.sliderAriaLabel')"
+      :aria-valuemin="0"
+      :aria-valuemax="Math.max(times.length - 1, 0)"
+      :aria-valuenow="displayIndex >= 0 ? displayIndex : undefined"
+      :aria-valuetext="displayIso ? formatFull(displayIso, clock) : undefined"
+      @keydown="onSliderKeydown"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerUp"
+    >
+      <!-- pista: 4 px de línea dentro de un objetivo táctil de 44 -->
+      <div class="pointer-events-none absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-lm-border" :style="{ left: `${TRACK_INSET_PX}px`, right: `${TRACK_INSET_PX}px` }" />
+      <div
+        class="pointer-events-none absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-lm-accent"
+        :style="{ left: `${TRACK_INSET_PX}px`, width: span(handlePct) }"
+      />
 
-        <div class="flex items-center gap-2 sm:hidden">
-          <!--
-            Gemela móvil de la pastilla flotante de abajo. Flotando sobre el
-            track (D36) a 360 px se salía 18 px del viewport, tapaba 34×26 px
-            del botón ☰ y partía "EN VIVO" en dos renglones — medido. Acá vive
-            en la fila de controles, donde ya hay 56 px de alto: sin solape,
-            sin desbordes y con área táctil de verdad. Mismo patrón de nodo
-            duplicado + `data-testid` propio que ya usaban los dos botones ☰:
-            ningún `v-if` sobre ancho medido, así que no parpadea al hidratar.
-          -->
-          <label
-            v-if="!hideLive"
-            data-testid="live-refresh-toggle-mobile"
-            class="flex h-11 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 text-[11px] font-bold text-white shadow"
-            :style="{ background: liveRefresh ? LIVE_ON : PANEL }"
-            :title="liveRefresh ? t('timeline.liveOn') : t('timeline.liveOff')"
-          >
-            <input
-              type="checkbox"
-              class="sr-only"
-              :checked="liveRefresh"
-              :aria-label="t('timeline.live')"
-              @change="emit('set-live-refresh', ($event.target as HTMLInputElement).checked)"
-            >
-            <span aria-hidden="true">{{ liveRefresh ? '●' : '○' }}</span>
-            <span>{{ t('timeline.liveLabel') }}</span>
-          </label>
-          <button
-            type="button"
-            data-testid="timeline-menu-mobile"
-            :aria-label="t('timeline.menu')"
-            class="grid h-11 w-11 flex-none place-items-center rounded-full text-lg text-white shadow"
-            :style="{ background: PANEL, border: BORDER }"
-            @click="emit('menu')"
-          >
-            ☰
-          </button>
-        </div>
+      <!-- huecos de ingesta: el dato que falta se ve, no se disimula -->
+      <div
+        v-for="band in gapBands"
+        :key="band.key"
+        data-testid="timeline-gap"
+        class="pointer-events-none absolute top-1/2 h-1 -translate-y-1/2 bg-[repeating-linear-gradient(45deg,rgb(var(--lm-late-dot))_0_3px,transparent_3px_6px)]"
+        :style="{ left: at(band.left), width: span(band.width) }"
+      />
+
+      <!-- objetivos de click invisibles, uno por vol_time -->
+      <button
+        v-for="time in times"
+        :key="time"
+        type="button"
+        data-testid="timeline-tick"
+        :data-time="time"
+        :aria-current="time === current"
+        class="absolute top-1/2 h-11 w-4 -translate-x-1/2 -translate-y-1/2 opacity-0"
+        :style="{ left: at(pct(time)) }"
+        :aria-label="formatFull(time, clock)"
+        @click.stop="emit('select', time)"
+      />
+
+      <div
+        v-if="displayIso"
+        data-testid="timeline-handle"
+        class="pointer-events-none absolute top-1/2 grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-lm-border bg-lm-surface shadow-lm-float"
+        :style="{ left: at(handlePct) }"
+      >
+        <span class="h-2 w-2 rounded-full bg-lm-accent" />
       </div>
 
-      <!-- wrapper del track: 100% en móvil, flex-1 ml-3 en desktop -->
-      <div class="relative mt-1 min-w-0 flex-1 sm:mt-0 sm:ml-1" style="overflow: visible;">
-        <div class="relative w-full sm:w-4/5">
-        <label
-          v-if="!hideLive"
-          data-testid="live-refresh-toggle"
-          class="absolute hidden -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold text-white shadow z-10 sm:flex"
-          style="bottom: 100%; margin-bottom: 6px; border: 1px solid #475569;"
-          :style="{ left: `clamp(${PILL_HALF_PX}px, ${at(handlePct)}, calc(100% - ${PILL_HALF_PX}px))`, background: liveRefresh ? LIVE_ON : PANEL }"
-          :title="liveRefresh ? t('timeline.liveOn') : t('timeline.liveOff')"
-        >
-          <input
-            type="checkbox"
-            class="sr-only"
-            :checked="liveRefresh"
-            :aria-label="t('timeline.live')"
-            @change="emit('set-live-refresh', ($event.target as HTMLInputElement).checked)"
-          >
-          <span aria-hidden="true">{{ liveRefresh ? '●' : '○' }}</span>
-          <span>{{ t('timeline.liveLabel') }}</span>
-        </label>
-
-        <div
-          ref="trackEl"
-          data-testid="timeline-slider"
-          class="relative h-11 touch-none select-none rounded-t-[13px] border border-slate-700"
-          :style="{ background: PANEL }"
-          role="slider"
-          tabindex="0"
-          :aria-valuemin="0"
-          :aria-valuemax="Math.max(times.length - 1, 0)"
-          :aria-valuenow="displayIndex >= 0 ? displayIndex : undefined"
-          :aria-valuetext="displayIso ? formatFull(displayIso, clock) : undefined"
-          @keydown="onSliderKeydown"
-          @pointerdown="onPointerDown"
-          @pointermove="onPointerMove"
-          @pointerup="onPointerUp"
-          @pointercancel="onPointerUp"
-        >
-          <div
-            class="pointer-events-none absolute inset-y-0 left-0 rounded-tl-[12px]"
-            :style="{ width: handlePct >= 100 ? '100%' : at(handlePct), background: FILL, borderRadius: handlePct >= 100 ? '12px 12px 0 0' : undefined }"
-          />
-          <div
-            v-for="band in gapBands"
-            :key="band.key"
-            data-testid="timeline-gap"
-            class="pointer-events-none absolute inset-y-0 bg-[repeating-linear-gradient(45deg,rgba(245,158,11,0.45)_0_4px,transparent_4px_8px)]"
-            :style="{ left: at(band.left), width: span(band.width) }"
-          />
-          <!-- marcas de hora/fecha DENTRO de la pista: el fondo de contraste es la propia barra -->
-          <div class="pointer-events-none absolute inset-0 z-10">
-            <span
-              v-for="label in tickLabels"
-              :key="label.time"
-              class="absolute top-1/2 flex -translate-y-1/2 flex-col whitespace-nowrap text-[11px] font-bold leading-tight"
-              :class="label.edge === 'start' ? 'ml-3' : label.edge === 'end' ? '-translate-x-full items-end -ml-3' : '-translate-x-1/2 items-center'"
-              :style="{ left: at(label.pct), color: TICK_TEXT }"
-            >
-              <span>{{ label.text }}</span>
-              <span :class="{ invisible: !label.date }">{{ label.date ?? '\u00A0' }}</span>
-            </span>
-          </div>
-          <!-- marca blanca por vol_time (D37) -->
-          <div
-            v-for="time in times"
-            :key="`mark-${time}`"
-            class="pointer-events-none absolute bottom-0.5 h-1 w-0.5 -translate-x-1/2 rounded-full bg-white/70"
-            :style="{ left: at(pct(time)) }"
-          />
-          <!-- objetivos de click invisibles, uno por vol_time -->
-          <button
-            v-for="time in times"
-            :key="time"
-            type="button"
-            data-testid="timeline-tick"
-            :data-time="time"
-            :aria-current="time === current"
-            class="absolute top-1/2 h-11 w-4 -translate-x-1/2 -translate-y-1/2 opacity-0"
-            :style="{ left: at(pct(time)) }"
-            :aria-label="formatFull(time, clock)"
-            @click.stop="emit('select', time)"
-          />
-          <div
-            v-if="displayIso"
-            data-testid="timeline-handle"
-            class="pointer-events-none absolute top-1/2 h-8 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-sm"
-            :style="{ left: at(handlePct), background: PANEL, boxShadow: `0 0 0 2px ${HANDLE_RING}` }"
-          />
-          <div
-            v-if="(dragging || tooltipHeld) && displayIso"
-            data-testid="timeline-tooltip"
-            class="pointer-events-none absolute bottom-full whitespace-nowrap rounded-md px-3.5 py-2 text-[15px] font-bold text-white"
-            :class="tooltipEdge === 'mid' ? '-translate-x-1/2' : ''"
-            :style="{ ...tooltipStyle, background: PANEL, marginBottom: '6px' }"
-          >
-            {{ formatScrubTooltip(displayIso) }}
-            <!-- anclada por `right` en el borde derecho: ahí el -50% de siempre
-                 dejaría la punta 5 px corrida, hace falta el +50%. -->
-            <div
-              class="absolute top-full h-0 w-0 border-x-[5px] border-t-[5px] border-x-transparent"
-              :class="tooltipEdge === 'end' ? 'translate-x-1/2' : '-translate-x-1/2'"
-              :style="{ ...tooltipArrowStyle, borderTopColor: PANEL }"
-            />
-          </div>
-        </div>
-        </div>
+      <div
+        v-if="bubbleVisible && displayIso"
+        data-testid="timeline-tooltip"
+        class="pointer-events-none absolute bottom-full mb-1 whitespace-nowrap rounded-lm-sm bg-lm-inverse px-2 py-1 text-lm-label tabular-nums text-lm-on-inverse"
+        :class="bubbleEdge === 'mid' ? '-translate-x-1/2' : ''"
+        :style="bubbleStyle"
+      >
+        {{ formatHhmm(displayIso, clock) }}
       </div>
-
     </div>
 
+    <!-- extremos: hora de inicio a la izquierda, y a la derecha «Ahora» o,
+         si la vista se quedó atrás, el acceso para volver al último barrido -->
+    <div class="flex items-center justify-between px-3 text-lm-caption text-lm-text-muted">
+      <span class="tabular-nums">{{ startLabel }}</span>
+      <button
+        v-if="!hideLive && lastTime && !atLast"
+        type="button"
+        data-testid="timeline-go-now"
+        class="inline-flex h-7 items-center gap-1 rounded-full bg-lm-live-soft px-2.5 text-lm-caption font-semibold text-lm-live"
+        @click="emit('select', lastTime)"
+      >
+        <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lm-live-dot" />
+        {{ t('timeline.goToNow') }}
+      </button>
+      <span v-else class="font-semibold text-lm-accent">{{ t('timeline.now') }}</span>
+    </div>
   </div>
 </template>

@@ -1,13 +1,18 @@
 <script setup lang="ts">
-// Menú de capas único y flotante (D36): reemplaza el resto del aside
-// izquierdo (todo salvo identidad/estado del raster, que vive en
-// RadarProductChip.vue) — mapa base, opacidad, suavizado, satélite,
-// fenómenos, viento, rayos, día, y los 3 accesos a datos (Celdas/Tendencia/
-// VWP) que antes eran el rail derecho + el botón del aside. Un solo árbol
-// DOM: el contenido no se duplica entre escritorio/mobile, solo cambia de
-// posición vía clases responsive de Tailwind (md:) — sin composable de
-// media query (SSR + matchMedia meten flash de hidratación; CSS puro no).
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+// Capas (D62, enmienda D36/D58). Un solo botón arriba a la derecha abre una
+// `LmSheet`: hoja a media altura en móvil —el mapa se sigue viendo, que es
+// justo lo que hace falta mientras se encienden capas— y panel lateral en
+// `md:`.
+//
+// Lo que se fue con el rediseño: el rail de pills que se plegaba a iconos a
+// los 4 s (D58). Duplicaba el on/off de cuatro capas que ya estaban en el
+// panel, y el auto-plegado por hover no existe en táctil.
+//
+// Lo que NO se movió todavía: el suavizado, la paleta, el día y los accesos a
+// datos/preferencias/exportar/opinión siguen en esta hoja, bajo «Más». El
+// brief los manda a un menú ⋯ aparte; eso llega con la barra superior de
+// escritorio (F3), para no partir el chrome por la mitad en una fase.
+import { computed, ref } from 'vue'
 import type { BaseMapId } from '#shared/basemaps'
 import { BASE_MAP_IDS } from '#shared/basemaps'
 import type { WindLevel } from '#shared/contract'
@@ -95,7 +100,7 @@ const referenceRows = computed(() => [
 ])
 
 const emit = defineEmits<{
-  'select-base': [event: Event]
+  'select-base': [base: BaseMapId]
   'opacity-input': [event: Event]
   'toggle-smooth': [event: Event]
   'select-smooth-radius': [event: Event]
@@ -116,35 +121,13 @@ const emit = defineEmits<{
 
 const open = ref(false)
 
-// Pills de escritorio (y el botón Menú, solo en md+: en móvil no hay hover
-// que lo despliegue y plegado mediría 36 px, bajo el mínimo táctil de 44):
-// pasados 4 s solo quedan los iconos; hover/foco en cualquiera los despliega
-// todos. SSR renderiza expandido (sin parpadeo).
-const PILLS_COMPACT_DELAY_MS = 4000
-const pillsCompact = ref(false)
-let pillsTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearPillsTimer() {
-  if (pillsTimer) clearTimeout(pillsTimer)
-  pillsTimer = null
+/** miniaturas del mapa base: aproximación del estilo, no una tesela real */
+const BASE_SWATCH: Record<string, string> = {
+  'osm': 'linear-gradient(170deg,#cfe3ef 0%,#cfe3ef 32%,#efeade 33%,#efeade 68%,#cfe3ef 69%)',
+  'carto-voyager': 'linear-gradient(170deg,#bfe0ea 0%,#bfe0ea 32%,#f3efe4 33%,#f3efe4 68%,#bfe0ea 69%)',
+  'carto-positron': 'linear-gradient(170deg,#dcdfe3 0%,#dcdfe3 32%,#fafafa 33%,#fafafa 68%,#dcdfe3 69%)',
+  'carto-dark': 'linear-gradient(170deg,#0f1420 0%,#0f1420 32%,#222836 33%,#222836 68%,#0f1420 69%)',
 }
-function schedulePillsCompact() {
-  clearPillsTimer()
-  pillsTimer = setTimeout(() => { pillsCompact.value = true }, PILLS_COMPACT_DELAY_MS)
-}
-function expandPills() {
-  clearPillsTimer()
-  pillsCompact.value = false
-}
-onMounted(schedulePillsCompact)
-onBeforeUnmount(clearPillsTimer)
-// Abrir el menú o el dock de datos desmonta los pills (`v-if`) con el puntero
-// dentro: nunca llega `pointerleave`, y al volver quedarían desplegados para
-// siempre. Se rearma el plegado cuando reaparecen.
-watch(() => open.value || Boolean(props.panelOpen), (hidden) => {
-  if (hidden) clearPillsTimer()
-  else schedulePillsCompact()
-})
 
 function openPanel(panel: PanelId) {
   open.value = false
@@ -173,169 +156,71 @@ function openAnnotations() {
 </script>
 
 <template>
-  <!-- Rail de pills (D36, referencia image.png): botón único "☰ Capas" +
-       accesos rápidos a satélite/fenómenos/viento/rayos. Los pills solo se
-       muestran con el panel cerrado — al abrir, cada uno pasa a encabezar
-       su sección dentro del panel (ver fieldsets abajo), checkbox y todo,
-       así el on/off vive en un solo lugar y no hay dos controles para el
-       mismo estado compitiendo por espacio. Todo el grupo (botón + pills)
-       se oculta con el panel abierto (D37) — cerrar ahí es cosa del header
-       "Capas ✕" del panel, no de este botón. También se oculta con el dock
-       de Datos abierto (D37, `panelOpen`): mismo rincón superior derecho
-       que su botón cerrar. -->
-  <div
-    v-if="!open && !panelOpen"
-    class="group/pills absolute right-4 top-4 flex flex-col items-end gap-2"
-    :data-compact="pillsCompact"
-    @pointerenter="expandPills"
-    @pointerleave="schedulePillsCompact"
-    @focusin="expandPills"
-    @focusout="schedulePillsCompact"
+  <!-- Un solo botón, arriba a la derecha. 56×56 como manda la medida del
+       rediseño; el estado activo lo dice el color, no un segundo control. -->
+  <button
+    v-if="!panelOpen"
+    type="button"
+    data-testid="layers-menu-toggle"
+    class="pointer-events-auto absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-30 grid h-14 w-14 place-items-center rounded-lm-xl border shadow-lm-float transition-colors"
+    :class="open ? 'border-lm-accent bg-lm-accent text-lm-on-accent' : 'border-lm-border bg-lm-surface text-lm-text'"
+    :aria-label="t('layers.panel.title')"
+    :aria-expanded="open"
+    aria-controls="layers-menu"
+    @click="open = !open"
   >
-    <button
-      type="button"
-      data-testid="layers-menu-toggle"
-      class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 py-1.5 pl-4 pr-1.5 text-sm font-bold shadow-lg transition-all md:group-data-[compact=true]/pills:gap-0 md:group-data-[compact=true]/pills:border-0 md:group-data-[compact=true]/pills:bg-transparent md:group-data-[compact=true]/pills:p-0 md:group-data-[compact=true]/pills:shadow-none"
-      :aria-expanded="open"
-      aria-controls="layers-menu-dock"
-      @click="open = !open"
-    >
-      <span class="overflow-hidden whitespace-nowrap transition-all duration-200 max-w-[10rem] md:group-data-[compact=true]/pills:max-w-0 md:group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.menu') }}</span>
-      <span
-        class="flex h-8 w-8 md:group-data-[compact=true]/pills:h-9 md:group-data-[compact=true]/pills:w-9 transition-all items-center justify-center rounded-full bg-red-600 text-base leading-none text-white"
-        aria-hidden="true"
-      >☰</span>
-    </button>
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+      <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+      <path d="m3 13 9 5 9-5" />
+    </svg>
+  </button>
 
-    <div class="hidden md:flex md:flex-col md:items-end md:gap-2">
-      <button
-        v-if="!demo"
-        type="button"
-        data-testid="feedback-pill"
-        class="pointer-events-auto relative z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 h-9 pl-4 pr-3 text-sm transition-all group-data-[compact=true]/pills:w-9 group-data-[compact=true]/pills:gap-0 group-data-[compact=true]/pills:justify-center group-data-[compact=true]/pills:p-0 font-bold shadow-lg hover:bg-slate-800"
-        @click="openFeedback"
-      >
-        <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.feedback') }}</span>
-        <span
-          v-if="unreadFeedbackCount && unreadFeedbackCount > 0"
-          data-testid="feedback-unread-badge"
-          class="absolute right-1 top-1 flex h-2.5 w-2.5 rounded-full bg-red-500"
-        />
-        <span class="text-base">💬</span>
-      </button>
-
-      <label
-        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 h-10 pl-4 pr-11 text-right transition-all group-data-[compact=true]/pills:h-9 group-data-[compact=true]/pills:pl-0 group-data-[compact=true]/pills:pr-9 group-data-[compact=true]/pills:border-0 group-data-[compact=true]/pills:bg-transparent group-data-[compact=true]/pills:shadow-none text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
-      >
-        <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.satellite') }}</span>
-        <LayerIcon kind="sat" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900 transition-all grayscale group-has-[:checked]:grayscale-0 group-data-[compact=true]/pills:right-0 group-data-[compact=true]/pills:ring-0" />
-        <input
-          type="checkbox"
-          class="absolute inset-0 z-10 cursor-pointer opacity-0"
-          data-testid="sat-toggle-pill"
-          :checked="sat"
-          @change="emit('toggle-satellite')"
-        >
-      </label>
-
-      <label
-        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 h-10 pl-4 pr-11 text-right transition-all group-data-[compact=true]/pills:h-9 group-data-[compact=true]/pills:pl-0 group-data-[compact=true]/pills:pr-9 group-data-[compact=true]/pills:border-0 group-data-[compact=true]/pills:bg-transparent group-data-[compact=true]/pills:shadow-none text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
-      >
-        <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.phenomena') }}</span>
-        <LayerIcon kind="cells" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900 transition-all grayscale group-has-[:checked]:grayscale-0 group-data-[compact=true]/pills:right-0 group-data-[compact=true]/pills:ring-0" />
-        <input
-          type="checkbox"
-          class="absolute inset-0 z-10 cursor-pointer opacity-0"
-          data-testid="layer-toggle-cells-pill"
-          :checked="layers.includes('cells')"
-          @change="emit('toggle-layer', 'cells')"
-        >
-      </label>
-
-      <label
-        v-if="!demo"
-        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 h-10 pl-4 pr-11 text-right transition-all group-data-[compact=true]/pills:h-9 group-data-[compact=true]/pills:pl-0 group-data-[compact=true]/pills:pr-9 group-data-[compact=true]/pills:border-0 group-data-[compact=true]/pills:bg-transparent group-data-[compact=true]/pills:shadow-none text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
-      >
-        <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.wind') }}</span>
-        <LayerIcon kind="wind" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900 transition-all grayscale group-has-[:checked]:grayscale-0 group-data-[compact=true]/pills:right-0 group-data-[compact=true]/pills:ring-0" />
-        <input
-          type="checkbox"
-          class="absolute inset-0 z-10 cursor-pointer opacity-0"
-          data-testid="layer-toggle-wind-pill"
-          :checked="layers.includes('wind')"
-          @change="emit('toggle-layer', 'wind')"
-        >
-      </label>
-
-      <label
-        v-if="!demo"
-        class="group pointer-events-auto relative z-50 flex w-auto max-w-[calc(100vw-2rem)] items-center justify-end rounded-full border border-slate-700 bg-slate-900/70 h-10 pl-4 pr-11 text-right transition-all group-data-[compact=true]/pills:h-9 group-data-[compact=true]/pills:pl-0 group-data-[compact=true]/pills:pr-9 group-data-[compact=true]/pills:border-0 group-data-[compact=true]/pills:bg-transparent group-data-[compact=true]/pills:shadow-none text-sm shadow-lg has-[:checked]:bg-slate-900 has-[:checked]:font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400"
-      >
-        <span class="whitespace-nowrap overflow-hidden transition-all duration-200 max-w-[10rem] group-data-[compact=true]/pills:max-w-0 group-data-[compact=true]/pills:opacity-0">{{ t('layers.pills.lightning') }}</span>
-        <LayerIcon kind="lightning" class="absolute -right-1 top-1/2 -translate-y-1/2 rounded-full ring-2 ring-slate-900 transition-all grayscale group-has-[:checked]:grayscale-0 group-data-[compact=true]/pills:right-0 group-data-[compact=true]/pills:ring-0" />
-        <input
-          type="checkbox"
-          class="absolute inset-0 z-10 cursor-pointer opacity-0"
-          data-testid="layer-toggle-lightning-pill"
-          :checked="layers.includes('lightning')"
-          @change="emit('toggle-layer', 'lightning')"
-        >
-      </label>
-    </div>
-  </div>
-
-  <!-- backdrop solo mobile (D37): en desktop el panel es dock, no overlay
-       — no debe tapar ni cerrar por clic en el mapa. -->
-  <div
-    v-if="open"
-    class="pointer-events-auto fixed inset-0 z-30 md:hidden"
-    aria-hidden="true"
-    @click="open = false"
-  />
-
-  <div
-    v-if="open"
-    id="layers-menu-dock"
-    data-testid="layers-menu"
-    class="pointer-events-auto fixed inset-x-0 bottom-0 top-12 z-40 overflow-y-auto rounded-t-2xl bg-slate-900 p-4 md:static md:z-auto md:h-full md:w-80 md:shrink-0 md:rounded-none md:border-l md:border-slate-700 md:bg-slate-900/95 md:p-3 md:shadow-lg"
+  <LmSheet
+    :open="open"
+    testid="layers-menu"
+    height="half"
+    :title="t('layers.panel.title')"
+    :close-label="t('layers.panel.close')"
+    @close="open = false"
   >
-    <div class="mb-2 flex justify-center md:hidden" aria-hidden="true">
-      <div class="h-1.5 w-12 rounded-full bg-slate-600" />
-    </div>
+    <div class="space-y-4 text-lm-body-sm">
 
-    <div class="mb-3 flex items-center justify-between">
-      <h2 class="text-sm font-bold">{{ t('layers.panel.title') }}</h2>
-      <button
-        type="button"
-        data-testid="layers-menu-close"
-        :aria-label="t('layers.panel.close')"
-        class="flex h-11 w-11 items-center justify-center rounded text-slate-400 hover:bg-slate-800 hover:text-slate-100 md:h-8 md:w-8"
-        @click="open = false"
-      >
-        ✕
-      </button>
-    </div>
+      <section>
+        <h3 class="mb-2 text-lm-caption uppercase tracking-wide text-lm-text-muted">
+          {{ t('layers.basemap.label') }}
+        </h3>
+        <!-- sin opción 'off': apagar la base es cosa de e2e/goldens
+             (?base=off), no una elección de usuario -->
+        <div class="grid grid-cols-4 gap-2">
+          <button
+            v-for="id in BASE_MAP_IDS"
+            :key="id"
+            type="button"
+            :data-testid="`base-option-${id}`"
+            :aria-pressed="(base === 'off' ? 'osm' : base) === id"
+            class="flex flex-col items-center gap-1"
+            @click="emit('select-base', id)"
+          >
+            <span
+              class="block h-[52px] w-full rounded-lm-md border-2"
+              :class="(base === 'off' ? 'osm' : base) === id ? 'border-lm-accent' : 'border-lm-border'"
+              :style="{ background: BASE_SWATCH[id] }"
+              aria-hidden="true"
+            />
+            <span
+              class="text-lm-caption"
+              :class="(base === 'off' ? 'osm' : base) === id ? 'font-semibold text-lm-accent' : 'text-lm-text-muted'"
+            >{{ t(`layers.basemap.options.${id}`) }}</span>
+          </button>
+        </div>
+      </section>
 
-    <div class="space-y-4 text-sm">
-      <label class="block">
-        <span class="mb-1 block text-slate-400">{{ t('layers.basemap.label') }}</span>
-        <!-- sin opción 'off': apagar la base es cosa de e2e/goldens (?base=off),
-             no una elección de usuario; con base=off el select muestra el default -->
-        <select
-          :value="base === 'off' ? 'osm' : base"
-          data-testid="base-select"
-          class="w-full rounded border border-slate-500 bg-slate-800 p-2"
-          @change="emit('select-base', $event)"
-        >
-          <option v-for="id in BASE_MAP_IDS" :key="id" :value="id">
-            {{ t(`layers.basemap.options.${id}`) }}
-          </option>
-        </select>
-      </label>
-
-      <template v-if="hasPalette">
+      <section v-if="hasPalette">
         <label class="block">
-          <span class="mb-1 block text-slate-400">{{ t('layers.opacity.label') }}</span>
+          <span class="mb-1 flex items-baseline justify-between">
+            <span class="text-lm-caption uppercase tracking-wide text-lm-text-muted">{{ t('layers.opacity.label') }}</span>
+            <span class="text-lm-body-sm tabular-nums text-lm-text-muted">{{ Math.round(opacity * 100) }} %</span>
+          </span>
           <input
             :value="opacity"
             data-testid="opacity-slider"
@@ -343,12 +228,299 @@ function openAnnotations() {
             min="0"
             max="1"
             step="0.05"
-            class="w-full"
+            class="w-full accent-lm-accent"
             @input="emit('opacity-input', $event)"
           >
         </label>
+      </section>
 
-        <label v-if="isRadar" class="flex min-h-11 items-center gap-2 md:min-h-0" :class="{ 'opacity-50': animationEngaged }">
+      <section>
+        <h3 class="mb-2 text-lm-caption uppercase tracking-wide text-lm-text-muted">
+          {{ t('layers.over.legend') }}
+        </h3>
+        <!-- rejilla 2×2: lo que se enciende sobre el radar. El encendido se
+             dice con fondo, borde y un ✓ — no solo con color (WCAG 1.4.1). -->
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            v-if="!demo"
+            type="button"
+            data-testid="layer-toggle-lightning"
+            :aria-pressed="layers.includes('lightning')"
+            class="flex min-h-14 items-center gap-2 rounded-lm-lg border px-3 py-2 text-left"
+            :class="layers.includes('lightning') ? 'border-lm-accent bg-lm-accent-soft text-lm-accent' : 'border-lm-border bg-lm-surface-muted text-lm-text'"
+            @click="emit('toggle-layer', 'lightning')"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" /></svg>
+            <span class="min-w-0 flex-1 text-lm-body">{{ t('layers.lightning.title') }}</span>
+            <span v-if="layers.includes('lightning')" aria-hidden="true">✓</span>
+          </button>
+
+          <button
+            v-if="!demo"
+            type="button"
+            data-testid="layer-toggle-wind"
+            :aria-pressed="layers.includes('wind')"
+            class="flex min-h-14 items-center gap-2 rounded-lm-lg border px-3 py-2 text-left"
+            :class="layers.includes('wind') ? 'border-lm-accent bg-lm-accent-soft text-lm-accent' : 'border-lm-border bg-lm-surface-muted text-lm-text'"
+            @click="emit('toggle-layer', 'wind')"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3" /><path d="M3 13h15a3 3 0 1 1-3 3" /><path d="M3 18h7" /></svg>
+            <span class="min-w-0 flex-1 text-lm-body">{{ t('layers.wind.title') }}</span>
+            <span v-if="layers.includes('wind')" aria-hidden="true">✓</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="sat-toggle"
+            :aria-pressed="sat"
+            class="flex min-h-14 items-center gap-2 rounded-lm-lg border px-3 py-2 text-left"
+            :class="sat ? 'border-lm-accent bg-lm-accent-soft text-lm-accent' : 'border-lm-border bg-lm-surface-muted text-lm-text'"
+            @click="emit('toggle-satellite')"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.6A3.7 3.7 0 0 0 6 17Z" /></svg>
+            <span class="min-w-0 flex-1 text-lm-body">{{ t('layers.satellite.title') }}</span>
+            <span v-if="sat" aria-hidden="true">✓</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="layer-toggle-cells"
+            :aria-pressed="layers.includes('cells')"
+            class="flex min-h-14 items-center gap-2 rounded-lm-lg border px-3 py-2 text-left"
+            :class="layers.includes('cells') ? 'border-lm-accent bg-lm-accent-soft text-lm-accent' : 'border-lm-border bg-lm-surface-muted text-lm-text'"
+            @click="emit('toggle-layer', 'cells')"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="m9 9 6 6M15 9l-6 6" /></svg>
+            <span class="min-w-0 flex-1">
+              <span class="block text-lm-body">{{ t('layers.phenomena.title') }}</span>
+              <span v-if="isRadar" class="block text-lm-caption text-lm-text-muted">{{ t('layers.phenomena.meso') }}</span>
+            </span>
+            <span v-if="layers.includes('cells')" aria-hidden="true">✓</span>
+          </button>
+        </div>
+
+        <!-- detalle de cada capa encendida, debajo de la rejilla -->
+        <div class="mt-2 space-y-2">
+          <template v-if="sat">
+            <p v-if="satTimeLabel" data-testid="sat-time" class="font-mono text-lm-caption text-lm-text-muted">
+              {{ satTimeLabel }}
+            </p>
+            <label class="block">
+              <span class="mb-1 block text-lm-text-muted">{{ t('layers.satellite.variantLabel') }}</span>
+              <select
+                :value="satVariant"
+                data-testid="sat-variant-select"
+                class="w-full rounded-lm-sm border border-lm-border bg-lm-surface p-2"
+                @change="emit('select-sat-variant', $event)"
+              >
+                <option value="ir">{{ t('layers.satellite.variantIr') }}</option>
+                <option value="vis">{{ t('layers.satellite.variantVis') }}</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-lm-text-muted">{{ t('layers.satellite.opacityLabel') }}</span>
+              <input
+                :value="satOpacity"
+                data-testid="sat-opacity-slider"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                class="w-full accent-lm-accent"
+                @input="emit('sat-opacity-input', $event)"
+              >
+            </label>
+            <p v-if="isRadar" class="text-lm-caption text-lm-text-muted">
+              {{ t('layers.satellite.hiddenDuringAnimation') }}
+            </p>
+          </template>
+
+          <template v-if="isRadar && layers.includes('cells')">
+            <label class="flex min-h-lm-touch items-center gap-2 md:min-h-0">
+              <input
+                type="checkbox"
+                data-testid="layer-toggle-track-past"
+                :checked="layers.includes('trackPast')"
+                @change="emit('toggle-layer', 'trackPast')"
+              >
+              <span>{{ t('layers.phenomena.trackPast') }}</span>
+            </label>
+            <label class="flex min-h-lm-touch items-center gap-2 md:min-h-0">
+              <input
+                type="checkbox"
+                data-testid="layer-toggle-track-future"
+                :checked="layers.includes('trackFuture')"
+                @change="emit('toggle-layer', 'trackFuture')"
+              >
+              <span>{{ t('layers.phenomena.trackFuture') }}</span>
+            </label>
+          </template>
+          <label v-if="isRadar" class="flex min-h-lm-touch items-center gap-2 md:min-h-0">
+            <input
+              type="checkbox"
+              data-testid="layer-toggle-meso"
+              :checked="layers.includes('meso')"
+              @change="emit('toggle-layer', 'meso')"
+            >
+            <span>{{ t('layers.phenomena.meso') }}</span>
+          </label>
+          <p v-if="overlayJoinInfo" data-testid="overlay-info" class="text-lm-caption text-lm-text-muted">
+            {{ overlayJoinInfo }}
+          </p>
+
+          <template v-if="layers.includes('wind')">
+            <label class="block">
+              <span class="mb-1 block text-lm-text-muted">{{ t('layers.wind.levelLabel') }}</span>
+              <select
+                :value="windLevel"
+                data-testid="wind-level-select"
+                class="w-full rounded-lm-sm border border-lm-border bg-lm-surface p-2"
+                @change="emit('select-wind-level', $event)"
+              >
+                <option v-for="level in WIND_LEVELS" :key="level" :value="level">
+                  {{ t(`layers.wind.levels.${level}`) }}
+                </option>
+              </select>
+            </label>
+            <p v-if="windInfo" data-testid="wind-info" class="text-lm-caption text-lm-text-muted">
+              {{ windInfo }}
+            </p>
+            <p v-if="isRadar" class="text-lm-caption text-lm-text-muted">
+              {{ t('layers.wind.hiddenDuringAnimation') }}
+            </p>
+          </template>
+
+          <template v-if="layers.includes('lightning')">
+            <p v-if="lightningInfo" data-testid="lightning-info" class="text-lm-caption text-lm-text-muted">
+              {{ lightningInfo }}
+            </p>
+            <p v-if="isRadar" class="text-lm-caption text-lm-text-muted">
+              {{ t('layers.lightning.hiddenDuringAnimation') }}
+            </p>
+          </template>
+        </div>
+      </section>
+
+      <section v-if="isRadar" data-testid="reference-fieldset">
+        <h3 class="mb-2 text-lm-caption uppercase tracking-wide text-lm-text-muted">
+          {{ t('layers.reference.legend') }}
+        </h3>
+        <div class="flex flex-wrap gap-2">
+          <LmToggleChip
+            v-for="g in geoRows"
+            :key="g"
+            :data-testid="`layer-toggle-${g}`"
+            :pressed="layers.includes(g)"
+            @toggle="emit('toggle-layer', g)"
+          >
+            {{ t(`layers.reference.${g}`) }}
+          </LmToggleChip>
+          <LmToggleChip
+            v-for="row in referenceRows"
+            :key="row.id"
+            :data-testid="`layer-toggle-${row.id}`"
+            :pressed="layers.includes(row.id)"
+            @toggle="emit('toggle-layer', row.id)"
+          >
+            {{ t(`layers.reference.${row.id}`) }}
+          </LmToggleChip>
+        </div>
+        <!-- el espaciado solo aparece para lo que esté encendido: tres selects
+             permanentes para capas apagadas eran ruido -->
+        <div v-for="row in referenceRows.filter(r => layers.includes(r.id))" :key="`step-${row.id}`" class="mt-2">
+          <label class="flex min-h-lm-touch items-center justify-between gap-2 text-lm-caption text-lm-text-muted md:min-h-0">
+            <span>{{ t(`layers.reference.${row.id}`) }} · {{ t('layers.reference.step') }}</span>
+            <select
+              :data-testid="`reference-step-${row.id}`"
+              class="rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1 text-lm-text"
+              :value="row.value"
+              @change="emit('select-reference-step', row.id, Number(($event.target as HTMLSelectElement).value))"
+            >
+              <option v-for="o in row.options" :key="o" :value="o">{{ o }}{{ row.suffix }}</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <fieldset v-if="isRadar" class="rounded-lm-md bg-lm-surface-muted p-3">
+        <legend class="px-1 text-lm-text-muted">{{ t('layers.data.legend') }}</legend>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            data-testid="panel-open-cells"
+            class="flex min-h-lm-touch flex-1 items-center justify-center rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
+            @click="openPanel('cells')"
+          >
+            {{ t('layers.data.cells') }}
+          </button>
+          <button
+            type="button"
+            data-testid="panel-open-trend"
+            class="flex min-h-lm-touch flex-1 items-center justify-center rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
+            @click="openPanel('trend')"
+          >
+            {{ t('layers.data.trend') }}
+          </button>
+          <button
+            type="button"
+            data-testid="vwp-open"
+            class="flex min-h-lm-touch flex-1 items-center justify-center rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
+            @click="openPanel('vwp')"
+          >
+            {{ t('layers.data.vwp') }}
+          </button>
+        </div>
+      </fieldset>
+
+      <fieldset class="rounded-lm-md bg-lm-surface-muted p-3">
+        <legend class="px-1 text-lm-text-muted">{{ isRadar ? t('layers.prefs.legendRadar') : t('layers.prefs.legendMosaic') }}</legend>
+        <div class="flex flex-col gap-2">
+          <button
+            type="button"
+            data-testid="prefs-open"
+            class="flex min-h-lm-touch w-full items-center justify-center rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
+            @click="openPrefs"
+          >
+            {{ isRadar ? t('layers.prefs.openRadar') : t('layers.prefs.openMosaic') }}
+          </button>
+          <button
+            v-if="isRadar"
+            type="button"
+            data-testid="annotations-open"
+            class="flex min-h-lm-touch w-full items-center justify-center rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
+            @click="openAnnotations"
+          >
+            {{ t('layers.prefs.annotations') }}
+          </button>
+          <button
+            type="button"
+            data-testid="export-open"
+            class="flex min-h-lm-touch w-full items-center justify-center rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
+            @click="openExport"
+          >
+            {{ t('layers.prefs.export') }}
+          </button>
+          <button
+            v-if="!demo"
+            type="button"
+            data-testid="menu-feedback-open"
+            class="flex min-h-lm-touch w-full items-center justify-between rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
+            @click="openFeedback"
+          >
+            <span>{{ t('layers.prefs.feedback') }}</span>
+            <span
+              v-if="unreadFeedbackCount && unreadFeedbackCount > 0"
+              class="h-2 w-2 rounded-full bg-lm-alert-dot"
+            />
+          </button>
+        </div>
+      </fieldset>
+
+      <section v-if="hasPalette && isRadar" class="space-y-2">
+        <h3 class="text-lm-caption uppercase tracking-wide text-lm-text-muted">
+          {{ t('layers.more.legend') }}
+        </h3>
+        <label class="flex min-h-lm-touch items-center gap-2 md:min-h-0" :class="{ 'opacity-50': animationEngaged }">
           <input
             type="checkbox"
             data-testid="smooth-toggle"
@@ -358,28 +530,17 @@ function openAnnotations() {
           >
           <span>{{ t('layers.smooth.toggle') }}</span>
         </label>
-
-        <label class="flex min-h-11 items-center gap-2 md:min-h-0">
-          <input
-            type="checkbox"
-            data-testid="show-palette-toggle"
-            :checked="showPalette"
-            @change="emit('toggle-show-palette', $event)"
-          >
-          <span>{{ t('layers.palette.toggle') }}</span>
-        </label>
-
         <label
-          v-if="isRadar && smooth"
+          v-if="smooth"
           class="block"
           :class="{ 'opacity-50': animationEngaged }"
         >
-          <span class="mb-1 block text-slate-400">{{ t('layers.smooth.radiusLabel') }}</span>
+          <span class="mb-1 block text-lm-text-muted">{{ t('layers.smooth.radiusLabel') }}</span>
           <select
             data-testid="smooth-radius-select"
             :value="smoothRadius"
             :disabled="animationEngaged"
-            class="w-full rounded bg-slate-800 text-slate-100"
+            class="w-full rounded-lm-sm border border-lm-border bg-lm-surface p-2"
             @change="emit('select-smooth-radius', $event)"
           >
             <option value="1">{{ t('layers.smooth.radius1') }}</option>
@@ -388,279 +549,22 @@ function openAnnotations() {
             <option value="8">{{ t('layers.smooth.radius8') }}</option>
           </select>
         </label>
-
-        <p v-if="isRadar && animationEngaged" class="text-xs text-slate-400">
+        <p v-if="animationEngaged" class="text-lm-caption text-lm-text-muted">
           {{ t('layers.smooth.disabledDuringAnimation') }}
         </p>
-      </template>
+      </section>
 
-      <fieldset class="rounded bg-slate-800 p-3">
-        <label class="flex min-h-11 cursor-pointer items-center justify-between md:min-h-0" :class="{ 'font-bold': sat }">
-          <span class="flex items-center gap-2"><LayerIcon kind="sat" class="h-5 w-5" />{{ t('layers.satellite.title') }}</span>
+      <section v-if="hasPalette">
+        <label class="flex min-h-lm-touch items-center gap-2 md:min-h-0">
           <input
             type="checkbox"
-            data-testid="sat-toggle"
-            :checked="sat"
-            @change="emit('toggle-satellite')"
+            data-testid="show-palette-toggle"
+            :checked="showPalette"
+            @change="emit('toggle-show-palette', $event)"
           >
+          <span>{{ t('layers.palette.toggle') }}</span>
         </label>
-        <template v-if="sat">
-          <p v-if="satTimeLabel" data-testid="sat-time" class="mt-2 font-mono text-xs text-slate-400">
-            {{ satTimeLabel }}
-          </p>
-          <label class="mt-2 block">
-            <span class="mb-1 block text-slate-400">{{ t('layers.satellite.variantLabel') }}</span>
-            <select
-              :value="satVariant"
-              data-testid="sat-variant-select"
-              class="w-full rounded border border-slate-500 bg-slate-800 p-2"
-              @change="emit('select-sat-variant', $event)"
-            >
-              <option value="ir">{{ t('layers.satellite.variantIr') }}</option>
-              <option value="vis">{{ t('layers.satellite.variantVis') }}</option>
-            </select>
-          </label>
-          <label class="mt-2 block">
-            <span class="mb-1 block text-slate-400">{{ t('layers.satellite.opacityLabel') }}</span>
-            <input
-              :value="satOpacity"
-              data-testid="sat-opacity-slider"
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              class="w-full"
-              @input="emit('sat-opacity-input', $event)"
-            >
-          </label>
-          <p v-if="isRadar" class="mt-1 text-xs text-slate-400">
-            {{ t('layers.satellite.hiddenDuringAnimation') }}
-          </p>
-        </template>
-      </fieldset>
-
-      <fieldset class="rounded bg-slate-800 p-3">
-        <label class="flex min-h-11 cursor-pointer items-center justify-between md:min-h-0" :class="{ 'font-bold': layers.includes('cells') }">
-          <span class="flex items-center gap-2"><LayerIcon kind="cells" class="h-5 w-5" />{{ t('layers.phenomena.title') }}</span>
-          <input
-            type="checkbox"
-            data-testid="layer-toggle-cells"
-            :checked="layers.includes('cells')"
-            @change="emit('toggle-layer', 'cells')"
-          >
-        </label>
-        <template v-if="isRadar && layers.includes('cells')">
-          <label class="mt-1 flex min-h-11 items-center gap-2 pl-4 md:min-h-0">
-            <input
-              type="checkbox"
-              data-testid="layer-toggle-track-past"
-              :checked="layers.includes('trackPast')"
-              @change="emit('toggle-layer', 'trackPast')"
-            >
-            <span>{{ t('layers.phenomena.trackPast') }}</span>
-          </label>
-          <label class="mt-1 flex min-h-11 items-center gap-2 pl-4 md:min-h-0">
-            <input
-              type="checkbox"
-              data-testid="layer-toggle-track-future"
-              :checked="layers.includes('trackFuture')"
-              @change="emit('toggle-layer', 'trackFuture')"
-            >
-            <span>{{ t('layers.phenomena.trackFuture') }}</span>
-          </label>
-        </template>
-        <label v-if="isRadar" class="mt-1 flex min-h-11 items-center gap-2 md:min-h-0">
-          <input
-            type="checkbox"
-            data-testid="layer-toggle-meso"
-            :checked="layers.includes('meso')"
-            @change="emit('toggle-layer', 'meso')"
-          >
-          <span>{{ t('layers.phenomena.meso') }}</span>
-        </label>
-        <p
-          v-if="overlayJoinInfo"
-          data-testid="overlay-info"
-          class="mt-2 text-xs text-slate-400"
-        >
-          {{ overlayJoinInfo }}
-        </p>
-      </fieldset>
-
-      <fieldset v-if="!demo" class="rounded bg-slate-800 p-3">
-        <label class="flex min-h-11 cursor-pointer items-center justify-between md:min-h-0" :class="{ 'font-bold': layers.includes('wind') }">
-          <span class="flex items-center gap-2"><LayerIcon kind="wind" class="h-5 w-5" />{{ t('layers.wind.title') }}<template v-if="layers.includes('wind')"> ({{ t(`layers.wind.levels.${windLevel}`) }})</template></span>
-          <input
-            type="checkbox"
-            data-testid="layer-toggle-wind"
-            :checked="layers.includes('wind')"
-            @change="emit('toggle-layer', 'wind')"
-          >
-        </label>
-        <template v-if="layers.includes('wind')">
-          <label class="mt-2 block">
-            <span class="mb-1 block text-slate-400">{{ t('layers.wind.levelLabel') }}</span>
-            <select
-              :value="windLevel"
-              data-testid="wind-level-select"
-              class="w-full rounded border border-slate-500 bg-slate-800 p-2"
-              @change="emit('select-wind-level', $event)"
-            >
-              <option v-for="level in WIND_LEVELS" :key="level" :value="level">
-                {{ t(`layers.wind.levels.${level}`) }}
-              </option>
-            </select>
-          </label>
-          <p
-            v-if="windInfo"
-            data-testid="wind-info"
-            class="mt-2 text-xs text-slate-400"
-          >
-            {{ windInfo }}
-          </p>
-          <p v-if="isRadar" class="mt-1 text-xs text-slate-400">
-            {{ t('layers.wind.hiddenDuringAnimation') }}
-          </p>
-        </template>
-      </fieldset>
-
-      <fieldset v-if="!demo" class="rounded bg-slate-800 p-3">
-        <label class="flex min-h-11 cursor-pointer items-center justify-between md:min-h-0" :class="{ 'font-bold': layers.includes('lightning') }">
-          <span class="flex items-center gap-2"><LayerIcon kind="lightning" class="h-5 w-5" />{{ t('layers.lightning.title') }}</span>
-          <input
-            type="checkbox"
-            data-testid="layer-toggle-lightning"
-            :checked="layers.includes('lightning')"
-            @change="emit('toggle-layer', 'lightning')"
-          >
-        </label>
-        <template v-if="layers.includes('lightning')">
-          <p
-            v-if="lightningInfo"
-            data-testid="lightning-info"
-            class="mt-2 text-xs text-slate-400"
-          >
-            {{ lightningInfo }}
-          </p>
-          <p v-if="isRadar" class="mt-1 text-xs text-slate-400">
-            {{ t('layers.lightning.hiddenDuringAnimation') }}
-          </p>
-        </template>
-      </fieldset>
-
-      <fieldset v-if="isRadar" class="rounded bg-slate-800 p-3" data-testid="reference-fieldset">
-        <legend class="px-1 text-slate-400">{{ t('layers.reference.legend') }}</legend>
-        <label
-          v-for="g in geoRows"
-          :key="g"
-          class="flex min-h-11 cursor-pointer items-center justify-between py-1 md:min-h-0"
-          :class="{ 'font-bold': layers.includes(g) }"
-        >
-          <span>{{ t(`layers.reference.${g}`) }}</span>
-          <input
-            type="checkbox"
-            :data-testid="`layer-toggle-${g}`"
-            :checked="layers.includes(g)"
-            @change="emit('toggle-layer', g)"
-          >
-        </label>
-        <div v-for="row in referenceRows" :key="row.id" class="py-1">
-          <label class="flex min-h-11 cursor-pointer items-center justify-between md:min-h-0" :class="{ 'font-bold': layers.includes(row.id) }">
-            <span>{{ t(`layers.reference.${row.id}`) }}</span>
-            <input
-              type="checkbox"
-              :data-testid="`layer-toggle-${row.id}`"
-              :checked="layers.includes(row.id)"
-              @change="emit('toggle-layer', row.id)"
-            >
-          </label>
-          <label v-if="layers.includes(row.id)" class="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs text-slate-400 md:min-h-0">
-            <span>{{ t('layers.reference.step') }}</span>
-            <select
-              :data-testid="`reference-step-${row.id}`"
-              class="rounded border border-slate-500 bg-slate-900 px-2 py-1 text-slate-100"
-              :value="row.value"
-              @change="emit('select-reference-step', row.id, Number(($event.target as HTMLSelectElement).value))"
-            >
-              <option v-for="o in row.options" :key="o" :value="o">{{ o }}{{ row.suffix }}</option>
-            </select>
-          </label>
-        </div>
-      </fieldset>
-
-      <fieldset v-if="isRadar" class="rounded bg-slate-800 p-3">
-        <legend class="px-1 text-slate-400">{{ t('layers.data.legend') }}</legend>
-        <div class="flex gap-2">
-          <button
-            type="button"
-            data-testid="panel-open-cells"
-            class="flex min-h-11 flex-1 items-center justify-center rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"
-            @click="openPanel('cells')"
-          >
-            {{ t('layers.data.cells') }}
-          </button>
-          <button
-            type="button"
-            data-testid="panel-open-trend"
-            class="flex min-h-11 flex-1 items-center justify-center rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"
-            @click="openPanel('trend')"
-          >
-            {{ t('layers.data.trend') }}
-          </button>
-          <button
-            type="button"
-            data-testid="vwp-open"
-            class="flex min-h-11 flex-1 items-center justify-center rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"
-            @click="openPanel('vwp')"
-          >
-            {{ t('layers.data.vwp') }}
-          </button>
-        </div>
-      </fieldset>
-
-      <fieldset class="rounded bg-slate-800 p-3">
-        <legend class="px-1 text-slate-400">{{ isRadar ? t('layers.prefs.legendRadar') : t('layers.prefs.legendMosaic') }}</legend>
-        <div class="flex flex-col gap-2">
-          <button
-            type="button"
-            data-testid="prefs-open"
-            class="flex min-h-11 w-full items-center justify-center rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"
-            @click="openPrefs"
-          >
-            {{ isRadar ? t('layers.prefs.openRadar') : t('layers.prefs.openMosaic') }}
-          </button>
-          <button
-            v-if="isRadar"
-            type="button"
-            data-testid="annotations-open"
-            class="flex min-h-11 w-full items-center justify-center rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"
-            @click="openAnnotations"
-          >
-            {{ t('layers.prefs.annotations') }}
-          </button>
-          <button
-            type="button"
-            data-testid="export-open"
-            class="flex min-h-11 w-full items-center justify-center rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"
-            @click="openExport"
-          >
-            {{ t('layers.prefs.export') }}
-          </button>
-          <button
-            v-if="!demo"
-            type="button"
-            data-testid="menu-feedback-open"
-            class="flex min-h-11 w-full items-center justify-between rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"
-            @click="openFeedback"
-          >
-            <span>{{ t('layers.prefs.feedback') }}</span>
-            <span
-              v-if="unreadFeedbackCount && unreadFeedbackCount > 0"
-              class="h-2 w-2 rounded-full bg-red-500"
-            />
-          </button>
-        </div>
-      </fieldset>
+      </section>
 
       <DayPicker
         v-if="availableDays.length > 0"
@@ -669,5 +573,5 @@ function openAnnotations() {
         @update:model-value="emit('select-day', $event)"
       />
     </div>
-  </div>
+  </LmSheet>
 </template>

@@ -16,6 +16,13 @@
 // La decisión se re-evalúa al abrir y mientras está abierta (girar el móvil
 // cruza el breakpoint): cambiar de modo exige cerrar y volver a abrir, porque
 // `showModal()` sobre un diálogo ya abierto lanza `InvalidStateError`.
+//
+// El `<dialog>` ocupa el viewport entero aunque su contenido sea un panel
+// pegado a un borde: un elemento de caja vacía no tiene tamaño, y entonces ni
+// Playwright ni un lector de pantalla lo consideran visible. Como modal eso
+// además es lo que recoge el clic en el velo; como panel de escritorio el
+// `<dialog>` se vuelve transparente al puntero (`pointer-events-none`) para
+// no robarle los clics al mapa, y el panel los recupera.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const props = withDefaults(
@@ -127,10 +134,12 @@ function onHandleUp() {
 
 <template>
   <dialog
+    :id="testid"
     ref="dialog"
     :data-testid="testid"
     :aria-label="title"
-    class="m-0 max-h-none max-w-none bg-transparent p-0 text-lm-text backdrop:bg-[color:var(--lm-scrim)]"
+    class="fixed inset-0 z-40 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 text-lm-text backdrop:bg-[color:var(--lm-scrim)]"
+    :class="openedAsModal ? 'pointer-events-auto' : 'pointer-events-none'"
     @click="onClick"
     @cancel="onCancel"
     @keydown="onKeydown"

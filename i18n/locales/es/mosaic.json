@@ -13,6 +13,7 @@
     "latLonLabel": "Lat/lon",
     "sitesLabel": "Radares",
     "cellsHeading": "Celdas",
-    "cogLoadError": "No se pudo cargar el COG del mosaico ({key})"
+    "cogLoadError": "No se pudo cargar el COG del mosaico ({key})",
+    "radarsCount": "{n} radar | {n} radares"
   }
 }
