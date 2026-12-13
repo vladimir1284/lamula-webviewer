@@ -35,7 +35,6 @@ async function openExportDialog(page: Page, query: string) {
   })
   await page.waitForLoadState('networkidle')
   // clicks CON EFECTO: uno solo tras networkidle, nunca reintentos
-  await page.getByTestId('layers-menu-toggle').click()
   await page.getByTestId('export-open').click()
   await expect(page.getByTestId('export-dialog')).toBeVisible()
   await expect(page.getByTestId('export-download')).toBeEnabled({ timeout: READY_MS })
@@ -114,7 +113,6 @@ test('la secuencia del radar exige haber reproducido la animación', async ({ pa
   })
   await page.waitForLoadState('networkidle')
 
-  await page.getByTestId('layers-menu-toggle').click()
   await page.getByTestId('export-open').click()
   // sin pool: el botón de secuencia está deshabilitado y se explica por qué
   await expect(page.getByTestId('export-anim-sequence')).toBeDisabled()
@@ -132,7 +130,6 @@ test('la secuencia del radar exige haber reproducido la animación', async ({ pa
   })
 
   // abrir el diálogo cierra el menú de capas: hay que volver a desplegarlo
-  await page.getByTestId('layers-menu-toggle').click()
   await page.getByTestId('export-open').click()
   await expect(page.getByTestId('export-anim-sequence')).toBeEnabled()
   await expect(page.getByTestId('export-anim-sequence')).toHaveAttribute('aria-pressed', 'true')

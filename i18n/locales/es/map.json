@@ -37,6 +37,19 @@
     "nearby": {
       "title": "Radar más cercano a tu ubicación: {site}",
       "change": "Cambiar"
+    },
+    "toolbar": {
+      "share": "Compartir",
+      "export": "Exportar imagen",
+      "annotations": "Anotar el mapa",
+      "themeDark": "Tema oscuro",
+      "themeLight": "Tema claro",
+      "more": "Más",
+      "prefs": "Unidades, hora y preferencias",
+      "feedback": "Dejar opinión / Sugerencia",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "myLocation": "Mi ubicación"
     }
   }
 }

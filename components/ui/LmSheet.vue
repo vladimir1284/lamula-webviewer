@@ -38,9 +38,11 @@ const props = withDefaults(
     side?: 'left' | 'right'
     /** ancho del panel en md: */
     width?: string
+    /** separación superior del panel en md: (deja sitio a la barra) */
+    desktopTop?: string
     testid?: string
   }>(),
-  { height: 'half', side: 'right', width: '21rem', testid: undefined },
+  { height: 'half', side: 'right', width: '21rem', desktopTop: '1.25rem', testid: undefined },
 )
 
 const emit = defineEmits<{ close: [] }>()
@@ -153,6 +155,7 @@ function onHandleUp() {
       :style="{
         transform: dragY ? `translateY(${dragY}px)` : undefined,
         '--lm-sheet-width': width,
+        '--lm-sheet-top': desktopTop,
       }"
     >
       <!-- asa: solo móvil. Es el objetivo del arrastre para cerrar, así que
@@ -196,6 +199,7 @@ function onHandleUp() {
 @media (min-width: 768px) {
   dialog > div {
     width: var(--lm-sheet-width);
+    top: var(--lm-sheet-top);
   }
 }
 </style>

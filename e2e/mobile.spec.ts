@@ -222,6 +222,8 @@ async function rowBox(locator: Locator) {
   return r
 }
 
+// D62: preferencias, anotar, exportar y opinión salieron del menú de capas
+// al ⋯ (barra de escritorio en `md:`, hoja propia en móvil).
 const LAYERS_MENU_ROW_IDS = [
   'smooth-toggle',
   'show-palette-toggle',
@@ -235,10 +237,13 @@ const LAYERS_MENU_ROW_IDS = [
   'panel-open-cells',
   'panel-open-trend',
   'vwp-open',
-  'prefs-open',
-  'annotations-open',
-  'export-open',
-  'menu-feedback-open',
+]
+
+const MORE_SHEET_ROW_IDS = [
+  'prefs-open-mobile',
+  'annotations-open-mobile',
+  'export-open-mobile',
+  'menu-feedback-open-mobile',
 ]
 
 test.describe('menú de capas en móvil', () => {
@@ -246,7 +251,7 @@ test.describe('menú de capas en móvil', () => {
 
   test('el panel abre a pantalla completa sin desbordar el viewport', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
-    await page.getByTestId('layers-menu-toggle').click()
+    await page.getByTestId('layers-menu-toggle-mobile').click()
     const panel = await box(page.getByTestId('layers-menu'))
     expect(panel.x).toBeGreaterThanOrEqual(0)
     expect(panel.x + panel.width).toBeLessThanOrEqual(PHONE.width)
@@ -259,7 +264,7 @@ test.describe('menú de capas en móvil', () => {
 
   test('el botón cerrar y las filas de capas tienen área táctil suficiente', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
-    await page.getByTestId('layers-menu-toggle').click()
+    await page.getByTestId('layers-menu-toggle-mobile').click()
     await expect(page.getByTestId('layers-menu')).toBeVisible()
 
     const close = await box(page.getByTestId('layers-menu-close'))
@@ -279,6 +284,7 @@ test.describe('menú de capas en escritorio', () => {
 
   test('los controles vuelven a su tamaño compacto, no se quedan agrandados', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
+    // en escritorio el botón de capas vive en la barra superior (D62)
     await page.getByTestId('layers-menu-toggle').click()
     await expect(page.getByTestId('layers-menu')).toBeVisible()
 
@@ -346,5 +352,34 @@ test.describe('tocar el mapa en escritorio', () => {
     await page.mouse.click(map.x + map.width * 0.5, map.y + map.height * 0.35)
     await expect(page.getByTestId('map-point-card')).toBeHidden()
     await expect(page.getByTestId('timeline')).toBeVisible()
+  })
+})
+
+/** El ⋯ de móvil (D62): lo que en escritorio vive en la barra superior. */
+test.describe('menú Más en móvil', () => {
+  test.use({ viewport: PHONE })
+
+  test('abre una hoja con las acciones y todas son tocables', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    // la barra de escritorio no existe a este ancho
+    await expect(page.getByTestId('toolbar-more')).toBeHidden()
+
+    await page.getByTestId('more-menu-toggle').click()
+    await expect(page.getByTestId('more-sheet')).toBeVisible()
+
+    for (const id of MORE_SHEET_ROW_IDS) {
+      const b = await box(page.getByTestId(id))
+      expect(Math.min(b.width, b.height), `${id} mide ${b.width}×${b.height}`).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
+    }
+  })
+
+  test('el botón ⋯ no pisa al de capas', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    const layers = await box(page.getByTestId('layers-menu-toggle-mobile'))
+    const more = await box(page.getByTestId('more-menu-toggle'))
+    const overlapY = Math.min(layers.y + layers.height, more.y + more.height) - Math.max(layers.y, more.y)
+    const overlapX = Math.min(layers.x + layers.width, more.x + more.width) - Math.max(layers.x, more.x)
+    expect(overlapX > 0 && overlapY > 0, 'capas y ⋯ no pueden solaparse').toBe(false)
+    expect(Math.min(more.width, more.height)).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
   })
 })

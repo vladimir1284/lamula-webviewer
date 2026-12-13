@@ -117,9 +117,11 @@ const emit = defineEmits<{
   'open-feedback': []
   'open-export': []
   'open-annotations': []
+  'share': []
 }>()
 
 const open = ref(false)
+const moreOpen = ref(false)
 
 /** miniaturas del mapa base: aproximación del estilo, no una tesela real */
 const BASE_SWATCH: Record<string, string> = {
@@ -156,14 +158,15 @@ function openAnnotations() {
 </script>
 
 <template>
-  <!-- Un solo botón, arriba a la derecha. 56×56 como manda la medida del
-       rediseño; el estado activo lo dice el color, no un segundo control. -->
+  <!-- Botón de capas: 56×56 sobre el mapa en móvil, y dentro de la barra de
+       herramientas en `md:` (misma altura que el resto de la barra). El
+       estado activo lo dice el color, no un segundo control. -->
   <button
     v-if="!panelOpen"
     type="button"
-    data-testid="layers-menu-toggle"
-    class="pointer-events-auto absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-30 grid h-14 w-14 place-items-center rounded-lm-xl border shadow-lm-float transition-colors"
-    :class="open ? 'border-lm-accent bg-lm-accent text-lm-on-accent' : 'border-lm-border bg-lm-surface text-lm-text'"
+    data-testid="layers-menu-toggle-mobile"
+    class="pointer-events-auto absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-30 grid h-14 w-14 place-items-center rounded-lm-xl border shadow-lm-float transition-colors md:hidden"
+    :class="open ? 'border-lm-accent bg-lm-accent-soft text-lm-accent' : 'border-lm-border bg-lm-surface text-lm-text'"
     :aria-label="t('layers.panel.title')"
     :aria-expanded="open"
     aria-controls="layers-menu"
@@ -175,10 +178,71 @@ function openAnnotations() {
     </svg>
   </button>
 
+  <!-- Barra de escritorio (D62). Vive acá y no en la página porque todos sus
+       emits ya pasaban por este componente; la página no se entera. -->
+  <MapToolbar
+    v-if="!panelOpen"
+    :show-annotations="isRadar"
+    :show-feedback="!demo"
+    :unread-feedback-count="unreadFeedbackCount ?? 0"
+    @share="emit('share')"
+    @export="openExport"
+    @annotations="openAnnotations"
+    @prefs="openPrefs"
+    @feedback="openFeedback"
+  >
+    <template #layers>
+      <button
+        type="button"
+        data-testid="layers-menu-toggle"
+        class="flex h-11 items-center gap-2 rounded-lm-xl border px-4 shadow-lm-float transition-colors"
+        :class="open ? 'border-lm-accent bg-lm-accent-soft text-lm-accent' : 'border-lm-border bg-lm-surface text-lm-text'"
+        :aria-expanded="open"
+        aria-controls="layers-menu"
+        @click="open = !open"
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+          <path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" />
+        </svg>
+        <span class="text-lm-body font-semibold">{{ t('layers.panel.title') }}</span>
+      </button>
+    </template>
+  </MapToolbar>
+
+  <!-- ⋯ de móvil: lo mismo que la barra de escritorio, en una hoja. -->
+  <button
+    v-if="!panelOpen"
+    type="button"
+    data-testid="more-menu-toggle"
+    class="pointer-events-auto absolute right-3 top-[calc(5.25rem+env(safe-area-inset-top))] z-30 grid h-11 w-11 place-items-center rounded-full border border-lm-border bg-lm-surface text-lm-text shadow-lm-float md:hidden"
+    :aria-label="t('map.toolbar.more')"
+    :aria-expanded="moreOpen"
+    aria-controls="more-sheet"
+    @click="moreOpen = true"
+  >
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
+    </svg>
+  </button>
+
+  <MoreSheet
+    :open="moreOpen"
+    :show-annotations="isRadar"
+    :show-feedback="!demo"
+    :unread-feedback-count="unreadFeedbackCount ?? 0"
+    @close="moreOpen = false"
+    @prefs="openPrefs"
+    @annotations="openAnnotations"
+    @export="openExport"
+    @feedback="openFeedback"
+  />
+
   <LmSheet
     :open="open"
     testid="layers-menu"
     height="half"
+    width="21.25rem"
+    desktop-top="76px"
     :title="t('layers.panel.title')"
     :close-label="t('layers.panel.close')"
     @close="open = false"
@@ -472,49 +536,6 @@ function openAnnotations() {
         </div>
       </fieldset>
 
-      <fieldset class="rounded-lm-md bg-lm-surface-muted p-3">
-        <legend class="px-1 text-lm-text-muted">{{ isRadar ? t('layers.prefs.legendRadar') : t('layers.prefs.legendMosaic') }}</legend>
-        <div class="flex flex-col gap-2">
-          <button
-            type="button"
-            data-testid="prefs-open"
-            class="flex min-h-lm-touch w-full items-center justify-center rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
-            @click="openPrefs"
-          >
-            {{ isRadar ? t('layers.prefs.openRadar') : t('layers.prefs.openMosaic') }}
-          </button>
-          <button
-            v-if="isRadar"
-            type="button"
-            data-testid="annotations-open"
-            class="flex min-h-lm-touch w-full items-center justify-center rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
-            @click="openAnnotations"
-          >
-            {{ t('layers.prefs.annotations') }}
-          </button>
-          <button
-            type="button"
-            data-testid="export-open"
-            class="flex min-h-lm-touch w-full items-center justify-center rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
-            @click="openExport"
-          >
-            {{ t('layers.prefs.export') }}
-          </button>
-          <button
-            v-if="!demo"
-            type="button"
-            data-testid="menu-feedback-open"
-            class="flex min-h-lm-touch w-full items-center justify-between rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-1.5 hover:bg-lm-surface-muted md:min-h-0"
-            @click="openFeedback"
-          >
-            <span>{{ t('layers.prefs.feedback') }}</span>
-            <span
-              v-if="unreadFeedbackCount && unreadFeedbackCount > 0"
-              class="h-2 w-2 rounded-full bg-lm-alert-dot"
-            />
-          </button>
-        </div>
-      </fieldset>
 
       <section v-if="hasPalette && isRadar" class="space-y-2">
         <h3 class="text-lm-caption uppercase tracking-wide text-lm-text-muted">

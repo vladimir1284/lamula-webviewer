@@ -11,8 +11,14 @@ import { legendGeometry } from '../utils/export/legend-geometry'
 const { t } = useI18n()
 
 const props = withDefaults(
-  defineProps<{ palette: Palette, units?: UnitsPref }>(),
-  { units: 'imperial' },
+  defineProps<{
+    palette: Palette
+    units?: UnitsPref
+    /** la fila «RF — range folded». La leyenda compacta de móvil (D62) la
+     *  apaga: ahí debajo van las palabras de intensidad y no caben las dos */
+    showRangeFolded?: boolean
+  }>(),
+  { units: 'imperial', showRangeFolded: true },
 )
 
 const g = computed(() => legendGeometry(props.palette, props.units))
@@ -88,7 +94,7 @@ const gradientStops = computed(() =>
       </text>
     </svg>
 
-    <figcaption v-if="g.rangeFoldedColor" class="mt-1 flex items-center gap-1.5 text-xs opacity-80">
+    <figcaption v-if="g.rangeFoldedColor && showRangeFolded" class="mt-1 flex items-center gap-1.5 text-xs opacity-80">
       <span
         class="inline-block h-3 w-3 rounded-sm"
         :style="{ backgroundColor: g.rangeFoldedColor }"

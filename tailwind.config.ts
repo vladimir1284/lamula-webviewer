@@ -55,6 +55,10 @@ export default {
       fontFamily: {
         // misma pila que el sans por defecto de Tailwind, con Inter delante
         sans: ['"Inter Variable"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif', '"Apple Color Emoji"', '"Segoe UI Emoji"', '"Segoe UI Symbol"', '"Noto Color Emoji"'],
+        // Solo para el logotipo escrito (D62). El token la define con Space
+        // Grotesk delante; sin esa fuente instalada cae en Inter, que es
+        // exactamente lo que se quiere: nunca una serif del sistema.
+        brand: ['var(--lm-font-brand)'],
       },
       fontSize: {
         // Escala del rediseño. Nombres propios para no pisar text-xs/sm/base,

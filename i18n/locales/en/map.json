@@ -37,6 +37,19 @@
     "nearby": {
       "title": "Closest radar to your location: {site}",
       "change": "Change"
+    },
+    "toolbar": {
+      "share": "Share",
+      "export": "Export image",
+      "annotations": "Annotate the map",
+      "themeDark": "Dark theme",
+      "themeLight": "Light theme",
+      "more": "More",
+      "prefs": "Units, time and preferences",
+      "feedback": "Leave feedback / Suggestion",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "myLocation": "My location"
     }
   }
 }

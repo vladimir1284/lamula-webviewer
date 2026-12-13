@@ -24,6 +24,7 @@
       "combined": "{n} radar combinado | {n} radares combinados",
       "allRadars": "Todos los radares · {n}",
       "late": "Retrasado · {n} h"
-    }
+    },
+    "underCursor": "Bajo el cursor"
   }
 }

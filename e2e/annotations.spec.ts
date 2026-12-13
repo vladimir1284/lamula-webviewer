@@ -110,7 +110,6 @@ async function enterAnnotationMode(page: Page) {
     timeout: 30_000,
   })
   await page.waitForLoadState('networkidle')
-  await page.getByTestId('layers-menu-toggle').click()
   await page.getByTestId('annotations-open').click()
   await expect(page.getByTestId('annotation-bar')).toBeVisible()
   await page.getByTestId(`annotation-color-${'#facc15'.slice(1)}`).click()
@@ -233,7 +232,6 @@ test('la anotación entra en la imagen exportada', async ({ page }) => {
   await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.5)
   await leaveAnnotationMode(page)
 
-  await page.getByTestId('layers-menu-toggle').click()
   await page.getByTestId('export-open').click()
   await expect(page.getByTestId('export-download')).toBeEnabled({ timeout: 30_000 })
 

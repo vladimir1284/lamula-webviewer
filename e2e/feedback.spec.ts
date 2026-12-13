@@ -5,21 +5,11 @@ test.describe('Feedback Flow', () => {
     await page.goto('/AMX/94/20260711T030818')
     await page.waitForLoadState('networkidle')
 
-    // Abrir menú de capas
-    await page.getByTestId('layers-menu-toggle').click()
-    const layersMenu = page.getByTestId('layers-menu')
-    await expect(layersMenu).toBeVisible()
-
-    // Clic en el pill o botón de feedback
-    const feedbackPill = page.getByTestId('feedback-pill')
-    if (await feedbackPill.isVisible()) {
-      await feedbackPill.click()
-    }
-    else {
-      const menuFeedbackBtn = page.getByTestId('menu-feedback-open')
-      await expect(menuFeedbackBtn).toBeVisible()
-      await menuFeedbackBtn.click()
-    }
+    // D62: opinión vive tras el ⋯ de la barra de escritorio
+    await page.getByTestId('toolbar-more').click()
+    const menuFeedbackBtn = page.getByTestId('menu-feedback-open')
+    await expect(menuFeedbackBtn).toBeVisible()
+    await menuFeedbackBtn.click()
 
     const dialog = page.getByTestId('feedback-dialog')
     await expect(dialog).toBeVisible({ timeout: 10000 })

@@ -96,7 +96,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
          el ancho: en vertical a 360 px hay sitio de sobra. -->
     <div class="mx-auto mb-2 h-1 w-9 rounded-full bg-lm-border md:hidden [@media(max-height:420px)]:hidden" aria-hidden="true" />
 
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2 md:gap-3">
       <div class="flex shrink-0 items-center gap-1">
         <LmIconButton
           :label="t('timeline.prevVolume')"
@@ -134,9 +134,11 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
       </div>
 
       <div class="min-w-0 flex-1">
-        <p class="flex items-baseline gap-1.5 truncate">
+        <!-- La hora y su zona NO se truncan: «23:09 GM…» es peor que no
+             decir la zona. Lo que cede es la fecha, de abajo. -->
+        <p class="flex flex-wrap items-baseline gap-x-1.5">
           <span class="text-lm-time tabular-nums text-lm-text">{{ timeLabel }}</span>
-          <span class="text-lm-body-sm text-lm-text-muted">{{ zone }}</span>
+          <span class="whitespace-nowrap text-lm-body-sm text-lm-text-muted">{{ zone }}</span>
         </p>
         <p class="truncate text-lm-body-sm text-lm-text-muted [@media(max-height:420px)]:hidden">
           {{ dateLabel }} · {{ atLast ? t('timeline.lastSweep') : t('timeline.pastSweep') }}
@@ -180,8 +182,8 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
     <!-- El SVG de la leyenda tiene viewBox 320×46 y `w-full`: sin un tope de
          ancho, a 1280 px crecía a 184 px de alto y la hoja entera se comía
          medio mapa (lo cazó un e2e de paneo, no la vista). -->
-    <div v-if="palette && showPalette" class="mt-1 max-w-[28rem] [@media(max-height:420px)]:hidden" data-testid="legend-compact">
-      <MapLegend :palette="palette" :units="units" />
+    <div v-if="palette && showPalette" class="mt-1 max-w-[28rem] md:hidden [@media(max-height:420px)]:hidden" data-testid="legend-compact">
+      <MapLegend :palette="palette" :units="units" :show-range-folded="false" />
       <p v-if="withWords" class="flex justify-between px-1 text-lm-caption text-lm-text-muted">
         <span v-for="w in WORDS" :key="w">{{ t(`map.intensity.${w}`) }}</span>
       </p>
