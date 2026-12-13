@@ -23,6 +23,22 @@ export function isBaseMapId(v: unknown): v is BaseMapId {
   return v === 'off' || (BASE_MAP_IDS as readonly string[]).includes(v as string)
 }
 
+/**
+ * Mapa base por defecto cuando la URL no trae `?base=`. Sin tema resuelto
+ * (SSR, donde la clase `.dark` todavía no existe) es `osm`, que es el valor
+ * que el repo tenía fijado desde siempre: así el HTML del servidor y el del
+ * cliente coinciden y la elección por tema se aplica después de montar.
+ *
+ * D62: un visor claro sobre un mapa oscuro —o al revés— se lee como un error
+ * de carga. Esto es solo el DEFAULT: una elección del usuario, venga de la
+ * URL o de `lamula:prefs`, siempre gana.
+ */
+export const DEFAULT_BASE_MAP = 'osm' satisfies BaseMapId
+
+export function defaultBaseForTheme(resolved?: 'light' | 'dark'): BaseMapId {
+  return resolved === 'dark' ? 'carto-dark' : DEFAULT_BASE_MAP
+}
+
 /** Tono del fondo que cada mapa base deja bajo los overlays vectoriales. */
 export type MapTone = 'dark' | 'light'
 

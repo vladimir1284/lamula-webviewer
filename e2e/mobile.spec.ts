@@ -148,7 +148,9 @@ function chipParts(page: Page) {
   return {
     title: page.locator('[data-testid="radar-chip-toggle"] span.flex-1'),
     time: page.locator('[data-testid="radar-chip-toggle"] + div span.font-mono'),
-    badge: page.locator('[data-testid="radar-chip-toggle"] + div span.rounded'),
+    // D62: la insignia pasó a LmStatusPill y ya no se localiza por su clase
+    // de color — tiene testid propio, que es lo que debió ser desde el principio.
+    badge: page.getByTestId('freshness-badge'),
     link: page.getByTestId('mosaic-enter-link'),
   }
 }
@@ -193,7 +195,9 @@ test.describe('chip de identidad en móvil', () => {
   test('la insignia de frescura ocupa un solo renglón', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
     const b = await box(chipParts(page).badge)
-    expect(b.height, 'con `whitespace-nowrap` la insignia nunca envuelve').toBeLessThanOrEqual(24)
+    // 32 px es el alto de la pastilla de estado del rediseño (D62); lo que se
+    // vigila sigue siendo lo mismo: que no envuelva a dos renglones.
+    expect(b.height, 'con `whitespace-nowrap` la insignia nunca envuelve').toBeLessThanOrEqual(32)
   })
 
   test('el enlace a mosaico sigue visible y es tocable', async ({ page }) => {

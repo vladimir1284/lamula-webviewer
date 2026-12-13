@@ -242,3 +242,82 @@ test('coverage off sembrado: el viewer arranca sin la máscara y el toggle la re
     expect((await readPrefs(page)).coverage).toBe(true)
   }).toPass({ timeout: 5000 })
 })
+
+// ── Tema claro/oscuro (D62) ───────────────────────────────────────────────
+// Clave propia `lamula:theme`, aparte de `lamula:prefs`: la lee un script de
+// <head> antes de hidratar para que no parpadee, y ese script no puede
+// ejecutar la validación versionada de las prefs.
+const THEME_KEY = 'lamula:theme'
+
+const readTheme = (page: Page) =>
+  page.evaluate(key => localStorage.getItem(key), THEME_KEY)
+
+const htmlIsDark = (page: Page) =>
+  page.evaluate(() => document.documentElement.classList.contains('dark'))
+
+test('el tema se cambia en caliente y persiste en su propia clave', async ({ page }) => {
+  const t = series.times[1]
+  await gotoHydrated(page, `/${series.site}/${series.product}/${isoToPath(t)}`)
+
+  await page.getByTestId('layers-menu-toggle').click()
+  await page.getByTestId('prefs-open').click() // único click, post-networkidle
+  await expect(page.getByTestId('prefs-dialog')).toBeVisible()
+
+  // El proyecto de Playwright no fuerza colorScheme, así que el sistema es
+  // claro: 'Automático' arranca en claro.
+  expect(await htmlIsDark(page)).toBe(false)
+
+  await page.getByTestId('pref-theme-dark').click() // click con efecto: uno solo
+  await expect(async () => {
+    expect(await htmlIsDark(page)).toBe(true)
+    expect(await readTheme(page)).toBe('dark')
+  }).toPass({ timeout: 5000 })
+
+  // Y las prefs de display siguen en su clave, sin contaminarse con el tema.
+  const prefs = await readPrefs(page)
+  expect(prefs === null || prefs.theme === undefined).toBe(true)
+})
+
+test('tema oscuro sembrado: sin parpadeo al cargar y mapa base oscuro por defecto', async ({ page }) => {
+  await page.addInitScript(key => localStorage.setItem(key!, 'dark'), THEME_KEY)
+  const t = series.times[1]
+  await page.goto(`/${series.site}/${series.product}/${isoToPath(t)}`)
+
+  // La clase ya está puesta por el script de <head>: no hace falta esperar a
+  // que hidrate. Si esto falla, el usuario ve un flash blanco.
+  expect(await htmlIsDark(page)).toBe(true)
+
+  // Sin prefs guardadas, el mapa base por defecto sigue al tema (D62).
+  await expect(page).toHaveURL(/base=carto-dark/, { timeout: 10_000 })
+})
+
+test('una elección guardada de mapa base gana al tema', async ({ page }) => {
+  await page.addInitScript(key => localStorage.setItem(key!, 'dark'), THEME_KEY)
+  await seedPrefs(page, {
+    v: 5,
+    site: series.site,
+    product: series.product,
+    opacity: 0.8,
+    base: 'carto-voyager',
+    coverage: true,
+    units: 'imperial',
+    clock: 'local',
+    animationFrames: 12,
+    smooth: false,
+    smoothRadius: 1,
+    showPalette: true,
+  })
+  const t = series.times[1]
+  await gotoHydrated(page, `/${series.site}/${series.product}/${isoToPath(t)}`)
+
+  await expect(page).toHaveURL(/base=carto-voyager/, { timeout: 10_000 })
+})
+
+test('?base= en la URL gana a todo lo demás', async ({ page }) => {
+  await page.addInitScript(key => localStorage.setItem(key!, 'dark'), THEME_KEY)
+  const t = series.times[1]
+  await gotoHydrated(page, `/${series.site}/${series.product}/${isoToPath(t)}?base=carto-positron`)
+
+  await expect(page.getByTestId('radar-map')).toBeVisible()
+  await expect(page).toHaveURL(/base=carto-positron/)
+})

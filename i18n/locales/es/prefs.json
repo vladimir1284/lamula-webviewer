@@ -1,6 +1,12 @@
 {
   "prefs": {
     "title": "Preferencias",
+    "theme": {
+      "legend": "Tema",
+      "system": "Automático",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
     "coverage": "Mostrar alcance del radar",
     "units": {
       "legend": "Unidades",
