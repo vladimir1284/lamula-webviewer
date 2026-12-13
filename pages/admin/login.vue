@@ -36,28 +36,28 @@ async function onLogin() {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-slate-950 text-slate-100 p-4">
-    <div class="w-full max-w-sm rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
-      <h1 class="text-lg font-bold text-teal-400 mb-1">
+  <div class="flex min-h-screen items-center justify-center bg-lm-canvas text-lm-text p-4">
+    <div class="w-full max-w-sm rounded-xl border border-lm-border bg-lm-surface p-6 shadow-xl">
+      <h1 class="text-lg font-bold text-lm-accent mb-1">
         {{ t('admin.login.title') }}
       </h1>
-      <p class="text-xs text-slate-400 mb-6">
+      <p class="text-xs text-lm-text-muted mb-6">
         {{ t('admin.login.subtitle') }}
       </p>
 
       <form class="space-y-4" @submit.prevent="onLogin">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">{{ t('admin.login.passwordLabel') }}</label>
+          <label class="block text-xs font-semibold text-lm-text mb-1">{{ t('admin.login.passwordLabel') }}</label>
           <input
             v-model="password"
             type="password"
             data-testid="admin-password-input"
-            class="w-full rounded-lg border border-slate-700 bg-slate-800 p-2 text-sm text-slate-100 focus:border-teal-400"
+            class="w-full rounded-lm-md border border-lm-border bg-lm-surface-muted p-2 text-sm text-lm-text focus:border-lm-accent"
             placeholder="••••••••"
           >
         </div>
 
-        <p v-if="error" class="text-xs text-red-400 font-semibold">
+        <p v-if="error" class="text-xs text-lm-alert font-semibold">
           {{ error }}
         </p>
 
@@ -65,7 +65,7 @@ async function onLogin() {
           type="submit"
           data-testid="admin-login-btn"
           :disabled="loading || !password.trim()"
-          class="w-full rounded-lg bg-teal-600 py-2 text-sm font-bold text-slate-950 transition-colors hover:bg-teal-500 disabled:opacity-50"
+          class="w-full rounded-lm-md bg-lm-accent py-2 text-sm font-bold text-lm-on-accent transition-colors hover:brightness-110 disabled:opacity-50"
         >
           {{ loading ? t('admin.login.loggingIn') : t('admin.login.submit') }}
         </button>

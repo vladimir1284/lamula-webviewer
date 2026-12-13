@@ -99,22 +99,22 @@ const charts = computed(() => {
 <template>
   <div class="text-sm">
     <h2 class="mb-2 font-semibold">
-      {{ t('charts.trend.title') }} <span v-if="cellId" class="font-mono text-yellow-200">{{ cellId }}</span>
+      {{ t('charts.trend.title') }} <span v-if="cellId" class="font-mono text-lm-accent">{{ cellId }}</span>
     </h2>
-    <p v-if="error" data-testid="trend-error" class="rounded bg-amber-900/40 p-3 text-amber-200">
+    <p v-if="error" data-testid="trend-error" class="rounded-lm-sm bg-lm-late-soft p-3 text-lm-late">
       {{ t('charts.trend.error', { error }) }}
     </p>
     <p
       v-else-if="!cellId"
       data-testid="trend-no-cell"
-      class="rounded bg-slate-800 p-3 text-slate-400"
+      class="rounded-lm-sm bg-lm-surface-muted p-3 text-lm-text-muted"
     >
       {{ t('charts.trend.noCell') }}
     </p>
     <p
       v-else-if="charts.length === 0"
       data-testid="trend-empty"
-      class="rounded bg-slate-800 p-3 text-slate-400"
+      class="rounded-lm-sm bg-lm-surface-muted p-3 text-lm-text-muted"
     >
       {{ t('charts.trend.empty') }}
     </p>
@@ -123,20 +123,20 @@ const charts = computed(() => {
         v-for="chart in charts"
         :key="chart.title"
         data-testid="trend-chart"
-        class="mb-3 rounded bg-slate-800 p-2"
+        class="mb-3 rounded-lm-sm bg-lm-surface-muted p-2"
       >
-        <figcaption class="mb-1 text-xs text-slate-400">
+        <figcaption class="mb-1 text-xs text-lm-text-muted">
           {{ chart.title }} ({{ chart.unit }})
         </figcaption>
         <svg :viewBox="`0 0 ${W} ${H}`" class="w-full">
           <g v-for="tick in chart.yTicks" :key="tick.label">
             <line
               :x1="PAD.left" :x2="W - PAD.right" :y1="tick.y" :y2="tick.y"
-              stroke="rgba(148,163,184,0.2)"
+              stroke="rgb(var(--lm-border))"
             />
             <text
               :x="PAD.left - 4" :y="tick.y + 3"
-              text-anchor="end" font-size="9" fill="#94a3b8"
+              text-anchor="end" font-size="9" fill="rgb(var(--lm-text-muted))"
             >{{ tick.label }}</text>
           </g>
           <polyline
@@ -144,21 +144,21 @@ const charts = computed(() => {
             :key="i"
             :points="seg"
             fill="none"
-            stroke="#facc15"
+            stroke="rgb(var(--lm-accent))"
             stroke-width="1.5"
           />
           <circle
             v-for="(p, i) in chart.points"
             :key="i"
             :cx="p.x" :cy="p.y" r="2.5"
-            fill="#facc15"
+            fill="rgb(var(--lm-accent))"
             data-testid="trend-point"
           />
           <text
             v-for="label in chart.xLabels"
             :key="label.label + label.x"
             :x="label.x" :y="H - 5"
-            text-anchor="middle" font-size="9" fill="#94a3b8"
+            text-anchor="middle" font-size="9" fill="rgb(var(--lm-text-muted))"
           >{{ label.label }}{{ clockSuffix(clock) }}</text>
         </svg>
       </figure>

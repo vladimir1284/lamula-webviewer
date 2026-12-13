@@ -27,7 +27,7 @@ test.describe('Feedback Flow', () => {
 
     // Al enviar con éxito, la máquina cambia automáticamente activeTab a 'mine'
     const mineTab = page.getByTestId('feedback-tab-mine')
-    await expect(mineTab).toHaveClass(/border-teal-400/, { timeout: 10000 })
+    await expect(mineTab).toHaveClass(/border-lm-accent/, { timeout: 10000 })
 
     // Verificar que el mensaje enviado aparece en la lista
     const threadItems = page.getByTestId('feedback-item-thread')

@@ -70,7 +70,8 @@ test('click en una fila selecciona la celda (?cell=) y la resalta', async ({ pag
   const row = page.locator(`[data-testid=cell-row-${topCell.cell_id}]`)
   await row.click()
   await expect(page).toHaveURL(new RegExp(`cell=${topCell.cell_id}`))
-  await expect(row).toHaveClass(/text-yellow-200/)
+  // D62: la fila seleccionada se pinta con el acento del sistema
+  await expect(row).toHaveClass(/text-lm-accent/)
 })
 
 test('join temporal: frame sin fila exacta muestra el volumen vecino', async ({ page }) => {

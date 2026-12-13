@@ -21,10 +21,10 @@ defineEmits<{
       type="button"
       :data-testid="`day-option-${day}`"
       :aria-pressed="day === modelValue"
-      class="rounded px-2 py-1 text-xs font-mono transition-colors"
+      class="rounded-lm-sm px-2 py-1 text-xs font-mono transition-colors"
       :class="day === modelValue
-        ? 'bg-slate-100 text-slate-900'
-        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'"
+        ? 'bg-lm-accent text-lm-on-accent'
+        : 'bg-lm-surface-muted text-lm-text hover:bg-lm-surface'"
       @click="$emit('update:modelValue', day)"
     >
       {{ day }} UTC

@@ -97,19 +97,19 @@ const vwpSubTab = ref<'chart' | 'table'>('chart')
   <div
     v-if="panel"
     data-testid="data-modal"
-    class="pointer-events-auto fixed inset-x-0 bottom-0 top-12 z-40 overflow-y-auto rounded-t-2xl bg-slate-900 p-4 md:static md:z-auto md:h-full md:w-[40rem] md:shrink-0 md:rounded-none md:border-l md:border-slate-700 md:bg-slate-900/95 md:p-3 md:shadow-lg"
+    class="pointer-events-auto fixed inset-x-0 bottom-0 top-12 z-40 overflow-y-auto rounded-t-lm-sheet bg-lm-surface p-4 shadow-lm-sheet md:static md:z-auto md:h-full md:w-[40rem] md:shrink-0 md:rounded-none md:border-l md:border-lm-border md:p-3 md:shadow-none"
   >
     <div class="mb-2 flex justify-center md:hidden" aria-hidden="true">
-      <div class="h-1.5 w-12 rounded-full bg-slate-600" />
+      <div class="h-1.5 w-12 rounded-full bg-lm-border" />
     </div>
 
     <div class="mb-3 flex items-center justify-between">
-      <h2 class="text-sm font-bold">{{ t('data.title') }}</h2>
+      <h2 class="text-lm-body font-bold">{{ t('data.title') }}</h2>
       <button
         type="button"
         data-testid="data-modal-close"
         :aria-label="t('common.close')"
-        class="rounded px-2 py-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+        class="rounded-lm-sm px-2 py-1 text-lm-text-muted hover:bg-lm-surface-muted hover:text-lm-text"
         @click="emit('close')"
       >
         ✕
@@ -117,7 +117,7 @@ const vwpSubTab = ref<'chart' | 'table'>('chart')
     </div>
 
     <div
-      class="mb-3 flex gap-1 border-b border-slate-700 pb-2"
+      class="mb-3 flex gap-1 border-b border-lm-border pb-2"
       role="tablist"
       :aria-label="t('data.tabsAriaLabel')"
     >
@@ -131,10 +131,10 @@ const vwpSubTab = ref<'chart' | 'table'>('chart')
         :aria-selected="active === tab.id"
         :aria-controls="`data-modal-panel-${tab.id}`"
         :tabindex="active === tab.id ? 0 : -1"
-        class="rounded px-3 py-1.5 text-sm"
+        class="rounded-lm-sm px-3 py-1.5 text-sm"
         :class="active === tab.id
-          ? 'bg-slate-700 text-slate-100'
-          : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'"
+          ? 'bg-lm-accent-soft font-semibold text-lm-accent'
+          : 'text-lm-text-muted hover:bg-lm-surface-muted hover:text-lm-text'"
         @click="setActive(tab.id)"
         @keydown="onTabKeydown"
       >
@@ -186,12 +186,12 @@ const vwpSubTab = ref<'chart' | 'table'>('chart')
         aria-labelledby="data-modal-tab-vwp"
         tabindex="0"
       >
-        <div class="mb-2 flex gap-1 border-b border-slate-700 pb-2">
+        <div class="mb-2 flex gap-1 border-b border-lm-border pb-2">
           <button
             type="button"
             data-testid="vwp-modal-tab-chart"
-            class="rounded px-3 py-1 text-sm"
-            :class="vwpSubTab === 'chart' ? 'bg-slate-700 text-slate-100' : 'text-slate-400 hover:bg-slate-800'"
+            class="rounded-lm-sm px-3 py-1 text-sm"
+            :class="vwpSubTab === 'chart' ? 'bg-lm-accent-soft font-semibold text-lm-accent' : 'text-lm-text-muted hover:bg-lm-surface-muted'"
             @click="vwpSubTab = 'chart'"
           >
             {{ t('data.vwp.tabChart') }}
@@ -199,20 +199,20 @@ const vwpSubTab = ref<'chart' | 'table'>('chart')
           <button
             type="button"
             data-testid="vwp-modal-tab-table"
-            class="rounded px-3 py-1 text-sm"
-            :class="vwpSubTab === 'table' ? 'bg-slate-700 text-slate-100' : 'text-slate-400 hover:bg-slate-800'"
+            class="rounded-lm-sm px-3 py-1 text-sm"
+            :class="vwpSubTab === 'table' ? 'bg-lm-accent-soft font-semibold text-lm-accent' : 'text-lm-text-muted hover:bg-lm-surface-muted'"
             @click="vwpSubTab = 'table'"
           >
             {{ t('data.vwp.tabTable') }}
           </button>
         </div>
-        <p v-if="vwpError" data-testid="vwp-error" class="rounded bg-amber-900/40 p-3 text-sm text-amber-200">
+        <p v-if="vwpError" data-testid="vwp-error" class="rounded-lm-sm bg-lm-late-soft p-3 text-sm text-lm-late">
           {{ t('data.vwp.error', { error: vwpError }) }}
         </p>
         <p
           v-else-if="vwpEmpty || vwpWindow.length === 0"
           data-testid="vwp-empty"
-          class="rounded bg-slate-800 p-3 text-sm text-slate-400"
+          class="rounded-lm-sm bg-lm-surface-muted p-3 text-sm text-lm-text-muted"
         >
           {{ t('data.vwp.empty') }}
         </p>

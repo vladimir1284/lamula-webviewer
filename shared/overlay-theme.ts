@@ -39,10 +39,14 @@ export interface OverlayTheme {
 export const DARK_OVERLAY_THEME: OverlayTheme = {
   tone: 'dark',
   outline: '#0f172a',
-  coverageMarker: 'rgba(45, 212, 191, 0.9)', // teal-400
-  coverageMarkerMuted: 'rgba(148, 163, 184, 0.55)', // slate-400
-  coverageLabel: '#5eead4', // teal-300
-  coverageLabelMuted: '#94a3b8', // slate-400
+  // D62: el acento del sistema de diseño (índigo) sustituye al teal. No es
+  // cosmética: el teal cae justo donde la escala de dBZ pone sus valores
+  // bajos (cian), así que un anillo de cobertura sobre lluvia ligera se leía
+  // como dato. El índigo se eligió precisamente por no existir en esa escala.
+  coverageMarker: 'rgba(165, 163, 245, 0.95)', // --lm-accent (oscuro)
+  coverageMarkerMuted: 'rgba(148, 163, 184, 0.55)',
+  coverageLabel: '#a5a3f5',
+  coverageLabelMuted: '#94a3b8',
   maskFill: 'rgba(15, 23, 42, 0.1)',
   annotationHalo: 'rgba(15, 23, 42, 0.55)',
   labelHalo: '#ffffff',
@@ -59,15 +63,18 @@ export const DARK_OVERLAY_THEME: OverlayTheme = {
 export const LIGHT_OVERLAY_THEME: OverlayTheme = {
   tone: 'light',
   outline: '#ffffff',
-  coverageMarker: 'rgba(13, 148, 136, 0.95)', // teal-600
-  coverageMarkerMuted: 'rgba(100, 116, 139, 0.7)', // slate-500
-  coverageLabel: '#0f766e', // teal-700
-  coverageLabelMuted: '#475569', // slate-600
+  coverageMarker: 'rgba(61, 58, 184, 0.95)', // --lm-accent (claro)
+  coverageMarkerMuted: 'rgba(100, 116, 139, 0.7)',
+  coverageLabel: '#3d3ab8',
+  coverageLabelMuted: '#475569',
   maskFill: 'rgba(15, 23, 42, 0.1)',
   annotationHalo: 'rgba(255, 255, 255, 0.7)',
   labelHalo: '#ffffff',
   cellHalo: '',
-  cellSelectedFill: '#fde047', // yellow-300: el blanco desaparece sobre fondo claro
+  // Amarillo y no el acento: la celda seleccionada se pinta SOBRE el raster,
+  // y el índigo compite mal con los azules de dBZ bajo. El amarillo no está
+  // en la escala por debajo de 35 dBZ, que es donde se mira una celda nueva.
+  cellSelectedFill: '#fde047',
   tvsOutline: '#0f172a',
   windStroke: 'rgba(15, 23, 42, 0.85)', // slate-900
   refLine: 'rgba(15, 23, 42, 0.55)',
