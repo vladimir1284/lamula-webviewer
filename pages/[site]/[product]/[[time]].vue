@@ -950,7 +950,7 @@ function onSatOpacityInput(event: Event) {
 </script>
 
 <template>
-  <div class="relative flex h-screen w-screen overflow-hidden bg-slate-900 text-slate-100">
+  <div class="relative flex h-screen w-screen overflow-hidden bg-lm-canvas text-lm-text">
     <SeoIntro :heading="seo.heading" :paragraphs="seo.paragraphs" />
     <div class="relative min-w-0 flex-1 overflow-hidden">
       <PrefsDialog

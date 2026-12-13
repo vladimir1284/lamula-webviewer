@@ -89,20 +89,20 @@ const fmt = (v: number | null, digits = 0) => (v === null ? '—' : v.toFixed(di
     <p
       v-if="joined === null"
       data-testid="cells-no-join"
-      class="rounded bg-slate-800 p-3 text-slate-400"
+      class="rounded-lm-sm bg-lm-surface-muted p-3 text-lm-text-muted"
     >
       {{ t('data.cells.noJoin') }}
     </p>
     <p
       v-else-if="rows.length === 0"
       data-testid="cells-empty"
-      class="rounded bg-slate-800 p-3 text-slate-400"
+      class="rounded-lm-sm bg-lm-surface-muted p-3 text-lm-text-muted"
     >
       {{ t('data.cells.empty') }}
     </p>
     <table v-else data-testid="cell-table" class="w-full border-collapse">
       <thead>
-        <tr class="border-b border-slate-700 text-left text-xs text-slate-400">
+        <tr class="border-b border-lm-border text-left text-xs text-lm-text-muted">
           <th class="py-1 pr-2">ID</th>
           <th class="py-1 pr-2 text-right">{{ t('data.cells.dbzMaxHeader') }}</th>
           <th class="py-1 pr-2 text-right">{{ t('data.cells.altHeader', { unit: heightUnit(units, 'kft') }) }}</th>
@@ -117,8 +117,8 @@ const fmt = (v: number | null, digits = 0) => (v === null ? '—' : v.toFixed(di
           v-for="row in rows"
           :key="row.cellId"
           :data-testid="`cell-row-${row.cellId}`"
-          class="cursor-pointer border-b border-slate-800"
-          :class="row.cellId === selectedCell ? 'bg-yellow-400/10 text-yellow-200' : 'hover:bg-slate-800'"
+          class="cursor-pointer border-b border-lm-border"
+          :class="row.cellId === selectedCell ? 'bg-lm-accent-soft text-lm-accent' : 'hover:bg-lm-surface-muted'"
           @click="onRow(row.cellId)"
         >
           <td class="py-1 pr-2 font-mono">{{ row.cellId }}</td>
@@ -128,9 +128,9 @@ const fmt = (v: number | null, digits = 0) => (v === null ? '—' : v.toFixed(di
             {{ row.movementDeg === null ? '—' : `${row.movementDeg}°/${formatSpeedKt(row.movementKt, units)}${speedUnit(units)}` }}
           </td>
           <td class="py-1 text-xs">
-            <span v-if="row.isNew" class="mr-1 rounded bg-sky-900 px-1 text-sky-200">{{ t('data.cells.newBadge') }}</span>
-            <span v-if="row.hasMeso" class="mr-1 rounded bg-amber-900 px-1 text-amber-200">MESO</span>
-            <span v-if="row.hasTvs" class="rounded bg-red-900 px-1 text-red-200">TVS</span>
+            <span v-if="row.isNew" class="mr-1 rounded-lm-sm bg-lm-accent-soft px-1 text-lm-accent">{{ t('data.cells.newBadge') }}</span>
+            <span v-if="row.hasMeso" class="mr-1 rounded-lm-sm bg-lm-late-soft px-1 text-lm-late">MESO</span>
+            <span v-if="row.hasTvs" class="rounded-lm-sm bg-lm-alert-soft px-1 text-lm-alert">TVS</span>
           </td>
           <td class="py-1 pr-1 text-center">
             <input

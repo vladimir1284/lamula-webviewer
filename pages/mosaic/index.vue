@@ -22,8 +22,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex h-screen flex-col bg-slate-900 text-slate-100">
-    <header class="flex items-center gap-2.5 border-b border-slate-700 px-4 py-2">
+  <div class="flex h-screen flex-col bg-lm-surface text-lm-text">
+    <header class="flex items-center gap-2.5 border-b border-lm-border px-4 py-2">
       <AppLogo :size="22" />
       <h1 class="text-lg font-bold">LAMULA Mosaico</h1>
     </header>
@@ -31,11 +31,11 @@ onMounted(() => {
       <p
         v-if="domainsError"
         data-testid="mosaic-domains-error"
-        class="rounded bg-amber-900/40 p-3 text-sm text-amber-200"
+        class="rounded-lm-sm bg-lm-late-soft p-3 text-sm text-lm-late"
       >
         {{ t('status.domainsUnavailable', { detail: domainsError.statusMessage ?? domainsError.message }) }}
       </p>
-      <p v-else class="text-sm text-slate-400">{{ t('common.loading') }}</p>
+      <p v-else class="text-sm text-lm-text-muted">{{ t('common.loading') }}</p>
     </main>
   </div>
 </template>

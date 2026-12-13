@@ -49,6 +49,9 @@ jobs:
       - name: i18n (paridad de catálogos + strings crudos)
         run: pnpm check:i18n
 
+      - name: Tokens (sin colores crudos en components/ ni pages/)
+        run: pnpm check:tokens
+
       - name: Build (node-server)
         run: pnpm build
 

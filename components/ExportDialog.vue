@@ -339,15 +339,15 @@ defineExpose({
     ref="dialog"
     data-testid="export-dialog"
     aria-labelledby="export-title"
-    class="w-[min(640px,92vw)] rounded-lg border border-slate-500 bg-slate-800 p-0 text-slate-100 backdrop:bg-slate-950/60"
+    class="w-[min(640px,92vw)] rounded-lm-md border border-lm-border bg-lm-surface-muted p-0 text-lm-text backdrop:bg-[color:var(--lm-scrim)]"
   >
-    <div class="flex items-center justify-between border-b border-slate-700 px-4 py-2">
+    <div class="flex items-center justify-between border-b border-lm-border px-4 py-2">
       <h2 id="export-title" class="text-sm font-bold">{{ t('export.dialog.title') }}</h2>
       <button
         type="button"
         data-testid="export-close"
         :aria-label="t('export.dialog.close')"
-        class="rounded px-2 py-1 text-slate-400 hover:bg-slate-700 hover:text-slate-100"
+        class="rounded-lm-sm px-2 py-1 text-lm-text-muted hover:bg-lm-surface-muted hover:text-lm-text"
         @click="dialog?.close()"
       >
         ✕
@@ -355,20 +355,20 @@ defineExpose({
     </div>
 
     <div class="space-y-4 p-4 text-sm">
-      <div class="rounded border border-slate-700 bg-slate-900 p-2">
+      <div class="rounded-lm-sm border border-lm-border bg-lm-surface p-2">
         <canvas
           ref="preview"
           data-testid="export-preview"
           class="mx-auto block max-w-full"
         />
-        <p v-if="busy" class="pt-2 text-center text-xs text-slate-400">{{ t('export.dialog.capturing') }}</p>
-        <p v-else-if="outSize" class="pt-2 text-center text-xs text-slate-400">
+        <p v-if="busy" class="pt-2 text-center text-xs text-lm-text-muted">{{ t('export.dialog.capturing') }}</p>
+        <p v-else-if="outSize" class="pt-2 text-center text-xs text-lm-text-muted">
           {{ outSize.w }} × {{ outSize.h }} px
         </p>
       </div>
 
-      <fieldset class="rounded bg-slate-900/60 p-3">
-        <legend class="px-1 text-slate-400">{{ t('export.chrome.legend') }}</legend>
+      <fieldset class="rounded-lm-sm bg-lm-surface-muted p-3">
+        <legend class="px-1 text-lm-text-muted">{{ t('export.chrome.legend') }}</legend>
         <div class="flex gap-2">
           <button
             v-for="mode in (['bar', 'overlay', 'none'] as ChromeMode[])"
@@ -376,10 +376,10 @@ defineExpose({
             type="button"
             :data-testid="`export-chrome-${mode}`"
             :aria-pressed="prefs.chrome === mode"
-            class="flex-1 rounded border px-2 py-1.5"
+            class="flex-1 rounded-lm-sm border px-2 py-1.5"
             :class="prefs.chrome === mode
-              ? 'border-teal-400 bg-slate-700 text-teal-300'
-              : 'border-slate-500 bg-slate-900 hover:bg-slate-700'"
+              ? 'border-lm-accent bg-lm-surface-muted text-lm-accent'
+              : 'border-lm-border bg-lm-surface hover:bg-lm-surface-muted'"
             @click="setChrome(mode)"
           >
             {{ t(`export.chrome.mode.${mode}`) }}
@@ -426,8 +426,8 @@ defineExpose({
         </div>
       </fieldset>
 
-      <fieldset class="rounded bg-slate-900/60 p-3">
-        <legend class="px-1 text-slate-400">{{ t('export.brand.legend') }}</legend>
+      <fieldset class="rounded-lm-sm bg-lm-surface-muted p-3">
+        <legend class="px-1 text-lm-text-muted">{{ t('export.brand.legend') }}</legend>
         <label class="flex items-center gap-2">
           <input
             type="checkbox"
@@ -455,11 +455,11 @@ defineExpose({
                 :disabled="!prefs.avatarDataUrl || prefs.chrome === 'none'"
                 @change="setPart('avatar', ($event.target as HTMLInputElement).checked)"
               >
-              <span :class="!prefs.avatarDataUrl || prefs.chrome === 'none' ? 'text-slate-400' : ''">
+              <span :class="!prefs.avatarDataUrl || prefs.chrome === 'none' ? 'text-lm-text-muted' : ''">
                 {{ t('export.brand.includeAvatar') }}
               </span>
             </label>
-            <p class="pt-1 text-xs text-slate-400">
+            <p class="pt-1 text-xs text-lm-text-muted">
               {{ t('export.brand.avatarNote') }}
             </p>
           </div>
@@ -467,14 +467,14 @@ defineExpose({
             type="file"
             accept="image/*"
             data-testid="export-avatar-file"
-            class="w-36 shrink-0 text-xs text-slate-400 file:mr-2 file:rounded file:border-0 file:bg-slate-700 file:px-2 file:py-1 file:text-slate-200"
+            class="w-36 shrink-0 text-xs text-lm-text-muted file:mr-2 file:rounded-lm-sm file:border-0 file:bg-lm-surface-muted file:px-2 file:py-1 file:text-lm-text"
             @change="pickAvatar"
           >
           <button
             v-if="prefs.avatarDataUrl"
             type="button"
             data-testid="export-avatar-clear"
-            class="shrink-0 rounded border border-slate-500 px-2 py-1 text-xs hover:bg-slate-700"
+            class="shrink-0 rounded-lm-sm border border-lm-border px-2 py-1 text-xs hover:bg-lm-surface-muted"
             @click="clearAvatar"
           >
             {{ t('export.brand.removeAvatar') }}
@@ -482,8 +482,8 @@ defineExpose({
         </div>
       </fieldset>
 
-      <fieldset class="rounded bg-slate-900/60 p-3">
-        <legend class="px-1 text-slate-400">{{ t('export.resolution.legend') }}</legend>
+      <fieldset class="rounded-lm-sm bg-lm-surface-muted p-3">
+        <legend class="px-1 text-lm-text-muted">{{ t('export.resolution.legend') }}</legend>
         <div class="flex gap-2">
           <button
             v-for="s in ([1, 2] as const)"
@@ -491,10 +491,10 @@ defineExpose({
             type="button"
             :data-testid="`export-scale-${s}`"
             :aria-pressed="prefs.scale === s"
-            class="flex-1 rounded border px-2 py-1.5"
+            class="flex-1 rounded-lm-sm border px-2 py-1.5"
             :class="prefs.scale === s
-              ? 'border-teal-400 bg-slate-700 text-teal-300'
-              : 'border-slate-500 bg-slate-900 hover:bg-slate-700'"
+              ? 'border-lm-accent bg-lm-surface-muted text-lm-accent'
+              : 'border-lm-border bg-lm-surface hover:bg-lm-surface-muted'"
             @click="setScale(s)"
           >
             {{ s }}×
@@ -502,18 +502,18 @@ defineExpose({
         </div>
       </fieldset>
 
-      <fieldset class="rounded bg-slate-900/60 p-3">
-        <legend class="px-1 text-slate-400">{{ t('export.animation.legend') }}</legend>
+      <fieldset class="rounded-lm-sm bg-lm-surface-muted p-3">
+        <legend class="px-1 text-lm-text-muted">{{ t('export.animation.legend') }}</legend>
         <div class="flex gap-2">
           <button
             type="button"
             data-testid="export-anim-sequence"
             :aria-pressed="animKind === 'sequence'"
             :disabled="!canSequence || animBusy"
-            class="flex-1 rounded border px-2 py-1.5 disabled:opacity-40"
+            class="flex-1 rounded-lm-sm border px-2 py-1.5 disabled:opacity-40"
             :class="animKind === 'sequence'
-              ? 'border-teal-400 bg-slate-700 text-teal-300'
-              : 'border-slate-500 bg-slate-900 hover:bg-slate-700'"
+              ? 'border-lm-accent bg-lm-surface-muted text-lm-accent'
+              : 'border-lm-border bg-lm-surface hover:bg-lm-surface-muted'"
             @click="animKindPref = 'sequence'"
           >
             {{ t('export.animation.sequence') }}
@@ -523,17 +523,17 @@ defineExpose({
             data-testid="export-anim-phase"
             :aria-pressed="animKind === 'phase'"
             :disabled="animBusy"
-            class="flex-1 rounded border px-2 py-1.5 disabled:opacity-40"
+            class="flex-1 rounded-lm-sm border px-2 py-1.5 disabled:opacity-40"
             :class="animKind === 'phase'
-              ? 'border-teal-400 bg-slate-700 text-teal-300'
-              : 'border-slate-500 bg-slate-900 hover:bg-slate-700'"
+              ? 'border-lm-accent bg-lm-surface-muted text-lm-accent'
+              : 'border-lm-border bg-lm-surface hover:bg-lm-surface-muted'"
             @click="animKindPref = 'phase'"
           >
             {{ t('export.animation.phase') }}
           </button>
         </div>
 
-        <p v-if="!canSequence" class="pt-2 text-xs text-slate-400">
+        <p v-if="!canSequence" class="pt-2 text-xs text-lm-text-muted">
           {{ t('export.animation.sequenceHint') }}
         </p>
 
@@ -543,10 +543,10 @@ defineExpose({
             data-testid="export-anim-format-gif"
             :aria-pressed="animFormat === 'gif'"
             :disabled="animBusy"
-            class="flex-1 rounded border px-2 py-1.5 disabled:opacity-40"
+            class="flex-1 rounded-lm-sm border px-2 py-1.5 disabled:opacity-40"
             :class="animFormat === 'gif'
-              ? 'border-teal-400 bg-slate-700 text-teal-300'
-              : 'border-slate-500 bg-slate-900 hover:bg-slate-700'"
+              ? 'border-lm-accent bg-lm-surface-muted text-lm-accent'
+              : 'border-lm-border bg-lm-surface hover:bg-lm-surface-muted'"
             @click="animFormat = 'gif'"
           >
             GIF
@@ -557,10 +557,10 @@ defineExpose({
             data-testid="export-anim-format-video"
             :aria-pressed="animFormat === 'video'"
             :disabled="animBusy"
-            class="flex-1 rounded border px-2 py-1.5 disabled:opacity-40"
+            class="flex-1 rounded-lm-sm border px-2 py-1.5 disabled:opacity-40"
             :class="animFormat === 'video'
-              ? 'border-teal-400 bg-slate-700 text-teal-300'
-              : 'border-slate-500 bg-slate-900 hover:bg-slate-700'"
+              ? 'border-lm-accent bg-lm-surface-muted text-lm-accent'
+              : 'border-lm-border bg-lm-surface hover:bg-lm-surface-muted'"
             @click="animFormat = 'video'"
           >
             {{ t('export.animation.formatVideo') }}
@@ -571,7 +571,7 @@ defineExpose({
           <button
             type="button"
             data-testid="export-anim-run"
-            class="flex-1 rounded border border-teal-500 bg-teal-600/20 px-2 py-2 font-semibold text-teal-200 hover:bg-teal-600/40 disabled:opacity-40"
+            class="flex-1 rounded-lm-sm border border-lm-accent bg-lm-accent/20 px-2 py-2 font-semibold text-lm-accent hover:bg-lm-accent/40 disabled:opacity-40"
             :disabled="animBusy || busy || !handle"
             @click="generateAnimation"
           >
@@ -581,21 +581,21 @@ defineExpose({
             v-if="animBusy"
             type="button"
             data-testid="export-anim-cancel"
-            class="shrink-0 rounded border border-slate-500 px-2 py-2 hover:bg-slate-700"
+            class="shrink-0 rounded-lm-sm border border-lm-border px-2 py-2 hover:bg-lm-surface-muted"
             @click="cancelAnimation"
           >
             {{ t('export.animation.cancel') }}
           </button>
         </div>
-        <p v-if="animNotice" data-testid="export-anim-notice" class="pt-2 text-xs text-slate-400">
+        <p v-if="animNotice" data-testid="export-anim-notice" class="pt-2 text-xs text-lm-text-muted">
           {{ animNotice }}
         </p>
       </fieldset>
 
-      <p v-if="error" data-testid="export-error" class="rounded bg-amber-900/40 px-3 py-2 text-xs text-amber-200">
+      <p v-if="error" data-testid="export-error" class="rounded-lm-sm bg-lm-late-soft px-3 py-2 text-xs text-lm-late">
         {{ error }}
       </p>
-      <p v-else-if="notice" data-testid="export-notice" class="text-xs text-slate-400">
+      <p v-else-if="notice" data-testid="export-notice" class="text-xs text-lm-text-muted">
         {{ notice }}
       </p>
 
@@ -603,7 +603,7 @@ defineExpose({
         <button
           type="button"
           data-testid="export-download"
-          class="flex-1 rounded border border-teal-500 bg-teal-600/20 px-2 py-2 font-semibold text-teal-200 hover:bg-teal-600/40 disabled:opacity-40"
+          class="flex-1 rounded-lm-sm border border-lm-accent bg-lm-accent/20 px-2 py-2 font-semibold text-lm-accent hover:bg-lm-accent/40 disabled:opacity-40"
           :disabled="busy || !outSize"
           @click="download"
         >
@@ -613,14 +613,14 @@ defineExpose({
           v-if="canCopy"
           type="button"
           data-testid="export-copy"
-          class="flex-1 rounded border border-slate-500 bg-slate-900 px-2 py-2 hover:bg-slate-700 disabled:opacity-40"
+          class="flex-1 rounded-lm-sm border border-lm-border bg-lm-surface px-2 py-2 hover:bg-lm-surface-muted disabled:opacity-40"
           :disabled="busy || !outSize"
           @click="copy"
         >
           {{ t('export.actions.copy') }}
         </button>
       </div>
-      <p class="truncate text-xs text-slate-400">{{ filename }}</p>
+      <p class="truncate text-xs text-lm-text-muted">{{ filename }}</p>
     </div>
   </dialog>
 </template>

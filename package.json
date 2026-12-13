@@ -12,6 +12,7 @@
     "preview": "node .output/server/index.mjs",
     "postinstall": "node scripts/build-assets.mjs && nuxt prepare",
     "check:i18n": "node scripts/check-i18n.mjs && node scripts/check-i18n-raw.mjs",
+    "check:tokens": "node scripts/check-tokens.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "nuxt typecheck",
