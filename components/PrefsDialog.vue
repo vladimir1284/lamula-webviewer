@@ -3,8 +3,14 @@
 // da top-layer, focus-trap y Esc sin librería (PrimeVue sigue sin uso, D26).
 // Stateless: cada control emite el patch al instante (efecto en vivo, sin
 // Guardar/Cancelar); el estado vive en viewerMachine y persiste vía SET_PREF.
+//
+// El TEMA (D62) es la excepción y por eso no emite `setPref`: no viaja en
+// `lamula:prefs` sino en su propia clave `lamula:theme`, porque lo lee un
+// script de <head> antes de hidratar y ese script no puede ejecutar la
+// validación versionada de las prefs. El composable lo persiste solo.
 import { ref } from 'vue'
 import type { UserPrefsSlice } from '../machines/viewer'
+import { useThemeState, type ThemePref } from '../composables/useTheme'
 
 // El idioma NO viaja en `lamula:prefs`: lo posee la URL (prefijo `/en`) con la
 // cookie `lamula_i18n` como memoria, igual que el resto del estado de UI (D23).
@@ -23,6 +29,10 @@ const emit = defineEmits<{
   setPref: [patch: Partial<UserPrefsSlice>]
 }>()
 
+const { pref: themePref } = useThemeState()
+
+const THEME_OPTIONS: ThemePref[] = ['system', 'light', 'dark']
+
 const dialog = ref<HTMLDialogElement>()
 
 defineExpose({
@@ -35,21 +45,34 @@ defineExpose({
     ref="dialog"
     data-testid="prefs-dialog"
     aria-labelledby="prefs-title"
-    class="w-80 rounded-lg border border-slate-500 bg-slate-800 p-0 text-slate-100 backdrop:bg-slate-950/60"
+    class="w-80 rounded-lm-panel border border-lm-border bg-lm-surface p-0 text-lm-text backdrop:bg-[color:var(--lm-scrim)]"
   >
     <form method="dialog">
-      <div class="flex items-center justify-between border-b border-slate-700 px-4 py-2">
-        <h2 id="prefs-title" class="text-sm font-bold">{{ t('prefs.title') }}</h2>
+      <div class="flex items-center justify-between border-b border-lm-border px-4 py-2">
+        <h2 id="prefs-title" class="text-lm-body font-bold">{{ t('prefs.title') }}</h2>
         <button
           data-testid="prefs-close"
           :aria-label="t('common.close')"
-          class="rounded px-2 py-1 text-slate-400 hover:bg-slate-700 hover:text-slate-100"
+          class="rounded-lm-sm px-2 py-1 text-lm-text-muted hover:bg-lm-surface-muted hover:text-lm-text"
         >
           ✕
         </button>
       </div>
 
-      <div class="space-y-4 p-4 text-sm">
+      <div class="space-y-4 p-4 text-lm-body-sm">
+        <fieldset class="rounded-lm-md bg-lm-surface-muted p-3">
+          <legend class="px-1 text-lm-caption uppercase tracking-wide text-lm-text-muted">
+            {{ t('prefs.theme.legend') }}
+          </legend>
+          <LmSegmented
+            v-model="themePref"
+            class="mt-1 w-full"
+            testid-prefix="pref-theme"
+            :label="t('prefs.theme.legend')"
+            :options="THEME_OPTIONS.map(v => ({ value: v, label: t(`prefs.theme.${v}`) }))"
+          />
+        </fieldset>
+
         <label class="flex items-center gap-2">
           <input
             type="checkbox"
@@ -60,8 +83,8 @@ defineExpose({
           <span>{{ t('prefs.coverage') }}</span>
         </label>
 
-        <fieldset class="rounded bg-slate-900/60 p-3">
-          <legend class="px-1 text-slate-400">{{ t('locale.legend') }}</legend>
+        <fieldset class="rounded-lm-md bg-lm-surface-muted p-3">
+          <legend class="px-1 text-lm-text-muted">{{ t('locale.legend') }}</legend>
           <label
             v-for="l in locales"
             :key="l.code"
@@ -78,8 +101,8 @@ defineExpose({
           </label>
         </fieldset>
 
-        <fieldset class="rounded bg-slate-900/60 p-3">
-          <legend class="px-1 text-slate-400">{{ t('prefs.units.legend') }}</legend>
+        <fieldset class="rounded-lm-md bg-lm-surface-muted p-3">
+          <legend class="px-1 text-lm-text-muted">{{ t('prefs.units.legend') }}</legend>
           <label class="flex items-center gap-2">
             <input
               type="radio"
@@ -102,8 +125,8 @@ defineExpose({
           </label>
         </fieldset>
 
-        <fieldset class="rounded bg-slate-900/60 p-3">
-          <legend class="px-1 text-slate-400">{{ t('prefs.clock.legend') }}</legend>
+        <fieldset class="rounded-lm-md bg-lm-surface-muted p-3">
+          <legend class="px-1 text-lm-text-muted">{{ t('prefs.clock.legend') }}</legend>
           <label class="flex items-center gap-2">
             <input
               type="radio"
@@ -124,7 +147,7 @@ defineExpose({
             >
             <span>{{ t('prefs.clock.utc') }}</span>
           </label>
-          <p class="mt-2 text-xs text-slate-400">
+          <p class="mt-2 text-lm-caption text-lm-text-muted">
             {{ t('prefs.clock.note') }}
           </p>
         </fieldset>

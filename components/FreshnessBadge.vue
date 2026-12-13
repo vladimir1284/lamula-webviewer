@@ -1,4 +1,9 @@
 <script setup lang="ts">
+// Antigüedad del último barrido. La LÓGICA no cambia con el rediseño (D62):
+// el umbral sigue siendo 30 minutos, el mismo que define qué es «En vivo» en
+// toda la interfaz. Lo que cambia es la presentación: pasa a `LmStatusPill`,
+// con punto + texto y tokens semánticos, en vez de las clases
+// `bg-emerald-900` / `bg-red-900` de antes.
 import { computed } from 'vue'
 import { minutesSince, freshnessParts } from '~/utils/freshness'
 
@@ -17,10 +22,12 @@ const label = computed(() => {
 </script>
 
 <template>
-  <span
-    class="ml-2 whitespace-nowrap rounded px-2 py-0.5 text-xs"
-    :class="stale ? 'bg-red-900 text-red-200' : 'bg-emerald-900 text-emerald-200'"
+  <LmStatusPill
+    :state="stale ? 'late' : 'live'"
+    data-testid="freshness-badge"
+    class="ml-2"
   >
-    {{ label }}
-  </span>
+    <span v-if="!stale" class="font-semibold">{{ t('timeline.live') }}</span>
+    <span :class="stale ? '' : 'text-lm-text-muted'">{{ stale ? label : `· ${label}` }}</span>
+  </LmStatusPill>
 </template>

@@ -31,9 +31,22 @@ export function resolveTheme(pref: ThemePref, systemDark: boolean): ResolvedThem
  */
 export const THEME_BOOT_SCRIPT = `(function(){try{var p=localStorage.getItem('${THEME_KEY}');var d=p==='dark'||(p!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){}})()`
 
+/**
+ * Solo lectura/escritura del estado compartido, sin efectos. Lo usa quien
+ * necesita leer el tema o cambiarlo (PrefsDialog, el default de mapa base)
+ * sin volver a montar los listeners: `useTheme()` registra un watcher y una
+ * suscripción a `matchMedia`, así que llamarlo dos veces los duplicaría.
+ */
+export function useThemeState() {
+  return {
+    pref: useState<ThemePref>('lm-theme-pref', () => 'system'),
+    resolved: useState<ResolvedTheme>('lm-theme-resolved', () => 'light'),
+  }
+}
+
+/** Efectos del tema. Se llama UNA vez, en app.vue. */
 export function useTheme() {
-  const pref = useState<ThemePref>('lm-theme-pref', () => 'system')
-  const resolved = useState<ResolvedTheme>('lm-theme-resolved', () => 'light')
+  const { pref, resolved } = useThemeState()
 
   let mq: MediaQueryList | null = null
   const apply = () => {

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useActor } from '@xstate/vue'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
+import { defaultBaseForTheme } from '#shared/basemaps'
 import type {
   LightningBucketFile,
   LightningBucketMeta,
@@ -18,6 +19,7 @@ import { rasterProductDef } from '#shared/products'
 import { loadAnnotations, saveAnnotations } from '../../../composables/useAnnotations'
 import { useSeoPage, useSeoProduct } from '../../../composables/useSeoPage'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../composables/useViewerPrefs'
+import { useThemeState } from '../../../composables/useTheme'
 import type { ReferenceSpacing } from '../../../composables/useReferenceSpacing'
 import { loadSpacing, saveSpacing } from '../../../composables/useReferenceSpacing'
 import { REFERENCE_DEFAULTS } from '../../../utils/map/reference-geometry'
@@ -202,6 +204,9 @@ const { snapshot, send } = useActor(machine, {
   },
 })
 
+// Tema resuelto (D62): solo se lee, los efectos los monta app.vue.
+const { resolved: resolvedTheme } = useThemeState()
+
 // URL manda: todo cambio de ruta (selects, stepping, back/forward) entra a
 // la máquina como evento; ella decide si refetchear (guard sameFrame).
 watch(
@@ -229,7 +234,19 @@ onMounted(() => {
       showPalette: prefs?.showPalette ?? PREF_DEFAULTS.showPalette,
     },
   })
+  applyDefaultBase(prefs?.base)
 })
+
+// Mapa base por defecto (D62). Solo cuando la URL NO trae `?base=`: ese
+// parámetro es estado compartible y manda siempre (también el `?base=off` de
+// los goldens). Por debajo, lo guardado en `lamula:prefs` gana al tema —
+// hasta aquí ese campo se escribía y nunca se leía, así que el usuario que
+// elegía un mapa base lo perdía al volver a entrar.
+function applyDefaultBase(saved: BaseMapId | undefined) {
+  if (route.query.base !== undefined) return
+  const base = saved ?? defaultBaseForTheme(resolvedTheme.value)
+  if (base !== ctx.value.base) send({ type: 'SELECT_BASE', base })
+}
 
 const ctx = computed(() => snapshot.value.context)
 

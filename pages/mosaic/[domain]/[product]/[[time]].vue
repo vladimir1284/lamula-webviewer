@@ -18,6 +18,7 @@ import { useFeedbackActor } from '../../../../composables/useFeedbackActor'
 import { useSeoPage, useSeoProduct } from '../../../../composables/useSeoPage'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
+import { defaultBaseForTheme } from '#shared/basemaps'
 import type { OverlayLayerId } from '../../../../machines/overlay'
 import type {
   LightningBucketFile,
@@ -32,6 +33,7 @@ import { zLightningBucketFile, zWindGridFile } from '#shared/contract'
 import { rasterProductDef } from '#shared/products'
 import { mosaicLayersQueryPatch, mosaicQueryPatch, parseMosaicRoute, useMosaicNavigate } from '../../../../composables/useMosaicRoute'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../../composables/useViewerPrefs'
+import { useThemeState } from '../../../../composables/useTheme'
 import { animationMachine } from '../../../../machines/animation'
 import { mosaicViewerMachine } from '../../../../machines/mosaic-viewer'
 import type {
@@ -283,6 +285,9 @@ watch(
     if (parsed) send({ type: 'ROUTE_CHANGED', route: parsed })
   },
 )
+// Tema resuelto (D62): solo se lee, los efectos los monta app.vue.
+const { resolved: resolvedTheme } = useThemeState()
+
 onMounted(() => {
   send({ type: 'MOUNTED' })
   // prefs de display (D28): localStorage no existe en SSR — el contexto
@@ -298,10 +303,19 @@ onMounted(() => {
       showPalette: prefs?.showPalette ?? PREF_DEFAULTS.showPalette,
     },
   })
+  applyDefaultBase(prefs?.base)
   // nunca en SSR (onMounted es client-only) — evita el doble fetch
   // servidor+cliente de las capas que vengan encendidas en la URL
   send({ type: 'OVERLAY_INIT' })
 })
+
+// Mapa base por defecto (D62), igual que en el viewer de un solo radar: la
+// URL manda, debajo lo guardado, y solo si no hay nada el tema decide.
+function applyDefaultBase(saved: BaseMapId | undefined) {
+  if (route.query.base !== undefined) return
+  const base = saved ?? defaultBaseForTheme(resolvedTheme.value)
+  if (base !== ctx.value.base) send({ type: 'SELECT_BASE', base })
+}
 
 const ctx = computed(() => snapshot.value.context)
 const rasterProducts = computed(() => (products.value ?? []).filter(p => p.kind === 'raster'))

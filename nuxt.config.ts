@@ -92,6 +92,13 @@ export default defineNuxtConfig({
   // capa base entran por assets/css/tailwind.css.
   css: ['@fontsource-variable/inter'],
 
+  // Las primitivas del sistema de diseño viven en components/ui/ (D62) y se
+  // usan como <LmSheet>, no como <UiLmSheet>: sin esto Nuxt antepone el
+  // nombre de la carpeta. Todos los componentes del repo son de primer nivel
+  // y tienen nombre único, así que apagar el prefijo no crea colisiones —
+  // y el prefijo `Lm` ya cumple esa función mejor que la ruta.
+  components: [{ path: '~/components', pathPrefix: false }],
+
   modules: [
     '@nuxt/eslint',
     '@nuxtjs/i18n',
