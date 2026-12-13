@@ -1,5 +1,12 @@
 name: docs
 
+# D63: documentación (MkDocs) + Storybook del sistema de diseño en un solo
+# Worker de Cloudflare con assets estáticos (deploy/docs-worker/wrangler.jsonc).
+# Reemplaza al deploy a Cloudflare Pages (proyecto lamula-webviewer-docs).
+#
+# Storybook arranca la app Nuxt, así que también se redepliega cuando cambian
+# componentes, tokens o historias — no solo docs/.
+
 on:
   push:
     branches: [main]
@@ -7,10 +14,28 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - ".github/workflows/docs.yml"
+      - "deploy/docs-worker/**"
+      - ".storybook/**"
+      - "stories/**"
+      - "components/**"
+      - "assets/**"
+      - "tailwind.config.ts"
+      - "i18n/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - ".storybook/**"
+      - "stories/**"
+      - "components/**"
+      - "assets/**"
+      - "tailwind.config.ts"
   workflow_dispatch:
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -19,16 +44,52 @@ jobs:
 
       - uses: astral-sh/setup-uv@v10.4.2
 
-      - name: Build site
+      - name: Build docs (MkDocs)
         run: uvx --with mkdocs-material==9.* mkdocs build --strict
 
       - uses: pnpm/action-setup@v6
         with:
           version: 10
-          
-      - name: Deploy to Cloudflare Pages
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # --ignore-scripts: el postinstall genera iconos con ImageMagick y
+      # compila better-sqlite3; Storybook no necesita ninguna de las dos cosas.
+      - name: Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Nuxt prepare
+        run: pnpm exec nuxt prepare
+
+      - name: Build Storybook → site/storybook
+        run: pnpm exec storybook build -o site/storybook --quiet
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docs-site
+          path: site/
+          retention-days: 7
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: docs-site
+          path: site/
+
+      - name: Deploy to Cloudflare Workers (assets)
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy site --project-name=lamula-webviewer-docs
+          command: deploy --config deploy/docs-worker/wrangler.jsonc

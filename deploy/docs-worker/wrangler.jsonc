@@ -1,0 +1,24 @@
+// Worker solo-assets que sirve la documentación MkDocs (raíz) y el Storybook
+// del sistema de diseño (/storybook/) — D63. Sin script: Cloudflare sirve los
+// ficheros tal cual desde su red.
+//
+// El directorio lo arma .github/workflows/docs.yml:
+//   mkdocs build            → site/
+//   storybook build         → site/storybook/
+// y despliega con `wrangler deploy --config deploy/docs-worker/wrangler.jsonc`.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "lamula-webviewer-docs",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../../site",
+    // MkDocs genera site/404.html; Storybook no necesita fallback SPA
+    // (todo su enrutado va en la query de iframe.html / index.html).
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  // Dominio propio: descomentar y ajustar tras crear el Worker (o asignarlo
+  // desde el panel). Mientras tanto queda en <name>.<subdominio>.workers.dev.
+  // "routes": [{ "pattern": "docs.lamula.example", "custom_domain": true }],
+  "observability": { "enabled": false }
+}
