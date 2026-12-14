@@ -8,6 +8,12 @@
 //
 // No es un `LmSheet`: la hoja del tiempo está SIEMPRE visible, no se abre ni
 // se cierra, así que no es un `<dialog>` ni necesita trampa de foco.
+//
+// **Dos disposiciones.** En móvil se apila: controles arriba, pista debajo,
+// leyenda al final — el pulgar llega a todo y hay alto de sobra. En `md:` va
+// TODO en una fila (controles · hora · pista · pastillas), que es lo que pide
+// la maqueta de escritorio y lo que deja el chrome en ~68 px en vez de 135:
+// ahí el timebar compite con el mapa, no con el pulgar.
 import { computed } from 'vue'
 import { naiveUtcToEpochMs } from '#shared/contract'
 import type { Palette } from '#shared/products'
@@ -88,7 +94,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
 <template>
   <div
     data-testid="timeline"
-    class="rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:px-6"
+    class="rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:rounded-lm-panel md:border md:px-4 md:py-2 md:shadow-lm-float"
   >
     <!-- Pantalla baja (un móvil girado mide 640×360): la hoja se queda con lo
          imprescindible. Sin esto se comía 273 px de 360 — medido, no estimado
@@ -96,7 +102,11 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
          el ancho: en vertical a 360 px hay sitio de sobra. -->
     <div class="mx-auto mb-2 h-1 w-9 rounded-full bg-lm-border md:hidden [@media(max-height:420px)]:hidden" aria-hidden="true" />
 
-    <div class="flex items-center gap-2 md:gap-3">
+    <!-- Una sola fila en `md:`, dos en móvil. La pista lleva `w-full` para
+         forzar el salto de línea debajo de `md` y `md:flex-1` para ponerse en
+         la fila cuando hay sitio; las pastillas van al final con `order`. Un
+         solo nodo por pieza: nada se duplica para cambiar de sitio. -->
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap md:gap-3">
       <div class="flex shrink-0 items-center gap-1">
         <LmIconButton
           :label="t('timeline.prevVolume')"
@@ -114,7 +124,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
           type="button"
           data-testid="anim-play"
           :aria-label="playing ? t('timeline.pause') : t('timeline.play')"
-          class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-lm-primary text-lm-on-primary shadow-lm-float [@media(max-height:420px)]:h-10 [@media(max-height:420px)]:w-10"
+          class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-lm-primary text-lm-on-primary shadow-lm-float md:h-10 md:w-10 [@media(max-height:420px)]:h-10 [@media(max-height:420px)]:w-10"
           @click="emit('toggle')"
         >
           <svg v-if="playing" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
@@ -133,19 +143,24 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
         </LmIconButton>
       </div>
 
-      <div class="min-w-0 flex-1">
+      <!-- En móvil la hora manda el ancho (flex-1) y la fecha va debajo; en
+           escritorio las dos caben al lado de la pista y no deben robarle
+           sitio, así que el bloque se encoge (`md:flex-none`). -->
+      <div class="min-w-0 flex-1 md:flex-none">
         <!-- La hora y su zona NO se truncan: «23:09 GM…» es peor que no
-             decir la zona. Lo que cede es la fecha, de abajo. -->
+             decir la zona. Lo que cede es la fecha. -->
         <p class="flex flex-wrap items-baseline gap-x-1.5">
           <span class="text-lm-time tabular-nums text-lm-text">{{ timeLabel }}</span>
           <span class="whitespace-nowrap text-lm-body-sm text-lm-text-muted">{{ zone }}</span>
         </p>
-        <p class="truncate text-lm-body-sm text-lm-text-muted [@media(max-height:420px)]:hidden">
+        <p class="truncate text-lm-body-sm text-lm-text-muted md:hidden [@media(max-height:420px)]:hidden">
           {{ dateLabel }} · {{ atLast ? t('timeline.lastSweep') : t('timeline.pastSweep') }}
         </p>
       </div>
 
-      <div class="flex shrink-0 items-center gap-2">
+
+
+      <div class="flex shrink-0 items-center gap-2 md:order-last">
         <LmChip
           :interactive="true"
           data-testid="timeline-menu"
@@ -164,19 +179,19 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
           {{ speed }}×
         </LmChip>
       </div>
-    </div>
 
-    <div class="mt-1">
-      <TimelineStrip
-        :times="times"
-        :current="current"
-        :gaps="gaps"
-        :clock="clock"
-        :playing="playing"
-        :hide-live="hideLive"
-        @select="emit('select', $event)"
-        @step="emit('step', $event)"
-      />
+      <div class="w-full min-w-0 md:w-auto md:flex-1">
+        <TimelineStrip
+          :times="times"
+          :current="current"
+          :gaps="gaps"
+          :clock="clock"
+          :playing="playing"
+          :hide-live="hideLive"
+          @select="emit('select', $event)"
+          @step="emit('step', $event)"
+        />
+      </div>
     </div>
 
     <!-- El SVG de la leyenda tiene viewBox 320×46 y `w-full`: sin un tope de

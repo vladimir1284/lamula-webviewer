@@ -89,6 +89,16 @@ describe('TimeSheet', () => {
     expect(w.find('[data-testid="legend-compact"]').exists()).toBe(false)
   })
 
+  it('la pista es un solo nodo, no uno por tamaño de pantalla', () => {
+    // El timebar de escritorio pone la pista en la MISMA fila que los
+    // controles (D62, ajuste posterior) y el de móvil la baja a su renglón.
+    // Se consigue con `flex-wrap` + `order`, no duplicando el componente:
+    // dos pistas serían dos `timeline-slider` y el modo estricto de
+    // Playwright se rompe aunque una esté oculta.
+    const w = mountSheet()
+    expect(w.findAll('[data-testid="timeline-slider"]')).toHaveLength(1)
+  })
+
   it('las palabras de intensidad solo acompañan a la reflectividad', async () => {
     const w = mountSheet({ palette: n0b.palette, withWords: true })
     expect(w.text()).toContain('Moderada')

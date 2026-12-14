@@ -233,7 +233,7 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
     <div
       ref="trackEl"
       data-testid="timeline-slider"
-      class="relative h-11 touch-none select-none"
+      class="relative h-11 touch-none select-none md:h-8"
       role="slider"
       tabindex="0"
       :aria-label="t('timeline.sliderAriaLabel')"
@@ -271,7 +271,7 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
         data-testid="timeline-tick"
         :data-time="time"
         :aria-current="time === current"
-        class="absolute top-1/2 h-11 w-4 -translate-x-1/2 -translate-y-1/2 opacity-0"
+        class="absolute top-1/2 h-11 w-4 -translate-x-1/2 -translate-y-1/2 opacity-0 md:h-8"
         :style="{ left: at(pct(time)) }"
         :aria-label="formatFull(time, clock)"
         @click.stop="emit('select', time)"
@@ -280,7 +280,7 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
       <div
         v-if="displayIso"
         data-testid="timeline-handle"
-        class="pointer-events-none absolute top-1/2 grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-lm-border bg-lm-surface shadow-lm-float"
+        class="pointer-events-none absolute top-1/2 grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-lm-border bg-lm-surface shadow-lm-float md:h-5 md:w-5"
         :style="{ left: at(handlePct) }"
       >
         <span class="h-2 w-2 rounded-full bg-lm-accent" />
@@ -299,13 +299,13 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
 
     <!-- extremos: hora de inicio a la izquierda, y a la derecha «Ahora» o,
          si la vista se quedó atrás, el acceso para volver al último barrido -->
-    <div class="flex items-center justify-between px-3 text-lm-caption text-lm-text-muted">
+    <div class="flex items-center justify-between px-3 text-lm-caption leading-none text-lm-text-muted">
       <span class="tabular-nums">{{ startLabel }}</span>
       <button
         v-if="!hideLive && lastTime && !atLast"
         type="button"
         data-testid="timeline-go-now"
-        class="inline-flex h-7 items-center gap-1 rounded-full bg-lm-live-soft px-2.5 text-lm-caption font-semibold text-lm-live"
+        class="inline-flex h-7 items-center gap-1 rounded-full bg-lm-live-soft px-2.5 text-lm-caption font-semibold text-lm-live md:h-5"
         @click="emit('select', lastTime)"
       >
         <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lm-live-dot" />

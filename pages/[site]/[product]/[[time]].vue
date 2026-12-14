@@ -1124,7 +1124,7 @@ function onSatOpacityInput(event: Event) {
            esté abierta. Las dos ocupan el mismo sitio y compiten por el
            pulgar, así que se excluyen. -->
       <div
-        class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-5 md:left-[400px] md:right-5"
+        class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:left-[400px] md:right-5"
       >
         <NearbyNotice
           v-if="nearbySite"

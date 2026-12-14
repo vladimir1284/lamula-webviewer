@@ -803,7 +803,7 @@ const singleRadarPath = computed(() => {
 
       <MapZoomControls :handle="radarMap" />
 
-      <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-5 md:left-[400px] md:right-5">
+      <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:left-[400px] md:right-5">
         <div class="pointer-events-auto">
           <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float">
             {{ t('status.timeline.mosaicError', { detail: timelineFetchError }) }}
