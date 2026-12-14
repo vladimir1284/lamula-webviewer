@@ -45,6 +45,8 @@ const props = withDefaults(defineProps<{
   units?: UnitsPref
   /** true solo para productos de reflectividad: la leyenda añade palabras */
   withWords?: boolean
+  /** plegada: solo queda el control para volver a abrirla */
+  collapsed?: boolean
 }>(), {
   clock: 'utc',
   hideLive: false,
@@ -54,6 +56,7 @@ const props = withDefaults(defineProps<{
   showPalette: true,
   units: 'imperial',
   withWords: false,
+  collapsed: false,
 })
 
 const emit = defineEmits<{
@@ -61,6 +64,7 @@ const emit = defineEmits<{
   step: [dir: 1 | -1]
   toggle: []
   menu: []
+  'toggle-collapsed': []
 }>()
 
 /** Hora grande del barrido que se está viendo. */
@@ -93,15 +97,56 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
 </script>
 
 <template>
+  <!-- Plegada: una pastilla con la hora y el acceso para volver a abrirla.
+       La hora sigue a la vista a propósito — plegar la barra es para ver más
+       mapa, no para dejar de saber qué barrido se está mirando. -->
+  <div v-if="collapsed" class="flex justify-center px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:justify-start md:pb-0">
+    <button
+      type="button"
+      data-testid="timeline-show"
+      :aria-label="t('timeline.show')"
+      :aria-expanded="false"
+      aria-controls="timeline"
+      class="pointer-events-auto flex h-11 items-center gap-2 rounded-lm-xl border border-lm-border bg-lm-surface px-3 shadow-lm-float md:h-10"
+      @click="emit('toggle-collapsed')"
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="text-lm-text-muted">
+        <path d="m6 15 6-6 6 6" />
+      </svg>
+      <span class="text-lm-body font-semibold tabular-nums text-lm-text">{{ timeLabel }}</span>
+      <span class="text-lm-body-sm text-lm-text-muted">{{ zone }}</span>
+    </button>
+  </div>
+
   <div
+    v-else
+    id="timeline"
     data-testid="timeline"
-    class="rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1 shadow-lm-sheet md:rounded-lm-panel md:border md:px-4 md:py-2 md:shadow-lm-float"
+    class="relative rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:rounded-lm-panel md:border md:px-4 md:py-2 md:shadow-lm-float"
   >
     <!-- Pantalla baja (un móvil girado mide 640×360): la hoja se queda con lo
          imprescindible. Sin esto se comía 273 px de 360 — medido, no estimado
          (misma disciplina que D55). La condición es el ALTO del viewport, no
          el ancho: en vertical a 360 px hay sitio de sobra. -->
-    <div class="mx-auto mb-1 h-1 w-9 rounded-full bg-lm-border md:hidden [@media(max-height:420px)]:hidden" aria-hidden="true" />
+    <!-- El asa ES el control de plegado en móvil: ya parece agarradera de
+         hoja, y así no cuesta un botón más en una fila que no tiene sitio.
+         Va ABSOLUTA para no sumar alto — como fila costaba 12 px de los 142.
+         Su objetivo táctil mide 24×80: los 24 px del mínimo de WCAG 2.5.8,
+         no los 44 que D55 exige a los controles principales (reproducir y la
+         pista), que es donde esos 44 se ganan el sitio. El equivalente de
+         escritorio sí es un botón de la barra. Centrada: a esa altura y a
+         esa x solo está el texto de la hora, que no es clicable. -->
+    <button
+      type="button"
+      data-testid="timeline-hide-mobile"
+      :aria-label="t('timeline.hide')"
+      :aria-expanded="true"
+      aria-controls="timeline"
+      class="absolute left-1/2 top-0 flex h-6 w-20 -translate-x-1/2 items-center justify-center md:hidden [@media(max-height:420px)]:hidden"
+      @click="emit('toggle-collapsed')"
+    >
+      <span class="h-1 w-9 rounded-full bg-lm-border" />
+    </button>
 
     <!-- Una sola fila en `md:`, dos en móvil. La pista lleva `w-full` para
          forzar el salto de línea debajo de `md` y `md:flex-1` para ponerse en
@@ -179,6 +224,21 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
         >
           {{ speed }}×
         </LmChip>
+
+        <!-- Escritorio: botón propio. Acá no hay asa que reutilizar. -->
+        <LmIconButton
+          :label="t('timeline.hide')"
+          size="bar"
+          data-testid="timeline-hide"
+          class="hidden h-9 w-9 md:grid"
+          :expanded="true"
+          controls="timeline"
+          @click="emit('toggle-collapsed')"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </LmIconButton>
       </div>
 
       <div class="w-full min-w-0 md:w-auto md:flex-1">

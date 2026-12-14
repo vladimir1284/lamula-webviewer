@@ -33,6 +33,7 @@ import { zLightningBucketFile, zWindGridFile } from '#shared/contract'
 import { isReflectivity, rasterProductDef } from '#shared/products'
 import { mosaicLayersQueryPatch, mosaicQueryPatch, parseMosaicRoute, useMosaicNavigate } from '../../../../composables/useMosaicRoute'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../../composables/useViewerPrefs'
+import { loadTimebarCollapsed, saveTimebarCollapsed } from '../../../../composables/useTimebarVisibility'
 import { useThemeState } from '../../../../composables/useTheme'
 import { animationMachine } from '../../../../machines/animation'
 import { mosaicViewerMachine } from '../../../../machines/mosaic-viewer'
@@ -290,6 +291,14 @@ watch(
     if (parsed) send({ type: 'ROUTE_CHANGED', route: parsed })
   },
 )
+// Barra de tiempo plegada (D62), misma clave que en el viewer de un solo
+// radar: plegarla en una vista la deja plegada en la otra.
+const timebarCollapsed = ref(false)
+function onToggleTimebar() {
+  timebarCollapsed.value = !timebarCollapsed.value
+  saveTimebarCollapsed(timebarCollapsed.value)
+}
+
 // Tema resuelto (D62): solo se lee, los efectos los monta app.vue.
 const { resolved: resolvedTheme } = useThemeState()
 
@@ -309,6 +318,7 @@ onMounted(() => {
     },
   })
   applyDefaultBase(prefs?.base)
+  timebarCollapsed.value = loadTimebarCollapsed()
   // nunca en SSR (onMounted es client-only) — evita el doble fetch
   // servidor+cliente de las capas que vengan encendidas en la URL
   send({ type: 'OVERLAY_INIT' })
@@ -825,6 +835,8 @@ const singleRadarPath = computed(() => {
             :show-palette="ctx.showPalette"
             :units="ctx.units"
             :with-words="isReflectivity(productDef)"
+            :collapsed="timebarCollapsed"
+            @toggle-collapsed="onToggleTimebar"
             @select="onTimelineSelect"
             @step="onTimelineStep"
             @toggle="onToggleAnimation"

@@ -19,6 +19,8 @@
     "followLive": "Seguir en directo",
     "lastSweep": "último barrido",
     "pastSweep": "barrido anterior",
-    "windowMinutes": "{n} min"
+    "windowMinutes": "{n} min",
+    "hide": "Ocultar la barra de tiempo",
+    "show": "Mostrar la barra de tiempo"
   }
 }

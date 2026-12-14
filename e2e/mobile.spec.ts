@@ -420,3 +420,45 @@ test.describe('alto de la hoja del tiempo en móvil', () => {
     await expect(page.getByTestId('timeline-go-now')).toBeHidden()
   })
 })
+
+/**
+ * Plegar la barra de tiempo. Lo pidió el usuario tras el recorte de alto: aun
+ * con 142 px, a veces lo que hace falta es el mapa entero.
+ *
+ * La preferencia vive en `lamula:timebar`, clave propia — `lamula:prefs` está
+ * versionado con migraciones y subirlo de versión por un booleano de chrome
+ * obliga a tocar cinco ramas y sus tests.
+ */
+test.describe('plegar la barra de tiempo', () => {
+  test.use({ viewport: PHONE })
+
+  test('se pliega, deja la hora a la vista y se vuelve a abrir', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    await expect(page.getByTestId('timeline')).toBeVisible()
+
+    await page.getByTestId('timeline-hide-mobile').click()
+    await expect(page.getByTestId('timeline')).toHaveCount(0)
+
+    const pill = page.getByTestId('timeline-show')
+    await expect(pill).toBeVisible()
+    // plegar es para ver más mapa, no para perder de vista el barrido
+    await expect(pill).toContainText(':')
+    const b = await box(pill)
+    expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
+
+    await pill.click()
+    await expect(page.getByTestId('timeline')).toBeVisible()
+  })
+
+  test('el pliegue sobrevive a una recarga', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    await page.getByTestId('timeline-hide-mobile').click()
+    await expect(page.getByTestId('timeline-show')).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByTestId('timeline-show')).toBeVisible()
+    await expect(page.getByTestId('timeline')).toHaveCount(0)
+
+    expect(await page.evaluate(() => localStorage.getItem('lamula:timebar'))).toBe('collapsed')
+  })
+})

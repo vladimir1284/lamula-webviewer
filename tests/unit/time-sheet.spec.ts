@@ -99,6 +99,24 @@ describe('TimeSheet', () => {
     expect(w.findAll('[data-testid="timeline-slider"]')).toHaveLength(1)
   })
 
+  it('plegada deja solo el control para volver a abrirla, con la hora', async () => {
+    const w = mountSheet({ collapsed: true })
+    expect(w.find('[data-testid="timeline"]').exists()).toBe(false)
+    const show = w.get('[data-testid="timeline-show"]')
+    // La hora sigue a la vista: plegar es para ver más mapa, no para dejar de
+    // saber qué barrido se está mirando.
+    expect(show.text()).toContain('03:53')
+    await show.trigger('click')
+    expect(w.emitted('toggle-collapsed')).toHaveLength(1)
+  })
+
+  it('desplegada ofrece los dos controles de plegado (móvil y escritorio)', async () => {
+    const w = mountSheet()
+    expect(w.find('[data-testid="timeline-show"]').exists()).toBe(false)
+    expect(w.find('[data-testid="timeline-hide"]').exists()).toBe(true)
+    expect(w.find('[data-testid="timeline-hide-mobile"]').exists()).toBe(true)
+  })
+
   it('las palabras de intensidad solo acompañan a la reflectividad', async () => {
     const w = mountSheet({ palette: n0b.palette, withWords: true })
     expect(w.text()).toContain('Moderada')

@@ -21,6 +21,7 @@ import { useSeoPage, useSeoProduct } from '../../../composables/useSeoPage'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../composables/useViewerPrefs'
 import { rememberSite } from '../../../composables/useRecentSites'
 import { NEARBY_NOTICE_MS, takeNearbyFlag } from '../../../composables/useNearbyNotice'
+import { loadTimebarCollapsed, saveTimebarCollapsed } from '../../../composables/useTimebarVisibility'
 import { useThemeState } from '../../../composables/useTheme'
 import type { ReferenceSpacing } from '../../../composables/useReferenceSpacing'
 import { loadSpacing, saveSpacing } from '../../../composables/useReferenceSpacing'
@@ -243,6 +244,8 @@ onMounted(() => {
   applyDefaultBase(prefs?.base)
   recentSites.value = rememberSite(ctx.value.site)
 
+  timebarCollapsed.value = loadTimebarCollapsed()
+
   const flagged = takeNearbyFlag()
   if (flagged && flagged === ctx.value.site) {
     nearbySite.value = flagged
@@ -276,6 +279,15 @@ const ctx = computed(() => snapshot.value.context)
 const radarChip = ref<{ openPicker: () => void } | null>(null)
 const nearbySite = ref<string | null>(null)
 let nearbyTimer: ReturnType<typeof setTimeout> | null = null
+
+// Barra de tiempo plegada (D62). Se lee TRAS montar, como el tema y la
+// frescura: `localStorage` no existe en SSR y pintar la barra en el servidor
+// para quitarla al hidratar sería un salto de layout a la vista.
+const timebarCollapsed = ref(false)
+function onToggleTimebar() {
+  timebarCollapsed.value = !timebarCollapsed.value
+  saveTimebarCollapsed(timebarCollapsed.value)
+}
 
 const mapPoint = ref<CursorSample | null>(null)
 const mapCenter = ref<{ lat: number, lon: number } | null>(null)
@@ -1177,6 +1189,8 @@ function onSatOpacityInput(event: Event) {
             :show-palette="ctx.showPalette"
             :units="ctx.units"
             :with-words="isReflectivity(productDef)"
+            :collapsed="timebarCollapsed"
+            @toggle-collapsed="onToggleTimebar"
             @select="onTimelineSelect"
             @step="onTimelineStep"
             @toggle="onToggleAnimation"
