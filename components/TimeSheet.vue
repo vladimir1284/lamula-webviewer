@@ -85,7 +85,8 @@ const windowMinutes = computed(() => {
   return Math.round((naiveUtcToEpochMs(last) - naiveUtcToEpochMs(first)) / 60_000)
 })
 
-const atLast = computed(() => !!props.current && props.current === props.times.at(-1))
+const lastTime = computed(() => props.times.at(-1) ?? null)
+const atLast = computed(() => !!props.current && props.current === lastTime.value)
 
 /** Las cuatro palabras de la leyenda, repartidas a lo ancho de la barra. */
 const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
@@ -94,13 +95,13 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
 <template>
   <div
     data-testid="timeline"
-    class="rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:rounded-lm-panel md:border md:px-4 md:py-2 md:shadow-lm-float"
+    class="rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1 shadow-lm-sheet md:rounded-lm-panel md:border md:px-4 md:py-2 md:shadow-lm-float"
   >
     <!-- Pantalla baja (un móvil girado mide 640×360): la hoja se queda con lo
          imprescindible. Sin esto se comía 273 px de 360 — medido, no estimado
          (misma disciplina que D55). La condición es el ALTO del viewport, no
          el ancho: en vertical a 360 px hay sitio de sobra. -->
-    <div class="mx-auto mb-2 h-1 w-9 rounded-full bg-lm-border md:hidden [@media(max-height:420px)]:hidden" aria-hidden="true" />
+    <div class="mx-auto mb-1 h-1 w-9 rounded-full bg-lm-border md:hidden [@media(max-height:420px)]:hidden" aria-hidden="true" />
 
     <!-- Una sola fila en `md:`, dos en móvil. La pista lleva `w-full` para
          forzar el salto de línea debajo de `md` y `md:flex-1` para ponerse en
@@ -124,7 +125,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
           type="button"
           data-testid="anim-play"
           :aria-label="playing ? t('timeline.pause') : t('timeline.play')"
-          class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-lm-primary text-lm-on-primary shadow-lm-float md:h-10 md:w-10 [@media(max-height:420px)]:h-10 [@media(max-height:420px)]:w-10"
+          class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-lm-primary text-lm-on-primary shadow-lm-float md:h-10 md:w-10 [@media(max-height:420px)]:h-10 [@media(max-height:420px)]:w-10"
           @click="emit('toggle')"
         >
           <svg v-if="playing" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
@@ -149,11 +150,11 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
       <div class="min-w-0 flex-1 md:flex-none">
         <!-- La hora y su zona NO se truncan: «23:09 GM…» es peor que no
              decir la zona. Lo que cede es la fecha. -->
-        <p class="flex flex-wrap items-baseline gap-x-1.5">
-          <span class="text-lm-time tabular-nums text-lm-text">{{ timeLabel }}</span>
-          <span class="whitespace-nowrap text-lm-body-sm text-lm-text-muted">{{ zone }}</span>
+        <p class="flex flex-wrap items-baseline gap-x-1.5 leading-none">
+          <span class="text-lm-time leading-none tabular-nums text-lm-text">{{ timeLabel }}</span>
+          <span class="whitespace-nowrap text-lm-body-sm leading-none text-lm-text-muted">{{ zone }}</span>
         </p>
-        <p class="truncate text-lm-body-sm text-lm-text-muted md:hidden [@media(max-height:420px)]:hidden">
+        <p class="truncate text-lm-caption leading-tight text-lm-text-muted md:hidden [@media(max-height:420px)]:hidden">
           {{ dateLabel }} · {{ atLast ? t('timeline.lastSweep') : t('timeline.pastSweep') }}
         </p>
       </div>
@@ -194,12 +195,18 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
       </div>
     </div>
 
-    <!-- El SVG de la leyenda tiene viewBox 320×46 y `w-full`: sin un tope de
-         ancho, a 1280 px crecía a 184 px de alto y la hoja entera se comía
-         medio mapa (lo cazó un e2e de paneo, no la vista). -->
-    <div v-if="palette && showPalette" class="mt-1 max-w-[28rem] md:hidden [@media(max-height:420px)]:hidden" data-testid="legend-compact">
-      <MapLegend :palette="palette" :units="units" :show-range-folded="false" />
-      <p v-if="withWords" class="flex justify-between px-1 text-lm-caption text-lm-text-muted">
+    <!-- Leyenda de móvil: barra y PALABRAS, sin números — es lo que lleva la
+         maqueta, y es lo que entiende quien no lee radares. Con `MapLegend`
+         entero la hoja se iba a 246 px (29 % de un móvil de 844): su viewBox
+         320×46 con `w-full` da 49 px de alto solo de barra. -->
+    <div v-if="palette && showPalette" class="mt-1 md:hidden [@media(max-height:420px)]:hidden" data-testid="legend-compact">
+      <MapLegendCompact
+        :palette="palette"
+        :units="units"
+        :show-ticks="!withWords"
+        class="text-lm-text-muted"
+      />
+      <p v-if="withWords" class="mt-0.5 flex justify-between px-1 text-lm-caption leading-none text-lm-text-muted">
         <span v-for="w in WORDS" :key="w">{{ t(`map.intensity.${w}`) }}</span>
       </p>
     </div>

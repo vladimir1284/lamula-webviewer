@@ -383,3 +383,40 @@ test.describe('menú Más en móvil', () => {
     expect(Math.min(more.width, more.height)).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
   })
 })
+
+/**
+ * Alto de la hoja del tiempo en móvil. Medido a 390×844 antes del ajuste:
+ * 246 px, el 29 % de la pantalla, con la leyenda entera (`MapLegend` tiene
+ * viewBox 320×46 y `w-full`: a 366 px de ancho son 49 px solo de barra) y una
+ * fila propia para los extremos de la pista.
+ *
+ * El suelo son los dos objetivos táctiles que exige D55: reproducir (44) y la
+ * pista (44). Lo demás —asa, relleno, leyenda— se recortó hasta donde da.
+ */
+test.describe('alto de la hoja del tiempo en móvil', () => {
+  test.use({ viewport: PHONE })
+
+  test('cabe en 150 px', async ({ page }) => {
+    // En píxeles y no en proporción de la pantalla: el alto de la hoja no
+    // depende del viewport, así que una fracción solo mide lo alto que sea el
+    // móvil del test. 150 deja margen sobre los ~142 medidos sin convertir el
+    // número en un calco de la implementación.
+    await gotoViewer(page, series.times.at(-1)!)
+    const sheet = await box(page.getByTestId('timeline'))
+    expect(sheet.height, `la hoja mide ${Math.round(sheet.height)} px`).toBeLessThanOrEqual(150)
+  })
+
+  test('los dos objetivos táctiles siguen en 44 px', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    for (const id of ['anim-play', 'timeline-slider']) {
+      const b = await box(page.getByTestId(id))
+      expect(Math.min(b.width, b.height), `${id} mide ${b.width}×${b.height}`).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
+    }
+  })
+
+  test('la fila de extremos de la pista no existe acá', async ({ page }) => {
+    // Lo que decía ya está arriba: la hora grande es el barrido mostrado.
+    await gotoViewer(page, series.times.at(-1)!)
+    await expect(page.getByTestId('timeline-go-now')).toBeHidden()
+  })
+})

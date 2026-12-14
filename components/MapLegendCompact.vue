@@ -23,15 +23,25 @@ import { LEGEND_BASE_WIDTH, legendGeometry } from '../utils/export/legend-geomet
 const { t } = useI18n()
 
 const props = withDefaults(
-  defineProps<{ palette: Palette, units?: UnitsPref }>(),
-  { units: 'imperial' },
+  defineProps<{
+    palette: Palette
+    units?: UnitsPref
+    /**
+     * Números bajo la barra. La maqueta móvil no los lleva: ahí la barra va
+     * acompañada de las PALABRAS («Ligera · Moderada · Fuerte»), que es lo
+     * que entiende quien no lee radares, y las dos filas no caben.
+     */
+    showTicks?: boolean
+  }>(),
+  { units: 'imperial', showTicks: true },
 )
 
-/** Alto del `viewBox`: barra (7) + hueco (2) + números (11). */
-const VIEW_H = 20
+/** Alto del `viewBox`: barra (7) + hueco (2) + números (11). Sin números, la
+ *  barra es todo lo que hay. */
 const BAR_H = 7
 const LABEL_Y = 18
 const LABEL_SIZE = 9
+const viewH = computed(() => (props.showTicks ? 20 : BAR_H))
 
 const g = computed(() => legendGeometry(props.palette, props.units, LEGEND_BASE_WIDTH))
 const gradientStops = computed(() =>
@@ -42,7 +52,7 @@ const gradientStops = computed(() =>
 <template>
   <svg
     data-testid="legend-compact-bar"
-    :viewBox="`0 0 ${LEGEND_BASE_WIDTH} ${VIEW_H}`"
+    :viewBox="`0 0 ${LEGEND_BASE_WIDTH} ${viewH}`"
     class="w-full"
     role="img"
     :aria-label="t('map.legendAriaLabel', { unit: g.unitLabel })"
@@ -67,7 +77,7 @@ const gradientStops = computed(() =>
     />
 
     <text
-      v-for="(tick, i) in g.ticks.filter(x => x.showLabel)"
+      v-for="(tick, i) in (showTicks ? g.ticks.filter(x => x.showLabel) : [])"
       :key="`t-${i}`"
       :x="tick.x"
       :y="LABEL_Y"
