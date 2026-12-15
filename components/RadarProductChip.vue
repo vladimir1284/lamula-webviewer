@@ -21,7 +21,7 @@ import type { UnitsPref } from '../utils/units'
 // en los tests de vitest, que corren fuera del runtime de Nuxt.
 import { useProductLabel } from '../composables/useProductLabel'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   radars: Radar[]
   site: string
   rasterProducts: Product[]
@@ -43,11 +43,23 @@ const props = defineProps<{
   recent?: string[]
   /** ruta al mosaico que incluye este sitio (D43/P4); null = no pertenece a ninguno */
   mosaicPath?: string | null
-}>()
+  /**
+   * Panel desplegado en escritorio. Lo gobierna la PÁGINA y no este
+   * componente porque «Ocultar paleta y detalles» hace lo que dice: también
+   * esconde la tarjeta de leyenda, que es un hermano, no un hijo.
+   */
+  detailsOpen?: boolean
+}>(), {
+  domains: () => [],
+  recent: () => [],
+  mosaicPath: null,
+  detailsOpen: true,
+})
 
 const emit = defineEmits<{
   'select-site': [site: string]
   'select-product': [code: number]
+  'update:detailsOpen': [open: boolean]
 }>()
 
 const { t } = useI18n()
@@ -56,10 +68,16 @@ const productLabel = useProductLabel()
 const pickerOpen = ref(false)
 // El detalle nace abierto en escritorio y cerrado en móvil, donde el mapa
 // manda; un error lo abre en los dos casos sin esperar a que nadie toque.
-const detailsOpen = ref(true)
 const expanded = ref(false)
+/** Plegado en escritorio: la tarjeta se reduce a una línea, como la barra de
+ *  botones de arriba a la derecha. */
+const collapsed = computed(() => props.detailsOpen === false && !hasError.value)
 const vcpInfoModal = ref<{ open: () => void }>()
 const hasError = computed(() => Boolean(props.radarsError || props.rasterFetchError || !props.productDef))
+function toggleDetails() {
+  emit('update:detailsOpen', !props.detailsOpen)
+  expanded.value = !expanded.value
+}
 
 const productName = computed(() => productLabel(props.productDef, String(props.product)))
 
@@ -70,11 +88,17 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
 
 <template>
   <div
-    class="pointer-events-auto absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex w-[calc(100vw-5.75rem)] flex-col items-start gap-2 md:left-5 md:top-5 md:w-[360px] md:max-w-[calc(100vw-2rem)] md:gap-3 md:rounded-lm-panel md:border md:border-lm-border md:bg-lm-surface md:p-4 md:shadow-lm-float"
+    class="pointer-events-auto absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex w-[calc(100vw-5.75rem)] flex-col items-start gap-2 md:left-5 md:top-5 md:max-w-[calc(100vw-2rem)] md:rounded-lm-panel md:border md:border-lm-border md:bg-lm-surface md:shadow-lm-float"
+    :class="collapsed
+      ? 'md:h-11 md:w-auto md:flex-row md:items-center md:gap-1 md:px-1.5 md:py-0'
+      : 'md:w-[360px] md:gap-3 md:p-4'"
   >
     <!-- Fila de marca: solo en escritorio. En móvil la marca no cabe sin
          robarle sitio al mapa, y el favicon ya identifica la pestaña. -->
-    <div class="hidden w-full flex-wrap items-center gap-x-2 gap-y-1 md:flex">
+    <div
+      class="hidden w-full flex-wrap items-center gap-x-2 gap-y-1 md:flex"
+      :class="{ 'md:!hidden': collapsed }"
+    >
       <AppLogo :size="30" class="shrink-0" />
       <span class="text-[16px] text-lm-text">
         <strong class="font-brand font-bold">LAMULA</strong> WebViewer
@@ -87,24 +111,34 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       type="button"
       data-testid="radar-chip-toggle"
       class="flex h-14 w-full items-center gap-3 rounded-lm-xl border border-lm-border bg-lm-surface px-3 text-left shadow-lm-float md:bg-lm-surface-muted md:shadow-none"
+      :class="collapsed ? 'md:h-9 md:w-auto md:gap-2 md:border-0 md:bg-transparent md:px-1' : ''"
       :aria-expanded="pickerOpen"
       aria-controls="radar-picker"
       @click="pickerOpen = true"
     >
-      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lm-md bg-lm-accent-soft text-lm-accent" aria-hidden="true">
+      <span
+        class="grid h-9 w-9 shrink-0 place-items-center rounded-lm-md bg-lm-accent-soft text-lm-accent"
+        :class="{ 'md:h-7 md:w-7': collapsed }"
+        aria-hidden="true"
+      >
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <circle cx="12" cy="12" r="2.5" />
           <path d="M12 5.5a6.5 6.5 0 0 1 6.5 6.5" />
           <path d="M12 2a10 10 0 0 1 10 10" />
         </svg>
       </span>
-      <span class="min-w-0 flex-1">
+      <!-- Plegada, sitio y producto van en la MISMA línea; desplegada, uno
+           sobre otro como en móvil. -->
+      <span class="min-w-0 flex-1" :class="collapsed ? 'md:flex md:items-baseline md:gap-1.5' : ''">
         <span class="block truncate text-lm-body font-semibold text-lm-text">{{ site }}</span>
         <span class="block truncate text-lm-body-sm text-lm-text-muted">{{ productName }}</span>
       </span>
       <!-- Tecla dibujada: el atajo existe de verdad (ver la página), así que
            se enseña donde hay teclado. -->
-      <kbd class="hidden h-6 w-6 shrink-0 place-items-center rounded-lm-sm border border-lm-border bg-lm-surface text-lm-caption text-lm-text-muted md:grid">/</kbd>
+      <kbd
+        class="hidden h-6 w-6 shrink-0 place-items-center rounded-lm-sm border border-lm-border bg-lm-surface text-lm-caption text-lm-text-muted md:grid"
+        :class="{ 'md:!hidden': collapsed }"
+      >/</kbd>
       <svg class="shrink-0 text-lm-icon-subtle" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="m6 9 6 6 6-6" />
       </svg>
@@ -113,13 +147,22 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
     <!-- Fila de estado: frescura, acceso al mosaico y el botón de detalle.
          Fuera del <button> de arriba: un <a> dentro de un <button> es HTML
          inválido, y de paso el nombre accesible del botón queda limpio (D56). -->
-    <div class="flex w-full flex-wrap items-center gap-2">
-      <FreshnessBadge v-if="radar" :last-seen-at="radar.last_seen_at" class="ml-0 md:hidden" />
+    <div
+      class="flex w-full flex-wrap items-center gap-2"
+      :class="{ 'md:w-auto md:flex-nowrap': collapsed }"
+    >
+      <FreshnessBadge
+        v-if="radar"
+        :last-seen-at="radar.last_seen_at"
+        class="ml-0 md:hidden"
+        :class="{ 'md:!inline-flex': collapsed }"
+      />
       <NuxtLink
         v-if="mosaicPath"
         data-testid="mosaic-enter-link"
         :to="mosaicPath"
         class="inline-flex min-h-lm-touch items-center rounded-full px-2 text-lm-body-sm font-medium text-lm-accent underline-offset-2 hover:underline"
+        :class="{ 'md:!hidden': collapsed }"
       >
         {{ t('chip.mosaicLink') }}
       </NuxtLink>
@@ -127,11 +170,25 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
         type="button"
         data-testid="radar-chip-details-toggle"
         class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float md:ml-auto md:shadow-none"
+        :class="collapsed ? 'md:h-9 md:w-9 md:justify-center md:border-0 md:px-0' : ''"
         :aria-expanded="detailsOpen"
         aria-controls="radar-chip-details"
-        @click="detailsOpen = !detailsOpen; expanded = !expanded"
+        :aria-label="collapsed ? t('chip.detailsExpand') : undefined"
+        @click="toggleDetails"
       >
-        {{ detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand') }}
+        <!-- Plegado se queda en icono, como los botones de la barra de arriba
+             a la derecha: «Mostrar paleta y detalles» son 160 px de una línea
+             que existe justo para no ocupar sitio. -->
+        <span :class="{ 'md:hidden': collapsed }">
+          {{ detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand') }}
+        </span>
+        <svg
+          v-if="collapsed"
+          class="hidden md:block"
+          viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </button>
     </div>
 

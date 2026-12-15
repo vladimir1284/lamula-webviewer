@@ -280,6 +280,11 @@ const radarChip = ref<{ openPicker: () => void } | null>(null)
 const nearbySite = ref<string | null>(null)
 let nearbyTimer: ReturnType<typeof setTimeout> | null = null
 
+// Panel de identidad desplegado (D62). Vive acá y no en el chip porque
+// «Ocultar paleta y detalles» hace lo que dice: también esconde la tarjeta
+// de leyenda, que es hermana del chip, no hija.
+const detailsOpen = ref(true)
+
 // Barra de tiempo plegada (D62). Se lee TRAS montar, como el tema y la
 // frescura: `localStorage` no existe en SSR y pintar la barra en el servidor
 // para quitarla al hidratar sería un salto de layout a la vista.
@@ -1104,6 +1109,8 @@ function onSatOpacityInput(event: Event) {
         :domains="mosaicDomains ?? []"
         :recent="recentSites"
         :mosaic-path="mosaicPath"
+        :details-open="detailsOpen"
+        @update:details-open="detailsOpen = $event"
         @select-site="onSelectSite"
         @select-product="onSelectProduct"
       />
@@ -1123,7 +1130,7 @@ function onSatOpacityInput(event: Event) {
       />
 
       <LegendCard
-        v-if="productDef && ctx.showPalette"
+        v-if="productDef && ctx.showPalette && detailsOpen"
         :palette="productDef.palette"
         :units="ctx.units"
         :with-words="isReflectivity(productDef)"

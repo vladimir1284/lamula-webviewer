@@ -462,3 +462,54 @@ test.describe('plegar la barra de tiempo', () => {
     expect(await page.evaluate(() => localStorage.getItem('lamula:timebar'))).toBe('collapsed')
   })
 })
+
+/**
+ * Banda inferior de escritorio: la tarjeta de leyenda y la barra de tiempo
+ * están una al lado de la otra, así que tienen que medir lo mismo de alto.
+ * Ninguna de las dos lo consigue por su contenido — el de la leyenda cambia
+ * con el producto (las palabras solo acompañan a la reflectividad) —, así que
+ * las dos llevan el alto clavado y esto lo vigila.
+ */
+test.describe('banda inferior en escritorio', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('leyenda y barra de tiempo miden lo mismo y comparten base', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    const legend = await box(page.getByTestId('legend-card'))
+    const timeline = await box(page.getByTestId('timeline'))
+    expect(timeline.height).toBe(legend.height)
+    expect(Math.round(timeline.y + timeline.height)).toBe(Math.round(legend.y + legend.height))
+  })
+
+  test('«ocultar paleta y detalles» esconde TAMBIÉN la paleta', async ({ page }) => {
+    // El botón decía «paleta» y solo escondía el detalle: la tarjeta de
+    // leyenda es hermana del chip, no hija, y nadie le pasaba el estado.
+    await gotoViewer(page, series.times.at(-1)!)
+    await expect(page.getByTestId('legend-card')).toBeVisible()
+    await expect(page.getByTestId('raster-meta')).toBeVisible()
+
+    await page.getByTestId('radar-chip-details-toggle').click()
+    await expect(page.getByTestId('legend-card')).toBeHidden()
+    await expect(page.getByTestId('raster-meta')).toBeHidden()
+  })
+
+  test('plegado, el panel es una línea de la altura de la barra de arriba', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    // el GRUPO flotante, no el botón: los botones miden 36 dentro de 44
+    const toolbar = await page.getByTestId('toolbar-share').evaluate(
+      el => el.closest('div')!.getBoundingClientRect().height,
+    )
+    await page.getByTestId('radar-chip-details-toggle').click()
+
+    const panel = await page.getByTestId('radar-chip-toggle').evaluate((el) => {
+      const card = el.closest('div.pointer-events-auto')!.getBoundingClientRect()
+      return { width: card.width, height: card.height }
+    })
+    // misma altura que el grupo de botones flotantes de arriba a la derecha
+    expect(Math.round(panel.height)).toBe(44)
+    expect(Math.round(panel.height)).toBe(Math.round(toolbar))
+    // El ancho NO se afirma: plegado es automático y lo manda el contenido —
+    // con un dato viejo la insignia dice «hace 5 meses» y la tarjeta pasa de
+    // los 360 px del panel desplegado sin que eso sea un fallo.
+  })
+})

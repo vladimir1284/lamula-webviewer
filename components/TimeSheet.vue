@@ -12,8 +12,12 @@
 // **Dos disposiciones.** En móvil se apila: controles arriba, pista debajo,
 // leyenda al final — el pulgar llega a todo y hay alto de sobra. En `md:` va
 // TODO en una fila (controles · hora · pista · pastillas), que es lo que pide
-// la maqueta de escritorio y lo que deja el chrome en ~68 px en vez de 135:
+// la maqueta de escritorio y lo que deja el chrome en 60 px en vez de 135:
 // ahí el timebar compite con el mapa, no con el pulgar.
+//
+// El alto de escritorio está CLAVADO a 60 px porque tiene que coincidir con
+// el de `LegendCard`, que está a su izquierda en la misma banda; un e2e
+// compara los dos. El ancho es el 70 % del hueco que le deja la leyenda.
 import { computed } from 'vue'
 import { naiveUtcToEpochMs } from '#shared/contract'
 import type { Palette } from '#shared/products'
@@ -122,7 +126,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
     v-else
     id="timeline"
     data-testid="timeline"
-    class="relative rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:rounded-lm-panel md:border md:px-4 md:py-2 md:shadow-lm-float"
+    class="relative rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:flex md:h-[60px] md:w-[70%] md:items-center md:rounded-lm-panel md:border md:px-4 md:py-0 md:shadow-lm-float"
   >
     <!-- Pantalla baja (un móvil girado mide 640×360): la hoja se queda con lo
          imprescindible. Sin esto se comía 273 px de 360 — medido, no estimado
@@ -152,7 +156,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
          forzar el salto de línea debajo de `md` y `md:flex-1` para ponerse en
          la fila cuando hay sitio; las pastillas van al final con `order`. Un
          solo nodo por pieza: nada se duplica para cambiar de sitio. -->
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap md:gap-3">
+    <div class="flex w-full flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap md:gap-3">
       <div class="flex shrink-0 items-center gap-1">
         <LmIconButton
           :label="t('timeline.prevVolume')"

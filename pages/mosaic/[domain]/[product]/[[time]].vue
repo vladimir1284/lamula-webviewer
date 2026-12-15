@@ -291,6 +291,9 @@ watch(
     if (parsed) send({ type: 'ROUTE_CHANGED', route: parsed })
   },
 )
+// Panel de identidad desplegado (D62): gobierna también la tarjeta de leyenda.
+const detailsOpen = ref(true)
+
 // Barra de tiempo plegada (D62), misma clave que en el viewer de un solo
 // radar: plegarla en una vista la deja plegada en la otra.
 const timebarCollapsed = ref(false)
@@ -741,6 +744,8 @@ const singleRadarPath = computed(() => {
         :cells="cellsShown"
         :selected-cell="ctx.selectedCell"
         :single-radar-path="singleRadarPath"
+        :details-open="detailsOpen"
+        @update:details-open="detailsOpen = $event"
         @select-product="onSelectProduct"
         @select-site="onSelectSite"
         @select-cell="onSelectCell"
@@ -804,7 +809,7 @@ const singleRadarPath = computed(() => {
       />
 
       <LegendCard
-        v-if="productDef && ctx.showPalette"
+        v-if="productDef && ctx.showPalette && detailsOpen"
         :palette="productDef.palette"
         :units="ctx.units"
         :with-words="isReflectivity(productDef)"

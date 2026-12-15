@@ -10,6 +10,10 @@
 // La fila de «ambigüedad de rango» se dibuja acá y no en el SVG: la versión
 // compacta no la trae, y en la tarjeta cabe en la misma línea que el título
 // sin gastar un renglón propio.
+//
+// El alto está CLAVADO a 60 px: la barra de tiempo, a su derecha en la misma
+// banda, tiene que medir lo mismo, y su contenido no da el mismo número por
+// casualidad. Un e2e compara los dos.
 import { computed } from 'vue'
 import type { Palette } from '#shared/products'
 import type { UnitsPref } from '../utils/units'
@@ -34,7 +38,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
 <template>
   <div
     data-testid="legend-card"
-    class="pointer-events-auto absolute bottom-2 left-5 z-20 hidden w-[360px] rounded-lm-panel border border-lm-border bg-lm-surface px-3 py-1.5 shadow-lm-float md:block"
+    class="pointer-events-auto absolute bottom-2 left-5 z-20 hidden h-[60px] w-[360px] flex-col justify-center rounded-lm-panel border border-lm-border bg-lm-surface px-3 shadow-lm-float md:flex"
   >
     <!-- Título y «RF» en la MISMA línea: sin repetir la unidad, que la
          imprime ya la barra al final. -->
