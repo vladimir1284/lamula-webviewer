@@ -65,6 +65,61 @@ CREATE TABLE IF NOT EXISTS viewer.push_devices (
   fail_count    INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_push_devices_stale ON viewer.push_devices (last_ok_at);
+
+-- 0004_alert_rules.sql — decisión 64, reglas de alerta y libro mayor.
+CREATE TABLE IF NOT EXISTS viewer.alert_rules (
+  id             BIGSERIAL PRIMARY KEY,
+  endpoint_hash  TEXT NOT NULL REFERENCES viewer.push_devices(endpoint_hash) ON DELETE CASCADE,
+  name           TEXT NOT NULL,
+  enabled        BOOLEAN NOT NULL DEFAULT TRUE,
+  scope          TEXT NOT NULL CHECK (scope IN ('point','site')),
+  site_id        TEXT,
+  lat            DOUBLE PRECISION,
+  lon            DOUBLE PRECISION,
+  radius_km      DOUBLE PRECISION NOT NULL DEFAULT 30,
+  triggers       JSONB NOT NULL DEFAULT '{}'::jsonb,
+  -- Horas de silencio en minutos del día y en la zona de la regla;
+  -- from > to significa que el intervalo cruza la medianoche.
+  quiet_from     SMALLINT,
+  quiet_to       SMALLINT,
+  quiet_tz       TEXT,
+  min_interval_s INTEGER NOT NULL DEFAULT 1800,
+  daily_cap      INTEGER NOT NULL DEFAULT 20,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_alert_rules_active ON viewer.alert_rules (enabled, scope);
+CREATE INDEX IF NOT EXISTS idx_alert_rules_device ON viewer.alert_rules (endpoint_hash);
+
+CREATE TABLE IF NOT EXISTS viewer.alert_events (
+  id          BIGSERIAL PRIMARY KEY,
+  rule_id     BIGINT NOT NULL REFERENCES viewer.alert_rules(id) ON DELETE CASCADE,
+  trigger_key TEXT NOT NULL,
+  subject_key TEXT NOT NULL,
+  vol_time    TEXT NOT NULL,
+  fired_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  payload     JSONB NOT NULL DEFAULT '{}'::jsonb,
+  UNIQUE (rule_id, trigger_key, subject_key, vol_time)
+);
+CREATE INDEX IF NOT EXISTS idx_alert_events_recent
+  ON viewer.alert_events (rule_id, trigger_key, subject_key, fired_at DESC);
+CREATE INDEX IF NOT EXISTS idx_alert_events_cap ON viewer.alert_events (rule_id, fired_at DESC);
+
+CREATE TABLE IF NOT EXISTS viewer.alert_deliveries (
+  id            BIGSERIAL PRIMARY KEY,
+  event_id      BIGINT NOT NULL REFERENCES viewer.alert_events(id) ON DELETE CASCADE,
+  endpoint_hash TEXT NOT NULL,
+  http_status   INTEGER,
+  error         TEXT,
+  sent_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_alert_deliveries_event ON viewer.alert_deliveries (event_id);
+
+CREATE TABLE IF NOT EXISTS viewer.alert_cursor (
+  name         TEXT PRIMARY KEY,
+  cursor_value TEXT,
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `
 
 async function runMigration() {

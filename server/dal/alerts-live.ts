@@ -1,4 +1,18 @@
-import type { PushPlatform, PushSubscriptionInput } from '#shared/contract'
+// NINGUNA consulta de este fichero usa `now()` ni `EXTRACT(EPOCH …)`: son
+// solo-Postgres y el arnés de paridad corre sobre SQLite. Peor aún, el
+// `CURRENT_TIMESTAMP` de SQLite escribe `YYYY-MM-DD HH:MM:SS` y compararlo
+// con un ISO que lleva `T` da un orden lexicográfico INCORRECTO. Regla: el
+// reloj entra por parámetro, siempre como `toISOString()` (con `Z`), y nada
+// de la lógica lee un DEFAULT generado por la base.
+import type {
+  AlertHit,
+  AlertRule,
+  AlertRuleInput,
+  AlertTriggerConfig,
+  PushPlatform,
+  PushSubscriptionInput,
+} from '#shared/contract'
+import { zAlertTriggerConfig } from '#shared/contract'
 import type { AlertsDal, PushDevice } from './alerts-types'
 import type { PgLike } from './types'
 
@@ -21,6 +35,78 @@ const toDevice = (row: DeviceRow): PushDevice => ({
 })
 
 const SELECT_COLS = 'endpoint_hash, endpoint, p256dh, auth, platform, locale'
+
+interface RuleRow {
+  id: string | number
+  endpoint_hash: string
+  name: string
+  enabled: boolean | number
+  scope: string
+  site_id: string | null
+  lat: number | null
+  lon: number | null
+  radius_km: number
+  triggers: string | Record<string, unknown>
+  quiet_from: number | null
+  quiet_to: number | null
+  quiet_tz: string | null
+  min_interval_s: number
+  daily_cap: number
+}
+
+const RULE_COLS = 'id, endpoint_hash, name, enabled, scope, site_id, lat, lon, radius_km, '
+  + 'triggers, quiet_from, quiet_to, quiet_tz, min_interval_s, daily_cap'
+
+/**
+ * `triggers` llega como objeto en Postgres (JSONB) y como texto en el arnés de
+ * tests (SQLite), y en ambos casos puede traer la forma de una versión
+ * anterior. Se parsea con el schema, que rellena los defaults — una regla con
+ * `{}` guardado sigue siendo válida y usa los umbrales provisionales.
+ */
+function parseTriggers(raw: RuleRow['triggers']): AlertTriggerConfig {
+  const value = typeof raw === 'string' ? JSON.parse(raw || '{}') : (raw ?? {})
+  return zAlertTriggerConfig.parse(value)
+}
+
+function toRule(row: RuleRow): AlertRule {
+  return {
+    id: String(row.id),
+    endpointHash: row.endpoint_hash,
+    name: row.name,
+    enabled: Boolean(row.enabled),
+    scope: row.scope as AlertRule['scope'],
+    siteId: row.site_id,
+    lat: row.lat,
+    lon: row.lon,
+    radiusKm: row.radius_km,
+    triggers: parseTriggers(row.triggers),
+    quietHours: row.quiet_from === null || row.quiet_to === null
+      ? null
+      : { fromMinute: row.quiet_from, toMinute: row.quiet_to, tz: row.quiet_tz ?? 'UTC' },
+    minIntervalS: row.min_interval_s,
+    dailyCap: row.daily_cap,
+  }
+}
+
+/** Los 13 valores de una regla, en el orden de las columnas de INSERT/UPDATE. */
+function ruleParams(input: AlertRuleInput): unknown[] {
+  return [
+    input.name,
+    input.enabled,
+    input.scope,
+    input.siteId ?? null,
+    input.lat ?? null,
+    input.lon ?? null,
+    input.radiusKm,
+    JSON.stringify(input.triggers),
+    input.quietHours?.fromMinute ?? null,
+    input.quietHours?.toMinute ?? null,
+    input.quietHours?.tz ?? null,
+    input.minIntervalS,
+    input.dailyCap,
+  ]
+}
+
 
 export class AlertsLiveDal implements AlertsDal {
   constructor(private readonly db: PgLike) {}
@@ -84,6 +170,132 @@ export class AlertsLiveDal implements AlertsDal {
     await this.db.query(
       'UPDATE viewer.push_devices SET fail_count = fail_count + 1 WHERE endpoint_hash = $1',
       [endpointHash],
+    )
+  }
+  // --- Reglas ---
+
+  async createRule(endpointHash: string, input: AlertRuleInput): Promise<{ id: string }> {
+    const rows = await this.db.query<{ id: string | number }>(
+      `INSERT INTO viewer.alert_rules (
+         endpoint_hash, name, enabled, scope, site_id, lat, lon, radius_km,
+         triggers, quiet_from, quiet_to, quiet_tz, min_interval_s, daily_cap
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       RETURNING id`,
+      [endpointHash, ...ruleParams(input)],
+    )
+    return { id: String(rows[0]!.id) }
+  }
+
+  async updateRule(
+    endpointHash: string,
+    id: string,
+    input: AlertRuleInput,
+    updatedAt: string,
+  ): Promise<boolean> {
+    // El `endpoint_hash` va en el WHERE, no solo el id: un dispositivo no puede
+    // editar la regla de otro aunque adivine el id.
+    const rows = await this.db.query<{ id: string | number }>(
+      `UPDATE viewer.alert_rules SET
+         name = $3, enabled = $4, scope = $5, site_id = $6, lat = $7, lon = $8,
+         radius_km = $9, triggers = $10, quiet_from = $11, quiet_to = $12,
+         quiet_tz = $13, min_interval_s = $14, daily_cap = $15, updated_at = $16
+       WHERE id = $1 AND endpoint_hash = $2
+       RETURNING id`,
+      [id, endpointHash, ...ruleParams(input), updatedAt],
+    )
+    return rows.length > 0
+  }
+
+  async deleteRule(endpointHash: string, id: string): Promise<boolean> {
+    const rows = await this.db.query<{ id: string | number }>(
+      'DELETE FROM viewer.alert_rules WHERE id = $1 AND endpoint_hash = $2 RETURNING id',
+      [id, endpointHash],
+    )
+    return rows.length > 0
+  }
+
+  async listRulesByDevice(endpointHash: string): Promise<AlertRule[]> {
+    const rows = await this.db.query<RuleRow>(
+      `SELECT ${RULE_COLS} FROM viewer.alert_rules WHERE endpoint_hash = $1 ORDER BY id`,
+      [endpointHash],
+    )
+    return rows.map(toRule)
+  }
+
+  async listEnabledRules(): Promise<AlertRule[]> {
+    const rows = await this.db.query<RuleRow>(
+      `SELECT ${RULE_COLS} FROM viewer.alert_rules WHERE enabled ORDER BY id`,
+    )
+    return rows.map(toRule)
+  }
+
+  // --- Libro mayor ---
+
+  async claimEvent(
+    ruleId: string,
+    hit: AlertHit,
+    firedAt: string,
+  ): Promise<{ id: string } | null> {
+    const rows = await this.db.query<{ id: string | number }>(
+      `INSERT INTO viewer.alert_events
+         (rule_id, trigger_key, subject_key, vol_time, payload, fired_at)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (rule_id, trigger_key, subject_key, vol_time) DO NOTHING
+       RETURNING id`,
+      [ruleId, hit.trigger, hit.subjectKey, hit.volTime, JSON.stringify(hit.facts), firedAt],
+    )
+    return rows[0] ? { id: String(rows[0].id) } : null
+  }
+
+  async lastFiredAt(ruleId: string, trigger: string, subjectKey: string): Promise<string | null> {
+    const rows = await this.db.query<{ last: string | null }>(
+      `SELECT MAX(fired_at) AS last FROM viewer.alert_events
+        WHERE rule_id = $1 AND trigger_key = $2 AND subject_key = $3`,
+      [ruleId, trigger, subjectKey],
+    )
+    const last = rows[0]?.last ?? null
+    // Postgres devuelve un Date para TIMESTAMPTZ; SQLite, el texto tal cual.
+    return last === null ? null : new Date(last).toISOString()
+  }
+
+  async countEventsSince(ruleId: string, sinceIso: string): Promise<number> {
+    const rows = await this.db.query<{ n: number | string }>(
+      'SELECT COUNT(*) AS n FROM viewer.alert_events WHERE rule_id = $1 AND fired_at >= $2',
+      [ruleId, sinceIso],
+    )
+    return Number(rows[0]?.n ?? 0)
+  }
+
+  async recordDelivery(
+    eventId: string,
+    endpointHash: string,
+    result: { httpStatus: number | null, error: string | null },
+  ): Promise<void> {
+    await this.db.query(
+      `INSERT INTO viewer.alert_deliveries (event_id, endpoint_hash, http_status, error)
+       VALUES ($1, $2, $3, $4)`,
+      [eventId, endpointHash, result.httpStatus, result.error],
+    )
+  }
+
+  // --- Marca de agua ---
+
+  async getCursor(name: string): Promise<string | null> {
+    const rows = await this.db.query<{ cursor_value: string | null }>(
+      'SELECT cursor_value FROM viewer.alert_cursor WHERE name = $1',
+      [name],
+    )
+    return rows[0]?.cursor_value ?? null
+  }
+
+  async setCursor(name: string, value: string, updatedAt: string): Promise<void> {
+    await this.db.query(
+      `INSERT INTO viewer.alert_cursor (name, cursor_value, updated_at)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (name) DO UPDATE SET
+         cursor_value = EXCLUDED.cursor_value,
+         updated_at = EXCLUDED.updated_at`,
+      [name, value, updatedAt],
     )
   }
 }

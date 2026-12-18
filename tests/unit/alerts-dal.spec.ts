@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { PushSubscriptionInput } from '#shared/contract'
+import type { z } from 'zod'
+import type { AlertHit, AlertRuleInput, PushSubscriptionInput } from '#shared/contract'
+import { DEFAULT_ALERT_THRESHOLDS, zAlertRuleInput } from '#shared/contract'
 import { AlertsLiveDal } from '~/server/dal/alerts-live'
 import { AlertsMemoryDal } from '~/server/dal/alerts-memory'
 import type { AlertsDal } from '~/server/dal/alerts-types'
@@ -79,5 +81,191 @@ describe('AlertsMemoryDal: contadores', () => {
     await dal.markDeviceOk('hash1')
     expect(dal.failCount('hash1')).toBe(0)
     expect(dal.lastOkAt('hash1')).not.toBeNull()
+  })
+})
+
+
+// --- Fase A1: reglas, libro mayor y marca de agua ---
+
+const DEVICE = 'hash1'
+
+/**
+ * Pasa por el schema para que los defaults sean los de producción, no los del
+ * test. El override se tipa con `z.input` y no con la salida: la gracia es
+ * poder mandar `{}` en `triggers` como lo haría un cliente.
+ */
+const rule = (over: Partial<z.input<typeof zAlertRuleInput>> = {}): AlertRuleInput =>
+  zAlertRuleInput.parse({
+    name: 'Casa',
+    scope: 'point',
+    lat: 25.61,
+    lon: -80.41,
+    triggers: { tvs: { enabled: true } },
+    ...over,
+  })
+
+const hit = (over: Partial<AlertHit> = {}): AlertHit => ({
+  trigger: 'tvs',
+  subjectKey: 'BYX:M1',
+  siteId: 'BYX',
+  volTime: '2026-07-11T03:08:18',
+  url: '/BYX/N0B/20260711T030818',
+  facts: { distanceKm: 12.4 },
+  ...over,
+})
+
+describe('AlertsDal A1: paridad live vs memoria', () => {
+  let dals: AlertsDal[]
+
+  beforeEach(async () => {
+    dals = [new AlertsLiveDal(asPg(createContractDb())), new AlertsMemoryDal()]
+    // La regla referencia al dispositivo por clave foránea.
+    for (const dal of dals) await dal.upsertDevice(DEVICE, input())
+  })
+
+  it('crea, lista, edita y borra una regla', async () => {
+    for (const dal of dals) {
+      const { id } = await dal.createRule(DEVICE, rule())
+      expect(id).toBeTruthy()
+
+      const mine = await dal.listRulesByDevice(DEVICE)
+      expect(mine).toHaveLength(1)
+      expect(mine[0]!.name).toBe('Casa')
+      expect(mine[0]!.scope).toBe('point')
+      expect(mine[0]!.lat).toBeCloseTo(25.61, 5)
+      expect(mine[0]!.radiusKm).toBe(DEFAULT_ALERT_THRESHOLDS.radiusKm)
+
+      const now = new Date().toISOString()
+      expect(await dal.updateRule(DEVICE, id, rule({ name: 'Finca' }), now)).toBe(true)
+      expect((await dal.listRulesByDevice(DEVICE))[0]!.name).toBe('Finca')
+
+      expect(await dal.deleteRule(DEVICE, id)).toBe(true)
+      expect(await dal.listRulesByDevice(DEVICE)).toHaveLength(0)
+    }
+  })
+
+  it('un dispositivo no puede editar ni borrar la regla de otro', async () => {
+    for (const dal of dals) {
+      await dal.upsertDevice('hash2', input({ endpoint: 'https://push.example/otro' }))
+      const { id } = await dal.createRule(DEVICE, rule())
+      const now = new Date().toISOString()
+
+      expect(await dal.updateRule('hash2', id, rule({ name: 'Robada' }), now)).toBe(false)
+      expect(await dal.deleteRule('hash2', id)).toBe(false)
+      expect((await dal.listRulesByDevice(DEVICE))[0]!.name).toBe('Casa')
+    }
+  })
+
+  it('listEnabledRules deja fuera las deshabilitadas', async () => {
+    for (const dal of dals) {
+      await dal.createRule(DEVICE, rule({ name: 'Activa' }))
+      await dal.createRule(DEVICE, rule({ name: 'Apagada', enabled: false }))
+
+      const enabled = await dal.listEnabledRules()
+      expect(enabled.map(r => r.name)).toEqual(['Activa'])
+    }
+  })
+
+  it('una regla guardada con triggers vacíos sale con los umbrales provisionales', async () => {
+    for (const dal of dals) {
+      await dal.createRule(DEVICE, rule({ triggers: {} }))
+
+      const [stored] = await dal.listRulesByDevice(DEVICE)
+      expect(stored!.triggers.cellDbz.minDbz).toBe(DEFAULT_ALERT_THRESHOLDS.cellMinDbz)
+      expect(stored!.triggers.meso.minRank).toBe(DEFAULT_ALERT_THRESHOLDS.mesoMinRank)
+      expect(stored!.triggers.radarDown.minMinutes)
+        .toBe(DEFAULT_ALERT_THRESHOLDS.radarDownMinMinutes)
+    }
+  })
+
+  it('guarda y recupera las horas de silencio, incluida la que cruza medianoche', async () => {
+    for (const dal of dals) {
+      await dal.createRule(DEVICE, rule({
+        quietHours: { fromMinute: 1320, toMinute: 420, tz: 'America/Havana' },
+      }))
+
+      const [stored] = await dal.listRulesByDevice(DEVICE)
+      expect(stored!.quietHours).toEqual({
+        fromMinute: 1320,
+        toMinute: 420,
+        tz: 'America/Havana',
+      })
+    }
+  })
+
+  it('claimEvent deduplica: el segundo intento del mismo volumen no reclama nada', async () => {
+    for (const dal of dals) {
+      const { id } = await dal.createRule(DEVICE, rule())
+      const firedAt = '2026-07-11T03:09:00.000Z'
+
+      const first = await dal.claimEvent(id, hit(), firedAt)
+      expect(first).not.toBeNull()
+
+      const second = await dal.claimEvent(id, hit(), firedAt)
+      expect(second).toBeNull()
+
+      // Otro volumen de la misma celda SÍ se reclama: la tormenta sigue viva.
+      const next = await dal.claimEvent(id, hit({ volTime: '2026-07-11T03:14:00' }), firedAt)
+      expect(next).not.toBeNull()
+    }
+  })
+
+  it('lastFiredAt devuelve null sin avisos y el más reciente después', async () => {
+    for (const dal of dals) {
+      const { id } = await dal.createRule(DEVICE, rule())
+      expect(await dal.lastFiredAt(id, 'tvs', 'BYX:M1')).toBeNull()
+
+      await dal.claimEvent(id, hit(), '2026-07-11T03:09:00.000Z')
+      await dal.claimEvent(id, hit({ volTime: '2026-07-11T03:14:00' }), '2026-07-11T03:15:00.000Z')
+
+      expect(await dal.lastFiredAt(id, 'tvs', 'BYX:M1')).toBe('2026-07-11T03:15:00.000Z')
+      // Otro sujeto no contamina.
+      expect(await dal.lastFiredAt(id, 'tvs', 'BYX:M9')).toBeNull()
+    }
+  })
+
+  it('countEventsSince cuenta solo lo posterior al corte', async () => {
+    for (const dal of dals) {
+      const { id } = await dal.createRule(DEVICE, rule())
+      await dal.claimEvent(id, hit({ volTime: 'v1' }), '2026-07-11T01:00:00.000Z')
+      await dal.claimEvent(id, hit({ volTime: 'v2' }), '2026-07-11T05:00:00.000Z')
+
+      expect(await dal.countEventsSince(id, '2026-07-11T00:00:00.000Z')).toBe(2)
+      expect(await dal.countEventsSince(id, '2026-07-11T03:00:00.000Z')).toBe(1)
+      expect(await dal.countEventsSince(id, '2026-07-11T06:00:00.000Z')).toBe(0)
+    }
+  })
+
+  it('borrar la regla se lleva sus eventos (ON DELETE CASCADE)', async () => {
+    for (const dal of dals) {
+      const { id } = await dal.createRule(DEVICE, rule())
+      await dal.claimEvent(id, hit(), '2026-07-11T03:09:00.000Z')
+      await dal.deleteRule(DEVICE, id)
+
+      expect(await dal.countEventsSince(id, '2026-01-01T00:00:00.000Z')).toBe(0)
+    }
+  })
+
+  it('la marca de agua sobrevive a una reescritura', async () => {
+    for (const dal of dals) {
+      expect(await dal.getCursor('phenomena')).toBeNull()
+
+      await dal.setCursor('phenomena', '2026-07-11T03:00:00', '2026-07-11T03:00:01.000Z')
+      expect(await dal.getCursor('phenomena')).toBe('2026-07-11T03:00:00')
+
+      await dal.setCursor('phenomena', '2026-07-11T03:05:00', '2026-07-11T03:05:01.000Z')
+      expect(await dal.getCursor('phenomena')).toBe('2026-07-11T03:05:00')
+    }
+  })
+
+  it('registra la entrega de un evento', async () => {
+    for (const dal of dals) {
+      const { id } = await dal.createRule(DEVICE, rule())
+      const event = await dal.claimEvent(id, hit(), '2026-07-11T03:09:00.000Z')
+
+      await expect(
+        dal.recordDelivery(event!.id, DEVICE, { httpStatus: 201, error: null }),
+      ).resolves.toBeUndefined()
+    }
   })
 })

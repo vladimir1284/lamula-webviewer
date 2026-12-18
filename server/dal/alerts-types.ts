@@ -1,4 +1,11 @@
-import type { PushPlatform, PushSubscriptionInput } from '#shared/contract'
+import type {
+  AlertHit,
+  AlertRule,
+  AlertRuleInput,
+  Phenomenon,
+  PushPlatform,
+  PushSubscriptionInput,
+} from '#shared/contract'
 
 /** Un dispositivo suscrito, tal como lo necesita el emisor de notificaciones. */
 export interface PushDevice {
@@ -29,4 +36,62 @@ export interface AlertsDal {
   markDeviceOk(endpointHash: string): Promise<void>
   /** Tras un fallo recuperable (no 404/410): incrementa el contador. */
   markDeviceFailed(endpointHash: string): Promise<void>
+
+  // --- Reglas (fase A1) ---
+  createRule(endpointHash: string, input: AlertRuleInput): Promise<{ id: string }>
+  updateRule(
+    endpointHash: string,
+    id: string,
+    input: AlertRuleInput,
+    updatedAt: string,
+  ): Promise<boolean>
+  deleteRule(endpointHash: string, id: string): Promise<boolean>
+  /** Reglas de UN dispositivo, para su propia UI. */
+  listRulesByDevice(endpointHash: string): Promise<AlertRule[]>
+  /** Reglas habilitadas de TODOS los dispositivos — lo que recorre el evaluador. */
+  listEnabledRules(): Promise<AlertRule[]>
+
+  // --- Libro mayor (fase A1) ---
+  /**
+   * Reclama el derecho a notificar: inserta en `alert_events` y devuelve el id
+   * SOLO si la fila es nueva. Si ya existía, devuelve `null` y no se envía —
+   * la deduplicación la decide la BASE, no memoria de proceso, para que dos
+   * ticks o dos réplicas no puedan avisar dos veces del mismo volumen.
+   */
+  claimEvent(ruleId: string, hit: AlertHit, firedAt: string): Promise<{ id: string } | null>
+  /**
+   * Instante del último aviso de ese (regla, disparador, sujeto), en ISO con
+   * `Z`; null si nunca. La resta la hace el evaluador puro, no el SQL — ver la
+   * cabecera de `alerts-live.ts`.
+   */
+  lastFiredAt(ruleId: string, trigger: string, subjectKey: string): Promise<string | null>
+  /** Avisos de la regla en las últimas 24 h, para el tope diario. */
+  countEventsSince(ruleId: string, sinceIso: string): Promise<number>
+  recordDelivery(
+    eventId: string,
+    endpointHash: string,
+    result: { httpStatus: number | null, error: string | null },
+  ): Promise<void>
+
+  // --- Marca de agua del evaluador (fase A1) ---
+  getCursor(name: string): Promise<string | null>
+  setCursor(name: string, value: string, updatedAt: string): Promise<void>
+}
+
+/**
+ * Lectura de SOLO LECTURA sobre el schema del pipeline que necesita el
+ * evaluador. Vive aparte de `AlertsDal` porque usa otra conexión (el rol de
+ * lectura) y otro schema: `viewer.*` se escribe, `public.*` jamás.
+ */
+export interface AlertsFeedDal {
+  /**
+   * Fenómenos cuyo `created_at` es posterior al cursor, en orden de INGESTA.
+   * Ordenar por ingesta y no por `vol_time` es lo que evita saltarse un
+   * volumen que entró tarde con hora vieja.
+   */
+  listPhenomenaSince(createdAfter: string | null, limit: number): Promise<PhenomenonFeedRow[]>
+}
+
+export interface PhenomenonFeedRow extends Phenomenon {
+  created_at: string
 }

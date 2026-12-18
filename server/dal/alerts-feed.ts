@@ -1,0 +1,45 @@
+// Lectura de SOLO LECTURA del feed del pipeline para el evaluador de alertas.
+//
+// Vive aparte de `AlertsLiveDal` porque cruza la frontera del repo: `viewer.*`
+// se escribe, `public.*` (radars/phenomena/lightning_buckets) JAMÁS — decisión
+// 17, reforzada por permisos de rol. Por eso usa el cliente de LECTURA, no el
+// de escritura.
+import type { Phenomenon, PhenomenonRow } from '#shared/contract'
+import type { AlertsFeedDal, PhenomenonFeedRow } from './alerts-types'
+import { toPhenomenon } from './mappers'
+import type { PgLike } from './types'
+
+const FEED_COLS = 'site_id, product_code, vol_time, kind, cell_id, lat, lon, '
+  + 'azimuth_deg, range_km, attrs, created_at'
+
+export class AlertsFeedLiveDal implements AlertsFeedDal {
+  constructor(private readonly db: PgLike) {}
+
+  async listPhenomenaSince(
+    createdAfter: string | null,
+    limit: number,
+  ): Promise<PhenomenonFeedRow[]> {
+    // `created_at > $1` y ORDER BY created_at: orden de INGESTA, que es lo que
+    // evita saltarse un volumen entrado tarde con `vol_time` viejo. El índice
+    // `idx_phenomena_created` existe justo para esto (el del viewer,
+    // `idx_phenomena_lookup`, es (site_id, vol_time DESC) y no sirve aquí).
+    //
+    // Sin cursor (primer arranque) NO se devuelve todo el histórico: el
+    // llamador siembra la marca con «ahora». Aun así se acota con LIMIT, para
+    // que un cursor muy viejo no cargue 72 h de golpe en un solo tick.
+    const rows = createdAfter === null
+      ? []
+      : await this.db.query<PhenomenonRow & { created_at: string }>(
+          `SELECT ${FEED_COLS} FROM phenomena
+            WHERE created_at > $1
+            ORDER BY created_at
+            LIMIT $2`,
+          [createdAfter, limit],
+        )
+
+    return rows.map(row => ({
+      ...(toPhenomenon(row) as Phenomenon),
+      created_at: row.created_at,
+    }))
+  }
+}
