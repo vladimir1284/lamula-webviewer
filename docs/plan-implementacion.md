@@ -141,6 +141,33 @@ Compartir una vista hoy exige un deep-link, red y que el dato siga dentro de la 
 
 > **Puerta (F7.4):** PNG del mosaico con celdas/viento/rayos y cobertura, sin capas omitidas por tainting y con el nombre de fichero del dominio; GIF de la secuencia con un frame por slot de la ventana — `e2e/mosaic-export.spec.ts`. Muestras para revisar a ojo en `pnpm shot:export`.
 
+### F8 — App Android y alertas push (decisión 64)
+
+Sale del stage 2. El cliente Android es una **TWA** sobre la misma web (todo el motor de render
+es código de navegador; un cliente nativo rehace F2–F7) y el transporte es **Web Push con VAPID**,
+así que la función de alertas llega también al navegador de escritorio. Detalle y descartes en
+[decisión 64](decisiones.md).
+
+| Fase | Alcance | Estado |
+|---|---|---|
+| **A0 — entrega** | Service worker solo-push, `web-push` + claves VAPID por entorno, `POST`/`DELETE /api/alerts/subscribe`, `GET /api/alerts/config`, `POST /api/admin/alerts/test`, `/.well-known/assetlinks.json`, `viewer.push_devices` | servidor hecho; falta el AAB de Bubblewrap |
+| **A1 — motor** | Reglas, cinco disparadores (TVS/meso, celda sobre umbral de `dbz_max`, rayos a X km, radar caído, celda cuyo pronóstico entra en la región), deduplicación en base, horas de silencio y tope diario, evaluador con `pg_try_advisory_lock` | pendiente |
+| **A2 — UI** | `alertsMachine`, hoja de alertas, puntos guardados (estado **fuera** de la URL, excepción a D23 como `lamula:annotations`) | pendiente — depende del rediseño D62 |
+| **A3 — Play** | Huella de firma, ficha, política de privacidad, Data Safety, job de CI que construye el AAB | pendiente |
+| **A4 — extras** | Atajos del manifest, `app: 'android'` en feedback, compartir nativo del PNG/GIF, offline del último volumen, seguimiento de celda, resumen diario | pendiente |
+
+> **Puerta A0 (dura, decide si el plan sigue):** con la app **cerrada** llega una notificación
+> disparada desde el servidor, con el nombre y el icono de la app y no de Chrome, y al tocarla
+> abre el deep link **dentro** de la app. Si la delegación de notificaciones de Chrome no
+> funciona, se revalúa Capacitor+FCM antes de A1 — el motor es agnóstico al transporte y no
+> cambia.
+>
+> **Puerta A1:** un caso por disparador contra el adaptador fixture con reloj y cursor
+> inyectados; dos ticks sobre el mismo volumen envían **una** notificación; una regla en horas de
+> silencio no envía; un `410` borra el dispositivo. Y **validación del experto de los umbrales
+> por defecto** — una celda de 50 dBZ no es severa en Florida en verano, y el ruido mata el
+> producto. Misma clase de puerta que las paletas (M2) y los tracks (D25).
+
 ## Hitos
 
 | Hito | Semana | Señal |
@@ -153,7 +180,7 @@ Compartir una vista hoy exige un deep-link, red y que el dato siga dentro de la 
 
 ## Stage 2 (documentado, no construido)
 
-Render server-side (titiler) si el WebGL no alcanzara en hardware objetivo; paletas custom de usuario; alertas sobre umbrales de fenómenos; PWA/offline; locales adicionales; re-apuntado al contrato LAMULA-Ingest (PostgreSQL + HTTP) vía nuevo adaptador DAL; base EPSG:2085 para radares cubanos.
+Render server-side (titiler) si el WebGL no alcanzara en hardware objetivo; paletas custom de usuario; ~~alertas sobre umbrales de fenómenos; PWA/offline~~ (**en construcción: F8**, decisión 64); locales adicionales; re-apuntado al contrato LAMULA-Ingest (PostgreSQL + HTTP) vía nuevo adaptador DAL; base EPSG:2085 para radares cubanos.
 
 ## Documentación
 

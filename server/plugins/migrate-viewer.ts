@@ -1,5 +1,6 @@
-// Aplica el schema viewer.* (feedback) al arrancar el server — no hay
-// migration-runner en el repo, así que esto es todo lo que lo ejecuta.
+// Aplica el schema viewer.* al arrancar el server — no hay migration-runner
+// en el repo, así que esto es todo lo que lo ejecuta. Dejó de ser solo de
+// feedback al llegar las alertas push (decisión 64).
 import { getPgClient } from '../dal/pg'
 
 // Debe mantenerse sincronizado con db/viewer_migrations/*.sql (0001, 0002, …)
@@ -49,20 +50,35 @@ ALTER TABLE viewer.feedback
   ADD COLUMN IF NOT EXISTS app TEXT NOT NULL DEFAULT 'webviewer'
   CHECK (app IN ('webviewer','process'));
 CREATE INDEX IF NOT EXISTS idx_feedback_app ON viewer.feedback (app, status, created_at DESC);
+
+-- 0003_push_devices.sql — decisión 64, dispositivos suscritos a alertas push.
+CREATE TABLE IF NOT EXISTS viewer.push_devices (
+  endpoint_hash TEXT PRIMARY KEY,
+  endpoint      TEXT NOT NULL,
+  p256dh        TEXT NOT NULL,
+  auth          TEXT NOT NULL,
+  platform      TEXT NOT NULL DEFAULT 'web' CHECK (platform IN ('web','android')),
+  locale        TEXT,
+  user_agent    TEXT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_ok_at    TIMESTAMPTZ,
+  fail_count    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_push_devices_stale ON viewer.push_devices (last_ok_at);
 `
 
 async function runMigration() {
   const config = useRuntimeConfig()
 
   if (config.dalAdapter === 'fixture') {
-    console.debug('[migrate-feedback] dalAdapter=fixture, se omite (sin Postgres real)')
+    console.debug('[migrate-viewer] dalAdapter=fixture, se omite (sin Postgres real)')
     return
   }
 
   // Plano demo (jobs y casos): el feedback está apagado y la base puede ser de
   // solo lectura (casos); crear el schema `viewer` ahí sería escribir en ella.
   if (config.public.demoJob) {
-    console.debug('[migrate-feedback] demoJob=true, se omite')
+    console.debug('[migrate-viewer] demoJob=true, se omite')
     return
   }
 
@@ -70,7 +86,7 @@ async function runMigration() {
   const database = config.pgDatabase
 
   if (!host || !database) {
-    console.debug('[migrate-feedback] pgHost/pgDatabase no configurados, se omite')
+    console.debug('[migrate-viewer] pgHost/pgDatabase no configurados, se omite')
     return
   }
 
@@ -79,18 +95,18 @@ async function runMigration() {
   const password = config.pgWritePassword || config.pgPassword
 
   if (!username) {
-    console.debug('[migrate-feedback] sin credenciales de escritura (pgWriteUser/pgUser), se omite')
+    console.debug('[migrate-viewer] sin credenciales de escritura (pgWriteUser/pgUser), se omite')
     return
   }
 
   const client = getPgClient({ host, port, database, username, password })
 
   await client.query(MIGRATION_SQL)
-  console.log('[migrate-feedback] esquema viewer.* aplicado')
+  console.log('[migrate-viewer] esquema viewer.* aplicado')
 }
 
 export default defineNitroPlugin(() => {
   runMigration().catch((err) => {
-    console.error('[migrate-feedback] fallo al aplicar esquema viewer.*:', err)
+    console.error('[migrate-viewer] fallo al aplicar esquema viewer.*:', err)
   })
 })
