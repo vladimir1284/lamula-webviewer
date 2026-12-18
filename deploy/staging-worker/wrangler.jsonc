@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lamula-webviewer-staging",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "../../.output/public",
+    "binding": "ASSETS",
+    // SPA: cualquier ruta desconocida devuelve el index y el router del
+    // cliente decide. Sin esto, /AMX/153/... da 404 en recarga directa.
+    "not_found_handling": "single-page-application"
+  },
+  "observability": { "enabled": true }
+}

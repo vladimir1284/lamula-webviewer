@@ -383,3 +383,133 @@ test.describe('menú Más en móvil', () => {
     expect(Math.min(more.width, more.height)).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
   })
 })
+
+/**
+ * Alto de la hoja del tiempo en móvil. Medido a 390×844 antes del ajuste:
+ * 246 px, el 29 % de la pantalla, con la leyenda entera (`MapLegend` tiene
+ * viewBox 320×46 y `w-full`: a 366 px de ancho son 49 px solo de barra) y una
+ * fila propia para los extremos de la pista.
+ *
+ * El suelo son los dos objetivos táctiles que exige D55: reproducir (44) y la
+ * pista (44). Lo demás —asa, relleno, leyenda— se recortó hasta donde da.
+ */
+test.describe('alto de la hoja del tiempo en móvil', () => {
+  test.use({ viewport: PHONE })
+
+  test('cabe en 150 px', async ({ page }) => {
+    // En píxeles y no en proporción de la pantalla: el alto de la hoja no
+    // depende del viewport, así que una fracción solo mide lo alto que sea el
+    // móvil del test. 150 deja margen sobre los ~142 medidos sin convertir el
+    // número en un calco de la implementación.
+    await gotoViewer(page, series.times.at(-1)!)
+    const sheet = await box(page.getByTestId('timeline'))
+    expect(sheet.height, `la hoja mide ${Math.round(sheet.height)} px`).toBeLessThanOrEqual(150)
+  })
+
+  test('los dos objetivos táctiles siguen en 44 px', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    for (const id of ['anim-play', 'timeline-slider']) {
+      const b = await box(page.getByTestId(id))
+      expect(Math.min(b.width, b.height), `${id} mide ${b.width}×${b.height}`).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
+    }
+  })
+
+  test('la fila de extremos de la pista no existe acá', async ({ page }) => {
+    // Lo que decía ya está arriba: la hora grande es el barrido mostrado.
+    await gotoViewer(page, series.times.at(-1)!)
+    await expect(page.getByTestId('timeline-go-now')).toBeHidden()
+  })
+})
+
+/**
+ * Plegar la barra de tiempo. Lo pidió el usuario tras el recorte de alto: aun
+ * con 142 px, a veces lo que hace falta es el mapa entero.
+ *
+ * La preferencia vive en `lamula:timebar`, clave propia — `lamula:prefs` está
+ * versionado con migraciones y subirlo de versión por un booleano de chrome
+ * obliga a tocar cinco ramas y sus tests.
+ */
+test.describe('plegar la barra de tiempo', () => {
+  test.use({ viewport: PHONE })
+
+  test('se pliega, deja la hora a la vista y se vuelve a abrir', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    await expect(page.getByTestId('timeline')).toBeVisible()
+
+    await page.getByTestId('timeline-hide-mobile').click()
+    await expect(page.getByTestId('timeline')).toHaveCount(0)
+
+    const pill = page.getByTestId('timeline-show')
+    await expect(pill).toBeVisible()
+    // plegar es para ver más mapa, no para perder de vista el barrido
+    await expect(pill).toContainText(':')
+    const b = await box(pill)
+    expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(MIN_TOUCH_PX)
+
+    await pill.click()
+    await expect(page.getByTestId('timeline')).toBeVisible()
+  })
+
+  test('el pliegue sobrevive a una recarga', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    await page.getByTestId('timeline-hide-mobile').click()
+    await expect(page.getByTestId('timeline-show')).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByTestId('timeline-show')).toBeVisible()
+    await expect(page.getByTestId('timeline')).toHaveCount(0)
+
+    expect(await page.evaluate(() => localStorage.getItem('lamula:timebar'))).toBe('collapsed')
+  })
+})
+
+/**
+ * Banda inferior de escritorio: la tarjeta de leyenda y la barra de tiempo
+ * están una al lado de la otra, así que tienen que medir lo mismo de alto.
+ * Ninguna de las dos lo consigue por su contenido — el de la leyenda cambia
+ * con el producto (las palabras solo acompañan a la reflectividad) —, así que
+ * las dos llevan el alto clavado y esto lo vigila.
+ */
+test.describe('banda inferior en escritorio', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('leyenda y barra de tiempo miden lo mismo y comparten base', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    const legend = await box(page.getByTestId('legend-card'))
+    const timeline = await box(page.getByTestId('timeline'))
+    expect(timeline.height).toBe(legend.height)
+    expect(Math.round(timeline.y + timeline.height)).toBe(Math.round(legend.y + legend.height))
+  })
+
+  test('«ocultar paleta y detalles» esconde TAMBIÉN la paleta', async ({ page }) => {
+    // El botón decía «paleta» y solo escondía el detalle: la tarjeta de
+    // leyenda es hermana del chip, no hija, y nadie le pasaba el estado.
+    await gotoViewer(page, series.times.at(-1)!)
+    await expect(page.getByTestId('legend-card')).toBeVisible()
+    await expect(page.getByTestId('raster-meta')).toBeVisible()
+
+    await page.getByTestId('radar-chip-details-toggle').click()
+    await expect(page.getByTestId('legend-card')).toBeHidden()
+    await expect(page.getByTestId('raster-meta')).toBeHidden()
+  })
+
+  test('plegado, el panel es una línea de la altura de la barra de arriba', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    // el GRUPO flotante, no el botón: los botones miden 36 dentro de 44
+    const toolbar = await page.getByTestId('toolbar-share').evaluate(
+      el => el.closest('div')!.getBoundingClientRect().height,
+    )
+    await page.getByTestId('radar-chip-details-toggle').click()
+
+    const panel = await page.getByTestId('radar-chip-toggle').evaluate((el) => {
+      const card = el.closest('div.pointer-events-auto')!.getBoundingClientRect()
+      return { width: card.width, height: card.height }
+    })
+    // misma altura que el grupo de botones flotantes de arriba a la derecha
+    expect(Math.round(panel.height)).toBe(44)
+    expect(Math.round(panel.height)).toBe(Math.round(toolbar))
+    // El ancho NO se afirma: plegado es automático y lo manda el contenido —
+    // con un dato viejo la insignia dice «hace 5 meses» y la tarjeta pasa de
+    // los 360 px del panel desplegado sin que eso sea un fallo.
+  })
+})

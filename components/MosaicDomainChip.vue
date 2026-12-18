@@ -17,7 +17,7 @@ import type { UnitsPref } from '../utils/units'
 // en los tests de vitest, que corren fuera del runtime de Nuxt.
 import { useProductLabel } from '../composables/useProductLabel'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   domains: MosaicDomain[]
   domain: string
   rasterProducts: Product[]
@@ -39,21 +39,33 @@ const props = defineProps<{
   selectedCell: string | null
   /** ruta al viewer de un solo radar de un sitio del dominio (D48) */
   singleRadarPath?: string | null
-}>()
+  /** panel desplegado en escritorio; lo gobierna la página (ver D62/F5) */
+  detailsOpen?: boolean
+}>(), {
+  radars: () => [],
+  singleRadarPath: null,
+  detailsOpen: true,
+})
 
 const emit = defineEmits<{
   'select-product': [code: number]
   'select-cell': [cellId: string | null]
   'select-site': [site: string]
+  'update:detailsOpen': [open: boolean]
 }>()
 
 const { t } = useI18n()
 const productLabel = useProductLabel()
 
 const pickerOpen = ref(false)
-const detailsOpen = ref(true)
 const expanded = ref(false)
 const hasError = computed(() => Boolean(props.domainsError || props.rasterFetchError || !props.productDef))
+/** Plegado en escritorio: una línea, como la barra de botones de arriba. */
+const collapsed = computed(() => props.detailsOpen === false && !hasError.value)
+function toggleDetails() {
+  emit('update:detailsOpen', !props.detailsOpen)
+  expanded.value = !expanded.value
+}
 
 const currentDomain = computed(() => props.domains.find(d => d.domain_id === props.domain) ?? null)
 const contributingIds = computed(() => new Set((props.raster?.contributing ?? []).map(c => c.site)))
@@ -99,10 +111,16 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
 
 <template>
   <div
-    class="pointer-events-auto absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex w-[calc(100vw-5.75rem)] flex-col items-start gap-2 md:left-5 md:top-5 md:w-[360px] md:max-w-[calc(100vw-2rem)] md:gap-3 md:rounded-lm-panel md:border md:border-lm-border md:bg-lm-surface md:p-4 md:shadow-lm-float"
+    class="pointer-events-auto absolute left-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-20 flex w-[calc(100vw-5.75rem)] flex-col items-start gap-2 md:left-5 md:top-5 md:max-w-[calc(100vw-2rem)] md:rounded-lm-panel md:border md:border-lm-border md:bg-lm-surface md:shadow-lm-float"
+    :class="collapsed
+      ? 'md:h-11 md:w-auto md:flex-row md:items-center md:gap-1 md:px-1.5 md:py-0'
+      : 'md:w-[360px] md:gap-3 md:p-4'"
   >
     <!-- Misma fila de marca que el viewer de un solo radar (D48/D62). -->
-    <div class="hidden w-full flex-wrap items-center gap-x-2 gap-y-1 md:flex">
+    <div
+      class="hidden w-full flex-wrap items-center gap-x-2 gap-y-1 md:flex"
+      :class="{ 'md:!hidden': collapsed }"
+    >
       <AppLogo :size="30" class="shrink-0" />
       <span class="text-[16px] text-lm-text">
         <strong class="font-brand font-bold">LAMULA</strong> WebViewer
@@ -115,11 +133,16 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       type="button"
       data-testid="mosaic-chip-toggle"
       class="flex h-14 w-full items-center gap-3 rounded-lm-xl border border-lm-border bg-lm-surface px-3 text-left shadow-lm-float md:bg-lm-surface-muted md:shadow-none"
+      :class="collapsed ? 'md:h-9 md:w-auto md:gap-2 md:border-0 md:bg-transparent md:px-1' : ''"
       :aria-expanded="pickerOpen"
       aria-controls="radar-picker"
       @click="pickerOpen = true"
     >
-      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lm-md bg-lm-accent-soft text-lm-accent" aria-hidden="true">
+      <span
+        class="grid h-9 w-9 shrink-0 place-items-center rounded-lm-md bg-lm-accent-soft text-lm-accent"
+        :class="{ 'md:h-7 md:w-7': collapsed }"
+        aria-hidden="true"
+      >
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
           <rect x="3" y="3" width="8" height="8" rx="1.5" />
           <rect x="13" y="3" width="8" height="8" rx="1.5" />
@@ -127,7 +150,7 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
           <rect x="13" y="13" width="8" height="8" rx="1.5" />
         </svg>
       </span>
-      <span class="min-w-0 flex-1">
+      <span class="min-w-0 flex-1" :class="collapsed ? 'md:flex md:items-baseline md:gap-1.5' : ''">
         <span class="block truncate text-lm-body font-semibold text-lm-text">
           {{ currentDomain?.name ?? domain }}
         </span>
@@ -135,18 +158,25 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
           {{ productLabel(productDef, t('mosaic.noPaletteShort')) }}
         </span>
       </span>
-      <kbd class="hidden h-6 w-6 shrink-0 place-items-center rounded-lm-sm border border-lm-border bg-lm-surface text-lm-caption text-lm-text-muted md:grid">/</kbd>
+      <kbd
+        class="hidden h-6 w-6 shrink-0 place-items-center rounded-lm-sm border border-lm-border bg-lm-surface text-lm-caption text-lm-text-muted md:grid"
+        :class="{ 'md:!hidden': collapsed }"
+      >/</kbd>
       <svg class="shrink-0 text-lm-icon-subtle" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
         <path d="m6 9 6 6 6-6" />
       </svg>
     </button>
 
-    <div class="flex w-full flex-wrap items-center gap-2">
+    <div
+      class="flex w-full flex-wrap items-center gap-2"
+      :class="{ 'md:w-auto md:flex-nowrap': collapsed }"
+    >
       <LmStatusPill
         v-if="siteRows.length > 0"
         state="live"
         data-testid="mosaic-badge"
         class="md:hidden"
+        :class="{ 'md:!inline-flex': collapsed }"
       >
         {{ t('mosaic.radarsCount', { n: siteRows.length }, siteRows.length) }}
       </LmStatusPill>
@@ -155,6 +185,7 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
         :to="singleRadarPath"
         data-testid="mosaic-exit-link"
         class="inline-flex min-h-lm-touch items-center rounded-full px-2 text-lm-body-sm font-medium text-lm-accent underline-offset-2 hover:underline"
+        :class="{ 'md:!hidden': collapsed }"
       >
         {{ t('mosaic.singleRadarLink') }}
       </NuxtLink>
@@ -162,11 +193,22 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
         type="button"
         data-testid="mosaic-chip-details-toggle"
         class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float md:ml-auto md:shadow-none"
+        :class="collapsed ? 'md:h-9 md:w-9 md:justify-center md:border-0 md:px-0' : ''"
         :aria-expanded="detailsOpen"
         aria-controls="mosaic-chip-details"
-        @click="detailsOpen = !detailsOpen; expanded = !expanded"
+        :aria-label="collapsed ? t('chip.detailsExpand') : undefined"
+        @click="toggleDetails"
       >
-        {{ detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand') }}
+        <span :class="{ 'md:hidden': collapsed }">
+          {{ detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand') }}
+        </span>
+        <svg
+          v-if="collapsed"
+          class="hidden md:block"
+          viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </button>
     </div>
 

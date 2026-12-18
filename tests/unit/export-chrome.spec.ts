@@ -170,7 +170,25 @@ describe('drawChrome', () => {
     drawChrome(ctx as unknown as CanvasRenderingContext2D, BASE, { widthCss: 800, heightCss: 600, scale: 1 })
     const bar = ctx.ops.find(o => o.op === 'fillRect' && o.args[1] === 600 && o.args[2] === 800)
     expect(bar).toBeDefined()
-    expect(String(bar!.args[4])).toContain('rgba(15, 23, 42')
+    // El color exacto depende del tema (D62) y no es lo que importa acá: lo
+    // que se vigila es que la franja se pinte, opaca, en el sitio correcto.
+    expect(String(bar!.args[4])).toMatch(/^rgba\(/)
+  })
+
+  it('la cinta sigue al tema del usuario (D62)', () => {
+    const bg = (theme?: 'light' | 'dark') => {
+      const ctx = recorder()
+      drawChrome(
+        ctx as unknown as CanvasRenderingContext2D,
+        { ...BASE, theme },
+        { widthCss: 800, heightCss: 600, scale: 1 },
+      )
+      return String(ctx.ops.find(o => o.op === 'fillRect' && o.args[1] === 600)!.args[4])
+    }
+    expect(bg('light')).not.toBe(bg('dark'))
+    // Sin tema se pinta oscura, que es lo que la cinta era antes del
+    // rediseño: ningún llamador viejo cambia de aspecto por accidente.
+    expect(bg(undefined)).toBe(bg('dark'))
   })
 
   it('leyenda steps: un fillRect por stop, sin gradiente', () => {

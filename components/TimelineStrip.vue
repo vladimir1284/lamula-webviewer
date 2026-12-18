@@ -229,11 +229,11 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
 </script>
 
 <template>
-  <div class="flex flex-col gap-1">
+  <div class="flex flex-col gap-0.5 md:gap-1">
     <div
       ref="trackEl"
       data-testid="timeline-slider"
-      class="relative h-11 touch-none select-none"
+      class="relative h-11 touch-none select-none md:h-8"
       role="slider"
       tabindex="0"
       :aria-label="t('timeline.sliderAriaLabel')"
@@ -271,7 +271,7 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
         data-testid="timeline-tick"
         :data-time="time"
         :aria-current="time === current"
-        class="absolute top-1/2 h-11 w-4 -translate-x-1/2 -translate-y-1/2 opacity-0"
+        class="absolute top-1/2 h-11 w-4 -translate-x-1/2 -translate-y-1/2 opacity-0 md:h-8"
         :style="{ left: at(pct(time)) }"
         :aria-label="formatFull(time, clock)"
         @click.stop="emit('select', time)"
@@ -280,11 +280,26 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
       <div
         v-if="displayIso"
         data-testid="timeline-handle"
-        class="pointer-events-none absolute top-1/2 grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-lm-border bg-lm-surface shadow-lm-float"
+        class="pointer-events-none absolute top-1/2 grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-lm-border bg-lm-surface shadow-lm-float md:h-5 md:w-5"
         :style="{ left: at(handlePct) }"
       >
         <span class="h-2 w-2 rounded-full bg-lm-accent" />
       </div>
+
+      <!-- «Ir a ahora» de móvil: FLOTA sobre el extremo derecho de la pista
+           en vez de ocupar una fila propia. La hoja de móvil tiene 44 px de
+           pista y 44 de reproducción; una fila más eran 20 px de los 178 que
+           medía, y en la fila de controles no cabía sin partirla en tres. -->
+      <button
+        v-if="!hideLive && lastTime && !atLast"
+        type="button"
+        data-testid="timeline-go-now-mobile"
+        class="absolute right-0 top-1/2 z-10 inline-flex h-6 -translate-y-1/2 items-center gap-1 rounded-full bg-lm-live-soft px-2 text-[10px] font-semibold text-lm-live shadow-lm-float md:hidden"
+        @click.stop="emit('select', lastTime)"
+      >
+        <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lm-live-dot" />
+        {{ t('timeline.goToNow') }}
+      </button>
 
       <div
         v-if="bubbleVisible && displayIso"
@@ -297,15 +312,18 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
       </div>
     </div>
 
-    <!-- extremos: hora de inicio a la izquierda, y a la derecha «Ahora» o,
-         si la vista se quedó atrás, el acceso para volver al último barrido -->
-    <div class="flex items-center justify-between px-3 text-lm-caption text-lm-text-muted">
+    <!-- Extremos: hora de inicio a la izquierda, y a la derecha «Ahora» o,
+         si la vista se quedó atrás, el acceso para volver al último barrido.
+         Solo en `md:`: en móvil esta fila costaba 20 px de los 174 de la
+         hoja, y lo que dice ya está arriba — la hora grande es el barrido
+         mostrado y «Ir a ahora» vive en la fila de controles. -->
+    <div class="hidden items-center justify-between px-3 text-lm-caption leading-none text-lm-text-muted md:flex">
       <span class="tabular-nums">{{ startLabel }}</span>
       <button
         v-if="!hideLive && lastTime && !atLast"
         type="button"
         data-testid="timeline-go-now"
-        class="inline-flex h-7 items-center gap-1 rounded-full bg-lm-live-soft px-2.5 text-lm-caption font-semibold text-lm-live"
+        class="inline-flex h-5 items-center gap-1 rounded-full bg-lm-live-soft px-2 text-[10px] font-semibold text-lm-live md:px-2.5 md:text-lm-caption"
         @click="emit('select', lastTime)"
       >
         <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-lm-live-dot" />

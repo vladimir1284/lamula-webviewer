@@ -68,6 +68,18 @@ describe('TimelineStrip', () => {
     expect(wrapper.find('[data-testid="timeline-go-now"]').exists()).toBe(false)
   })
 
+  it('el «Ir a ahora» de móvil flota sobre la pista y hace lo mismo', async () => {
+    // Dos nodos y no uno movido por CSS: en escritorio vive bajo la pista, en
+    // la fila de extremos, y en móvil esa fila no existe (costaba 20 px de
+    // los 178 que medía la hoja).
+    const wrapper = mount(TimelineStrip, { props: { ...BASE_PROPS, current: TIMES[0] } })
+    await wrapper.get('[data-testid="timeline-go-now-mobile"]').trigger('click')
+    expect(wrapper.emitted('select')?.at(-1)).toEqual([TIMES[2]])
+
+    await wrapper.setProps({ current: TIMES[2] })
+    expect(wrapper.find('[data-testid="timeline-go-now-mobile"]').exists()).toBe(false)
+  })
+
   it('con hideLive no se ofrece volver al último barrido', () => {
     // Instancia de casos (datos históricos fijos): «ahora» no significa nada.
     const wrapper = mount(TimelineStrip, { props: { ...BASE_PROPS, hideLive: true } })

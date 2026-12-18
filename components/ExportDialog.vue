@@ -11,6 +11,7 @@ import { attributionsFor } from '#shared/attributions'
 import type { ClockPref } from '../utils/time-display'
 import type { UnitsPref } from '../utils/units'
 import type { ChromeMode, ChromeSpec } from '../utils/export/chrome'
+import { useThemeState } from '../composables/useTheme'
 import type { BrandImage, MapCaptureHandle } from '../utils/export/types'
 import type { AnimationFormat } from '../utils/export/animate'
 import { captureMap } from '../utils/export/capture'
@@ -43,6 +44,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const { resolved: resolvedTheme } = useThemeState()
 
 const TITLE = 'LAMULA WebViewer'
 /** mismo origen ⇒ no contamina el canvas; el SVG mide en mm, de ahí el fallback */
@@ -102,6 +104,10 @@ const spec = computed<ChromeSpec>(() => ({
   attributions: attributionsFor(props.base, props.satEnabled, props.naturalEarth),
   parts: prefs.value.parts,
   avatar: avatarImage.value,
+  // D62: la cinta sigue al tema resuelto del usuario. El export es WYSIWYG
+  // desde D40, y una cinta oscura bajo un mapa claro se lee como un recorte
+  // de otra captura.
+  theme: resolvedTheme.value,
 }))
 
 const filename = computed(() => exportFilename({
