@@ -133,25 +133,60 @@ Aquí todavía no hay app Android. Esto comprueba que el motor y el transporte f
 mitad del riesgo, y se hace en cinco minutos sin tocar el teléfono.
 
 Hace falta que exista una interfaz para suscribirse, y esa interfaz es la fase A2, que aún no
-está. Mientras tanto, la suscripción se puede disparar desde la consola del navegador: abre el
-viewer, abre las herramientas de desarrollo con F12, ve a la pestaña *Console* y pega lo
-siguiente, que es exactamente lo que hará el botón de A2:
+está. Mientras tanto se hace desde la consola del navegador, con la API del navegador en crudo.
+
+!!! warning "El composable `usePushSubscription` NO sirve en la consola"
+    Los auto-imports de Nuxt se resuelven **en compilación**, así que `usePushSubscription()`
+    no existe como variable global en la página ya construida. El fragmento de abajo hace lo
+    mismo que hará el botón de A2, pero llamando directamente a `navigator.serviceWorker` y a
+    `pushManager`, que sí están.
+
+Abre <https://webviewer.ladetec.com>, abre las herramientas de desarrollo con F12, ve a la
+pestaña *Console* y pega esto de una vez:
 
 ```js
-const { subscribe } = usePushSubscription()
-await subscribe()
+const reg = await navigator.serviceWorker.register('/sw.js')
+await navigator.serviceWorker.ready
+const { publicKey } = await (await fetch('/api/alerts/config')).json()
+const b64 = publicKey.replace(/-/g, '+').replace(/_/g, '/')
+const raw = atob(b64 + '='.repeat((4 - b64.length % 4) % 4))
+const sub = await reg.pushManager.subscribe({
+  userVisibleOnly: true,
+  applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)),
+})
+const j = sub.toJSON()
+await fetch('/api/alerts/subscribe', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ endpoint: j.endpoint, keys: j.keys, platform: 'web', locale: navigator.language }),
+}).then(r => r.json())
 ```
 
-Chrome pedirá permiso para enviar notificaciones; acéptalo. Si responde sin error, el dispositivo
-está guardado en `viewer.push_devices`.
+Chrome pedirá permiso para enviar notificaciones; acéptalo. Si todo va bien responde
+`{endpointHash: "..."}` y el dispositivo queda guardado en `viewer.push_devices`.
 
-Ahora, para dispararla, entra al panel de administración (`/admin`) con la contraseña de
-administración y llama al endpoint de prueba. Desde la misma consola del navegador, ya con la
-sesión abierta:
+Ahora se dispara la notificación. Hace falta sesión de administración, que se abre con la misma
+contraseña del panel `/admin` —hoy es el valor del secret `nexrad_viewer_admin_token`, porque
+`resolveAdminSecrets` cae a `NUXT_ADMIN_TOKEN` cuando no hay `NUXT_ADMIN_PASSWORD`—. Desde la
+misma consola:
 
 ```js
-await $fetch('/api/admin/alerts/test', { method: 'POST' })
+await fetch('/api/admin/login', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ password: 'LA-CONTRASEÑA' }),
+}).then(r => r.json())
+
+await fetch('/api/admin/alerts/test', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: '{}',
+}).then(r => r.json())
 ```
+
+La cookie de sesión es `httpOnly` y la pone la respuesta del login; una petición al mismo origen
+la manda sola. El cuerpo `'{}'` no es opcional: todos los campos del endpoint tienen valor por
+defecto, pero el cuerpo tiene que ser un objeto JSON válido.
 
 Responde con cuántos envíos salieron y cuántos dispositivos había:
 
