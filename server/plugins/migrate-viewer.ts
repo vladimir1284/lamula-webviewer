@@ -4,8 +4,17 @@
 import { getPgClient } from '../dal/pg'
 
 // Debe mantenerse sincronizado con db/viewer_migrations/*.sql (0001, 0002, …)
+// El `CREATE SCHEMA` va APARTE del lote y condicionado a que el schema falte.
+// Motivo: `CREATE SCHEMA IF NOT EXISTS` comprueba el privilegio CREATE sobre
+// la BASE DE DATOS antes de mirar si hay algo que crear, así que con el schema
+// ya presente lanza igualmente `permission denied for database`. Como el lote
+// viaja en una sola llamada, esa primera sentencia abortaba TODO y ninguna
+// tabla se creaba — el fallo era silencioso porque el plugin solo lo loguea.
+// El rol del viewer no tiene CREATE sobre la base y no debe tenerlo: le basta
+// CREATE sobre el schema `viewer`.
+const CREATE_SCHEMA_SQL = 'CREATE SCHEMA IF NOT EXISTS viewer'
+
 const MIGRATION_SQL = `
-CREATE SCHEMA IF NOT EXISTS viewer;
 
 CREATE TABLE IF NOT EXISTS viewer.feedback_users (
   token_hash   TEXT PRIMARY KEY,
@@ -156,6 +165,11 @@ async function runMigration() {
 
   const client = getPgClient({ host, port, database, username, password })
 
+  const [schema] = await client.query<{ present: boolean }>(
+    `SELECT to_regnamespace('viewer') IS NOT NULL AS present`,
+  )
+  if (!schema?.present) await client.query(CREATE_SCHEMA_SQL)
+
   await client.query(MIGRATION_SQL)
   console.log('[migrate-viewer] esquema viewer.* aplicado')
 }
@@ -163,5 +177,15 @@ async function runMigration() {
 export default defineNitroPlugin(() => {
   runMigration().catch((err) => {
     console.error('[migrate-viewer] fallo al aplicar esquema viewer.*:', err)
+    // Este fallo no tumba el arranque a propósito (el viewer sirve radar sin
+    // `viewer.*`), así que pasa desapercibido hasta que algo escribe y da un
+    // 500. El caso más probable con diferencia es que al rol le falte el
+    // privilegio de crear tablas, y la pista ahorra una sesión de depuración.
+    if (String((err as { message?: string })?.message ?? '').includes('permission denied')) {
+      console.error(
+        '[migrate-viewer] parece falta de privilegios. Con un rol administrador:\n'
+        + '  GRANT USAGE, CREATE ON SCHEMA viewer TO <rol del viewer>;',
+      )
+    }
   })
 })
