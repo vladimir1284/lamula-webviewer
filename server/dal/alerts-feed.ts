@@ -42,4 +42,14 @@ export class AlertsFeedLiveDal implements AlertsFeedDal {
       created_at: row.created_at,
     }))
   }
+
+  async latestPhenomenonCreatedAt(): Promise<string | null> {
+    // Semilla de la marca de agua en el primer arranque. Se toma de la BASE y
+    // no del reloj del proceso: si los dos relojes difieren, sembrar con
+    // `Date.now()` se saltaría filas (reloj adelantado) o repetiría (atrasado).
+    const rows = await this.db.query<{ created_at: string }>(
+      'SELECT created_at FROM phenomena ORDER BY created_at DESC LIMIT 1',
+    )
+    return rows[0]?.created_at ?? null
+  }
 }

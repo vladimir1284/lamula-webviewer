@@ -1,0 +1,38 @@
+{
+  "alerts": {
+    "notify": {
+      "tvs": {
+        "title": "Tornado signature — {site}",
+        "body": "Cell {cell} with a tornadic vortex signature{distance}."
+      },
+      "meso": {
+        "title": "Mesocyclone — {site}",
+        "body": "Cell {cell}, strength {rank} of 10{distance}."
+      },
+      "cell_dbz": {
+        "title": "Strong cell — {site}",
+        "body": "Cell {cell} at {dbz} dBZ{distance}."
+      },
+      "forecast_entry": {
+        "title": "Cell approaching — {site}",
+        "body": "Cell {cell} at {dbz} dBZ, {distance_km} km away, moving into your area{eta}."
+      },
+      "lightning": {
+        "title": "Lightning nearby — {site}",
+        "body": "{strikes} strikes within {radius} km, nearest at {nearest} km."
+      },
+      "radar_down": {
+        "title": "Radar data stale — {site}",
+        "body": "No new volumes for {age}."
+      },
+      "distanceSuffix": " {km} km away",
+      "etaSuffix": ", arriving in about {min} min",
+      "unknownCell": "unidentified",
+      "age": {
+        "minutes": "{n} minutes",
+        "hours": "{n} hours",
+        "days": "{n} days"
+      }
+    }
+  }
+}

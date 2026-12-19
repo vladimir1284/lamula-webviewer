@@ -1,0 +1,305 @@
+// El tick del evaluador de alertas.
+//
+// Todas las dependencias entran por parámetro —DAL, feed, radares, reloj,
+// emisor— así que el tick se prueba entero sin Postgres, sin red y sin
+// esperar 30 segundos. El plugin (`server/plugins/alert-engine.ts`) solo
+// decide SI corre y las cablea.
+//
+// Dos invariantes que no se negocian:
+//
+//   1. La deduplicación la hace la BASE. `claimEvent` inserta con
+//      `ON CONFLICT DO NOTHING` y devuelve null si la fila ya estaba: solo se
+//      envía cuando el claim gana. Dos ticks solapados o dos réplicas no
+//      pueden avisar dos veces del mismo (regla, disparador, sujeto, volumen).
+//   2. La marca de agua va sobre `created_at` (orden de INGESTA), nunca sobre
+//      `vol_time`. Un volumen que entra tarde con hora vieja se saltaría con
+//      una marca por `vol_time`.
+import type { AlertHit, AlertRule, Phenomenon, Radar } from '#shared/contract'
+import type { AlertHitDraft, ToLonLat } from '#shared/alerts'
+import { alertDeepLink, evaluateRadarDown, evaluateVolume, inQuietHours } from '#shared/alerts'
+import type { AlertsDal, AlertsFeedDal, PushDevice } from '../dal/alerts-types'
+import { notificationText } from './text'
+
+/** Nombre de la marca de agua en `viewer.alert_cursor`. */
+export const PHENOMENA_CURSOR = 'phenomena'
+
+/** Tope de filas por tick. Un cursor muy viejo se pone al día en varios
+ *  ticks en vez de cargar 72 h de golpe. */
+export const PHENOMENA_BATCH = 500
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export interface SendResult {
+  ok: boolean
+  statusCode: number | null
+  error: string | null
+  /** El push service dice que la suscripción ya no existe (404/410). */
+  gone: boolean
+}
+
+export interface EngineDeps {
+  dal: AlertsDal
+  feed: AlertsFeedDal
+  listRadars: () => Promise<Radar[]>
+  send: (device: PushDevice, payload: { title: string, body: string, url: string, tag: string }) => Promise<SendResult>
+  /** Reloj inyectado: los tests no esperan. */
+  now: () => Date
+  /** Proyector AEQD por sitio. Null para un sitio sin `proj4` utilizable. */
+  projector: (radar: Radar) => ToLonLat | null
+  log?: (message: string, ...rest: unknown[]) => void
+}
+
+export interface TickReport {
+  /** Filas del feed leídas en este tick. */
+  rows: number
+  /** Impactos que superaron la compuerta y ganaron el claim. */
+  notified: number
+  /** Impactos descartados, por motivo. */
+  skipped: { quiet: number, interval: number, cap: number, duplicate: number, noDevice: number }
+  errors: number
+  cursor: string | null
+  /** El primer tick solo siembra la marca; no evalúa nada. */
+  seeded: boolean
+}
+
+const emptyReport = (): TickReport => ({
+  rows: 0,
+  notified: 0,
+  skipped: { quiet: 0, interval: 0, cap: 0, duplicate: 0, noDevice: 0 },
+  errors: 0,
+  cursor: null,
+  seeded: false,
+})
+
+/**
+ * Un tick completo: fenómenos nuevos + estado de los radares.
+ *
+ * Nunca lanza. Un fallo en una regla no puede impedir que las demás se
+ * evalúen, ni que la marca de agua avance: si avanzar se bloqueara por un
+ * error puntual, el siguiente tick re-evaluaría lo mismo para siempre.
+ */
+export async function runTick(deps: EngineDeps): Promise<TickReport> {
+  const report = emptyReport()
+
+  const rules = await deps.dal.listEnabledRules().catch((err) => {
+    deps.log?.('[alert-engine] no se pudieron leer las reglas:', err)
+    report.errors++
+    return [] as AlertRule[]
+  })
+
+  await runPhenomenaPass(deps, rules, report)
+  await runRadarDownPass(deps, rules, report)
+
+  return report
+}
+
+async function runPhenomenaPass(
+  deps: EngineDeps,
+  rules: AlertRule[],
+  report: TickReport,
+): Promise<void> {
+  const cursor = await deps.dal.getCursor(PHENOMENA_CURSOR)
+
+  // Primer arranque: se siembra la marca con la fila más reciente del feed y
+  // se sale. Sin esto, el primer tick avisaría de todas las celdas de las
+  // últimas 72 h de golpe — el peor estreno posible para un producto cuyo
+  // mayor riesgo es el ruido.
+  if (cursor === null) {
+    const latest = await deps.feed.latestPhenomenonCreatedAt()
+    if (latest) {
+      await deps.dal.setCursor(PHENOMENA_CURSOR, latest, deps.now().toISOString())
+      report.cursor = latest
+    }
+    report.seeded = true
+    deps.log?.(`[alert-engine] marca de agua sembrada en ${latest ?? '(feed vacío)'}`)
+    return
+  }
+
+  const rows = await deps.feed.listPhenomenaSince(cursor, PHENOMENA_BATCH)
+  report.rows = rows.length
+  report.cursor = cursor
+  if (rows.length === 0) return
+
+  // La marca avanza aunque no haya ninguna regla: así, al crear la primera,
+  // no se dispara con el historial acumulado desde el arranque.
+  const maxCreatedAt = rows.reduce((max, r) => (r.created_at > max ? r.created_at : max), cursor)
+
+  if (rules.length > 0) {
+    const radars = await deps.listRadars().catch((err) => {
+      deps.log?.('[alert-engine] no se pudieron leer los radares:', err)
+      report.errors++
+      return [] as Radar[]
+    })
+    const projectors = new Map<string, ToLonLat | null>()
+    for (const radar of radars) projectors.set(radar.site_id, deps.projector(radar))
+
+    for (const [, group] of groupByVolume(rows)) {
+      for (const rule of rules) {
+        let hits: AlertHitDraft[]
+        try {
+          hits = evaluateVolume({
+            rule,
+            siteId: group.siteId,
+            volTime: group.volTime,
+            phenomena: group.rows,
+            toLonLat: projectors.get(group.siteId) ?? null,
+          })
+        }
+        catch (err) {
+          deps.log?.(`[alert-engine] fallo evaluando la regla ${rule.id}:`, err)
+          report.errors++
+          continue
+        }
+
+        for (const hit of hits) {
+          await dispatch(deps, rule, hit, group.siteId, group.volTime, report)
+        }
+      }
+    }
+  }
+
+  await deps.dal.setCursor(PHENOMENA_CURSOR, maxCreatedAt, deps.now().toISOString())
+  report.cursor = maxCreatedAt
+}
+
+/**
+ * Radares sin datos frescos.
+ *
+ * Sin cursor a propósito: el `subjectKey` lleva el `last_seen_at`, así que la
+ * UNIQUE de `alert_events` ya convierte un estado continuo en un solo aviso.
+ */
+async function runRadarDownPass(
+  deps: EngineDeps,
+  rules: AlertRule[],
+  report: TickReport,
+): Promise<void> {
+  const wanted = rules.filter(r => r.triggers.radarDown.enabled)
+  if (wanted.length === 0) return
+
+  const radars = await deps.listRadars().catch((err) => {
+    deps.log?.('[alert-engine] no se pudieron leer los radares:', err)
+    report.errors++
+    return [] as Radar[]
+  })
+
+  const now = deps.now()
+  for (const radar of radars) {
+    for (const rule of wanted) {
+      const hits = evaluateRadarDown(rule, radar.site_id, radar.last_seen_at, now)
+      for (const hit of hits) {
+        // `vol_time` del libro mayor: para este disparador no hay volumen, así
+        // que se usa el propio `last_seen_at`. La UNIQUE sigue siendo exacta.
+        await dispatch(deps, rule, hit, radar.site_id, radar.last_seen_at, report)
+      }
+    }
+  }
+}
+
+interface VolumeGroup {
+  siteId: string
+  volTime: string
+  rows: Phenomenon[]
+}
+
+/** Agrupa por (sitio, volumen): un volumen se evalúa entero, no fila a fila. */
+function groupByVolume(rows: Array<Phenomenon & { created_at: string }>): Map<string, VolumeGroup> {
+  const groups = new Map<string, VolumeGroup>()
+  for (const row of rows) {
+    const key = `${row.site_id}|${row.vol_time}`
+    let group = groups.get(key)
+    if (!group) {
+      group = { siteId: row.site_id, volTime: row.vol_time, rows: [] }
+      groups.set(key, group)
+    }
+    group.rows.push(row)
+  }
+  return groups
+}
+
+/**
+ * Compuerta y envío de UN impacto.
+ *
+ * El orden importa y es el barato primero: horas de silencio (puro), intervalo
+ * mínimo (una consulta), tope diario (otra), y solo entonces el claim, que
+ * escribe. Así una regla silenciada no toca la base.
+ *
+ * Silencio, intervalo y tope NO reclaman el evento. Si lo reclamaran, al
+ * levantarse el silencio el sujeto quedaría marcado como ya avisado y la
+ * tormenta pasaría en silencio. Descartar sin reclamar hace que el siguiente
+ * volumen vuelva a evaluarse, que es lo que el usuario espera.
+ */
+async function dispatch(
+  deps: EngineDeps,
+  rule: AlertRule,
+  hit: AlertHitDraft,
+  siteId: string,
+  volTime: string,
+  report: TickReport,
+): Promise<void> {
+  const now = deps.now()
+
+  try {
+    if (inQuietHours(rule.quietHours, now)) {
+      report.skipped.quiet++
+      return
+    }
+
+    const last = await deps.dal.lastFiredAt(rule.id, hit.trigger, hit.subjectKey)
+    if (last && now.getTime() - Date.parse(last) < rule.minIntervalS * 1000) {
+      report.skipped.interval++
+      return
+    }
+
+    const since = new Date(now.getTime() - DAY_MS).toISOString()
+    if (await deps.dal.countEventsSince(rule.id, since) >= rule.dailyCap) {
+      report.skipped.cap++
+      return
+    }
+
+    const full: AlertHit = {
+      trigger: hit.trigger,
+      subjectKey: hit.subjectKey,
+      siteId,
+      volTime,
+      url: alertDeepLink({ siteId, volTime, trigger: hit.trigger, cellId: hit.cellId }),
+      facts: hit.facts,
+    }
+
+    const claimed = await deps.dal.claimEvent(rule.id, full, now.toISOString())
+    if (!claimed) {
+      report.skipped.duplicate++
+      return
+    }
+
+    const device = await deps.dal.getDevice(rule.endpointHash)
+    if (!device) {
+      // La regla sobrevive a su dispositivo solo si algo falló: hay ON DELETE
+      // CASCADE. Se cuenta y se sigue; borrar aquí sería una escritura
+      // sorpresa en el camino de envío.
+      report.skipped.noDevice++
+      return
+    }
+
+    const text = notificationText(hit, siteId, device.locale)
+    const result = await deps.send(device, {
+      title: text.title,
+      body: text.body,
+      url: full.url,
+      // El `tag` colapsa notificaciones del mismo sujeto en el centro de
+      // notificaciones: la segunda sustituye a la primera en vez de apilarse.
+      tag: `${hit.trigger}:${hit.subjectKey}`,
+    })
+
+    await deps.dal.recordDelivery(claimed.id, device.endpointHash, {
+      httpStatus: result.statusCode,
+      error: result.error,
+    })
+
+    if (result.ok) report.notified++
+    else report.errors++
+  }
+  catch (err) {
+    deps.log?.(`[alert-engine] fallo despachando ${hit.trigger}/${hit.subjectKey}:`, err)
+    report.errors++
+  }
+}

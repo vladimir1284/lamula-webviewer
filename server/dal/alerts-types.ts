@@ -90,6 +90,13 @@ export interface AlertsFeedDal {
    * volumen que entró tarde con hora vieja.
    */
   listPhenomenaSince(createdAfter: string | null, limit: number): Promise<PhenomenonFeedRow[]>
+  /**
+   * `created_at` de la fila más reciente, para sembrar la marca de agua en el
+   * primer arranque sin reproducir el histórico. Sale de la BASE y no del
+   * reloj del proceso: con relojes dispares, sembrar con `Date.now()` saltaría
+   * filas o las repetiría.
+   */
+  latestPhenomenonCreatedAt(): Promise<string | null>
 }
 
 export interface PhenomenonFeedRow extends Phenomenon {

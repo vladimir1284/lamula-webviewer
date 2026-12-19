@@ -394,3 +394,49 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
     - **El chrome dice "mosaico" porque un dominio no es un radar.** `site` es el `domain_id` (así el nombre del fichero sigue siendo `lamula_GULF_N0B_<instante>Z.png`, mismo formato que el del radar único) y `siteName` lleva `t('mosaic.badgeLabel') · <nombre del dominio>`, que es lo que `headLine()` concatena. Sin eso, un `GULF — Reflectividad base` pegado en un chat se lee como un sitio más.
     - **`LayersMenu` deja de ocultar el botón de export en `variant="mosaic"`; las anotaciones siguen ocultas.** Anotar exige la capa vectorial con `Draw`/`Modify` y `annotationMachine`, que la vista de mosaico no monta — eso sí sería trabajo, no una exposición. El e2e de paridad de chrome (`e2e/mosaic.spec.ts`) pasa a exigir que el export esté y que las anotaciones no.
     - **Lo que no hizo falta:** ni una ruta nueva, ni estado en la URL, ni tocar `mosaicViewerMachine` (el diálogo vive de un `ref` como en el radar único), ni duplicar el lector de GIF de los tests — se extrajo a `tests/helpers/gif.ts` y lo comparten los dos specs. `scripts/shot-export.mjs` gana la pasada de mosaico (PNG en franja + GIF de la secuencia de slots): la franja y la leyenda siguen validándose mirándolas.
+
+
+### 64 (continuación) — el tick del evaluador (A1.3)
+
+- **Las dependencias entran por parámetro, incluido el reloj.** `runTick` recibe DAL, feed,
+  radares, emisor, proyector y `now()`. El plugin de Nitro solo decide SI corre y las cablea. Por
+  eso los 20 casos del tick corren en 53 ms sin Postgres, sin red y sin esperar 30 segundos; y
+  por eso probar «en horas de silencio no avisa» es un test y no una conjetura.
+- **La deduplicación la hace la base, y la compuerta NO reclama el evento.** El orden de
+  `dispatch` es el barato primero: silencio (puro), intervalo mínimo (una consulta), tope diario
+  (otra) y solo entonces `claimEvent`, que escribe. Que silencio/intervalo/tope descarten **sin**
+  reclamar es deliberado: si reclamaran, al levantarse el silencio el sujeto quedaría marcado
+  como ya avisado y la tormenta pasaría muda. Hay un test que apaga el silencio y comprueba que
+  el aviso llega.
+- **La marca de agua se siembra con la fila más reciente de la BASE, no con `Date.now()`.** El
+  primer arranque no reproduce el histórico — avisar de 72 h de celdas de golpe sería el peor
+  estreno posible para un producto cuyo mayor riesgo es el ruido— y tomar la semilla del reloj
+  del proceso saltaría filas o las repetiría si los dos relojes difieren. De ahí
+  `latestPhenomenonCreatedAt()`.
+- **La marca avanza aunque no haya reglas y aunque un envío falle.** Sin lo primero, crear la
+  primera regla dispararía con todo lo acumulado desde el arranque. Sin lo segundo, un envío roto
+  congelaría el cursor y el siguiente tick re-evaluaría lo mismo para siempre.
+- **El texto no usa vue-i18n.** El motor corre fuera de Vue y sin contexto de petición, pero los
+  catálogos son los MISMOS ficheros de `i18n/locales/{es,en}/alerts.json`, importados como JSON:
+  `scripts/check-i18n.mjs` sigue vigilando la paridad y A2 reusará las cadenas en pantalla. La
+  interpolación es `{clave}` a secas, así que estas cadenas no pueden llevar `|` (separador de
+  plurales de vue-i18n, misma regla que D59).
+- **El proyector del servidor es `proj4` pelado, no `utils/map/projection.ts`.** Ese módulo es de
+  cliente y arrastra `ol`. `siteProjector` registra por el CONTENIDO del `proj4` del radar
+  (radar-agnóstico, D3) y lleva una comprobación de humo: el origen AEQD debe caer sobre las
+  coordenadas del propio radar, o devuelve null. Una definición mal formada que no lance daría
+  alertas en el sitio equivocado, que es peor que ninguna alerta.
+- **Dos guardas de concurrencia, no una.** `pg_try_advisory_lock` cubre el caso entre procesos
+  (dos réplicas: una trabaja, la otra sale); un booleano en memoria cubre el caso de un tick que
+  dura más que el intervalo. Es la deuda que `server/utils/rate-limit.ts` dejó documentada y que
+  aquí no se repite.
+- **Sin VAPID el tick no arranca.** Llenar `alert_events` de avisos que nadie recibe sería peor
+  que no evaluar: la deduplicación impediría re-enviarlos cuando las claves aparecieran.
+- **El disparador de rayos queda fuera (A1.3b), y es una omisión declarada, no un olvido.** Los
+  otros cinco salen de `phenomena` o de `radars.last_seen_at`. Los rayos necesitan otro cursor
+  sobre cubos de 300 s, una consulta cross-sitio y cross-día que `listLightningBuckets(site, day)`
+  no da, y un `fetch` del JSON de R2 por cubo: las posiciones no están en Postgres. Es trabajo
+  nuevo, no cableado de piezas existentes.
+- **`AlertsMemoryDal` iguala la firma del live aunque no use el último parámetro.** Omitirlo es
+  legal en TypeScript, pero convierte a la clase en una trampa para quien la llame directamente
+  en un test — que es justo su razón de existir. Se descubrió al escribir estos tests.

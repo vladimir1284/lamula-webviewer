@@ -25,6 +25,7 @@ export class AlertsMemoryDal implements AlertsDal {
   private events: EventRecord[] = []
   private deliveries: { eventId: string, endpointHash: string, httpStatus: number | null }[] = []
   private cursors = new Map<string, string>()
+  private cursorUpdatedAt = new Map<string, string>()
   private nextRuleId = 1
   private nextEventId = 1
 
@@ -75,10 +76,22 @@ export class AlertsMemoryDal implements AlertsDal {
     return { id }
   }
 
-  async updateRule(endpointHash: string, id: string, input: AlertRuleInput): Promise<boolean> {
+  // La firma repite el `updatedAt` del live aunque aquí no se consulte:
+  // omitirlo es legal en TypeScript (una implementación puede declarar menos
+  // parámetros), pero convierte a esta clase en una trampa para quien la use
+  // directamente en un test, que es justo su razón de existir.
+  async updateRule(
+    endpointHash: string,
+    id: string,
+    input: AlertRuleInput,
+    updatedAt?: string,
+  ): Promise<boolean> {
     // Igual que el live: el dueño va en la condición, no solo el id.
     const existing = this.rules.get(id)
     if (!existing || existing.endpointHash !== endpointHash) return false
+    // `updatedAt` no viaja en `AlertRule` (el contrato no lo expone), así que
+    // aquí solo se acepta el parámetro para igualar la firma del live.
+    void updatedAt
     this.rules.set(id, this.toRule(id, endpointHash, input))
     return true
   }
@@ -174,8 +187,14 @@ export class AlertsMemoryDal implements AlertsDal {
     return this.cursors.get(name) ?? null
   }
 
-  async setCursor(name: string, value: string): Promise<void> {
+  async setCursor(name: string, value: string, updatedAt?: string): Promise<void> {
     this.cursors.set(name, value)
+    if (updatedAt) this.cursorUpdatedAt.set(name, updatedAt)
+  }
+
+  /** Solo para tests: cuándo se selló la marca. */
+  cursorUpdated(name: string): string | null {
+    return this.cursorUpdatedAt.get(name) ?? null
   }
 
   /** Solo para tests. */

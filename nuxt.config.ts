@@ -3,6 +3,7 @@
 // dos idiomas tengan exactamente las mismas claves.
 const LOCALE_FILES = [
   'admin.json',
+  'alerts.json',
   'app.json',
   'charts.json',
   'chip.json',
@@ -152,6 +153,11 @@ export default defineNuxtConfig({
     pgPassword: '',
     pgWriteUser: '',
     pgWritePassword: '',
+    // Evaluador de alertas (decisión 64). Apagado salvo NUXT_ALERTS_ENABLED=1:
+    // es un proceso que corre solo y manda notificaciones a gente real, así
+    // que encenderlo es una decisión de despliegue, no un efecto secundario de
+    // tener Postgres configurado.
+    alertsEnabled: '',
     // NUXT_ADMIN_PASSWORD / NUXT_ADMIN_SESSION_SECRET (#15). adminToken: legado,
     // respaldo de ambos mientras el despliegue migra sus secretos.
     adminPassword: '',

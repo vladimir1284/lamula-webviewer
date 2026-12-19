@@ -1,0 +1,38 @@
+{
+  "alerts": {
+    "notify": {
+      "tvs": {
+        "title": "Firma de tornado — {site}",
+        "body": "Celda {cell} con firma de vórtice tornádico{distance}."
+      },
+      "meso": {
+        "title": "Mesociclón — {site}",
+        "body": "Celda {cell}, intensidad {rank} de 10{distance}."
+      },
+      "cell_dbz": {
+        "title": "Celda intensa — {site}",
+        "body": "Celda {cell} con {dbz} dBZ{distance}."
+      },
+      "forecast_entry": {
+        "title": "Celda acercándose — {site}",
+        "body": "Celda {cell} de {dbz} dBZ a {distance_km} km, entrando en tu zona{eta}."
+      },
+      "lightning": {
+        "title": "Rayos cerca — {site}",
+        "body": "{strikes} descargas en {radius} km, la más cercana a {nearest} km."
+      },
+      "radar_down": {
+        "title": "Radar sin datos — {site}",
+        "body": "Sin volúmenes nuevos desde hace {age}."
+      },
+      "distanceSuffix": " a {km} km",
+      "etaSuffix": ", llega en unos {min} min",
+      "unknownCell": "sin identificar",
+      "age": {
+        "minutes": "{n} minutos",
+        "hours": "{n} horas",
+        "days": "{n} días"
+      }
+    }
+  }
+}
