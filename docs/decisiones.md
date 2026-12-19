@@ -440,3 +440,30 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
 - **`AlertsMemoryDal` iguala la firma del live aunque no use el último parámetro.** Omitirlo es
   legal en TypeScript, pero convierte a la clase en una trampa para quien la llame directamente
   en un test — que es justo su razón de existir. Se descubrió al escribir estos tests.
+
+### 64 (continuación) — la API de reglas (A1.4)
+
+- **La identidad del dispositivo va en una CABECERA, no en la URL.** Sin cuentas (misma postura
+  que el feedback, D39), lo que identifica al dispositivo es su `endpoint` de Web Push, que ya es
+  único por (navegador, origen). Ese endpoint es de hecho una **credencial portadora**: quien lo
+  tenga puede leer y borrar las reglas de ese dispositivo. Una URL acaba en los logs de acceso
+  del proxy, en el historial y en la cabecera `Referer`; una cabecera no. Lo que esto NO es:
+  autenticación fuerte — es el coste declarado de no pedir registro.
+- **401 y 404 significan cosas distintas y el cliente reacciona distinto.** Falta la cabecera →
+  401. El endpoint no está registrado → 404, que para la UI quiere decir «vuelve a suscribirte»,
+  no «no tienes permiso».
+- **Editar o borrar la regla de otro devuelve 404, no 403.** Un 403 confirmaría que ese id
+  existe. El dueño va en el `WHERE` del DAL desde A1.1, así que la comprobación no es una capa
+  extra que se pueda olvidar: no hay forma de escribir la consulta sin ella.
+- **Un `siteId` inexistente se rechaza con 422 al crear.** Guardarla sería peor que rechazarla:
+  una regla que nunca dispara **no se distingue** de una que funciona y no ha tenido ocasión, y
+  el usuario no tendría ninguna señal de que escribió mal el sitio.
+- **Tope de 20 reglas por dispositivo.** Sin cuentas no hay a quién cobrarle una tabla llena. Un
+  límite bajo y visible (409 con el número en el mensaje) es más honesto que un rate-limit, que
+  solo retrasaría el problema.
+- **Los validadores son PUROS y viven en `server/utils/alert-rules.ts`; las rutas traducen a
+  HTTP.** Se intentó primero que lanzaran `createError` y el test falló de la peor manera
+  posible: `createError` es auto-import de Nitro y no existe en vitest, así que el test atrapaba
+  un `ReferenceError` y **pasaba por el motivo equivocado**. Importar `h3` explícitamente tampoco
+  vale (es dependencia transitiva y pnpm la oculta). El reparto bueno es el que ya usaba
+  `server/utils/cors.ts`: política pura y testeable, borde fino.
