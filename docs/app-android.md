@@ -239,18 +239,33 @@ legítima. Cópiala.
 Dos variables más en el Swarm, y otro reinicio:
 
 ```
-NUXT_ANDROID_PACKAGE=com.ladetec.lamula
-NUXT_ANDROID_FINGERPRINTS=<la huella SHA-256, en mayúsculas y con dos puntos>
+NUXT_ANDROID_PACKAGE=com.ladetec.webviewer
+NUXT_ANDROID_FINGERPRINTS=<las huellas SHA-256, en mayúsculas, con dos puntos, separadas por coma>
 ```
 
-!!! warning "En Play hay dos huellas, no una"
-    Google Play App Signing vuelve a firmar la app con **su propio** certificado antes de
-    distribuirla. Por eso, cuando la app esté publicada, `NUXT_ANDROID_FINGERPRINTS` tiene que
-    llevar **las dos** huellas separadas por coma: la de subida (la que imprime Bubblewrap) y la
-    de Play (que aparece en la consola de Play, en *Integridad de la aplicación → Firma de
-    aplicaciones*). Con una sola, los deep links dejan de verificar en cuanto la app venga de
-    Play, y los enlaces se abren en Chrome en vez de dentro de la app. Es el fallo más común de
-    esta fase y no da ningún error: simplemente deja de funcionar.
+!!! warning "En Play no hay una huella, hay cuatro"
+    Google Play App Signing vuelve a firmar la app con **sus propios** certificados antes de
+    distribuirla, y desde la *firma híbrida quantum-ready* esos certificados son más de uno: un
+    par clásico RSA-4096 y un par post-cuántico ML-DSA-65. Comprobado contra producción el
+    2026-12-19, `NUXT_ANDROID_FINGERPRINTS` necesita **cuatro** huellas separadas por coma:
+
+    1. La de subida, la que imprime Bubblewrap.
+    2. La clásica híbrida.
+    3. La post-cuántica.
+    4. La del bloque *Previous app signing keys* — que resultó ser la que de hecho llevaba el
+       teléfono de prueba instalado desde el track de internal testing.
+
+    Las tres de Play salen de la consola por **Protected with Play → Play Store protection →
+    Play app signing**. Ese menú se ha movido varias veces de sitio; si no está ahí, escribe
+    "Play app signing" en el buscador de arriba del todo y te lleva. Con huellas de menos, los
+    deep links dejan de verificar en cuanto la app venga de Play, los enlaces se abren en Chrome
+    en vez de dentro de la app, y **no hay ningún error**: simplemente deja de funcionar.
+
+!!! tip "El dato autoritativo lo da el teléfono, no la consola"
+    Discutir con la consola de Play sobre cuál de las cuatro huellas toca es perder el tiempo.
+    `adb shell pm get-app-links com.ladetec.webviewer` imprime, en su línea `Signatures:`,
+    exactamente el digest que Android compara contra `assetlinks.json`. Si ese valor no está en
+    la lista que sirve el dominio, no verifica; si está, verifica. Es la prueba más corta.
 
 Comprueba que el fichero salió bien:
 
@@ -258,13 +273,63 @@ Comprueba que el fichero salió bien:
 curl -s https://webviewer.ladetec.com/.well-known/assetlinks.json
 ```
 
-Tiene que devolver una lista con un objeto que mencione tu paquete y tu huella, no `[]`.
+Tiene que devolver una lista con un objeto que mencione tu paquete y **todas** tus huellas, no
+`[]`. Pero Android no lee tu dominio directamente: lee el verificador de Google, que cachea por
+su cuenta, así que comprueba también lo que ve él:
+
+```bash
+curl -s -G 'https://digitalassetlinks.googleapis.com/v1/statements:list' \
+  --data-urlencode 'source.web.site=https://webviewer.ladetec.com' \
+  --data-urlencode 'relation=delegate_permission/common.handle_all_urls'
+```
+
+Tiene que devolver un `statement` por huella. Si el dominio ya sirve la lista buena y aquí falta
+alguna, es caché: espera y reintenta antes de dar nada por roto.
 
 ## Paso 5 — La puerta A0
 
 Instala el APK en un teléfono real (`adb install app-release-signed.apk`, o pasándolo por archivo
-y abriéndolo). Abre la app una vez, acepta el permiso de notificaciones —en Android 13 y
-posteriores el sistema lo pide aparte— y suscríbete igual que en el paso 3.
+y abriéndolo), o instala la app desde el track de internal testing de Play, que es lo que de
+verdad se parece a producción.
+
+Antes de nada, fuerza la verificación de dominio y compruébala, porque Android cachea el
+resultado y una instalación hecha antes de que `assetlinks.json` estuviera bien se queda con el
+"no" pegado:
+
+```bash
+adb shell pm set-app-links --package com.ladetec.webviewer 0 all
+adb shell pm verify-app-links --re-verify com.ladetec.webviewer
+adb shell pm get-app-links com.ladetec.webviewer
+```
+
+La última línea tiene que decir `webviewer.ladetec.com: verified`. Un `1024`
+(`STATE_FIRST_VERIFIER_DEFINED`) significa que el verificador de Google respondió que no, y casi
+siempre es que falta una huella: compara la línea `Signatures:` con la lista del paso 4.
+
+Abre la app una vez, acepta el permiso de notificaciones —en Android 13 y posteriores el sistema
+lo pide aparte— y suscríbete igual que en el paso 3.
+
+!!! tip "En una TWA no hay consola... hasta que la hay"
+    La TWA no tiene barra de direcciones, así que no hay DevTools a mano ni candadito para los
+    permisos del sitio. Las dos cosas se resuelven desde el escritorio: con el teléfono por USB,
+    `chrome://inspect/#devices` lista la página de la TWA y el botón **inspect** abre DevTools
+    apuntando a ella, que es donde se pega el fragmento del paso 3. Y si el permiso de
+    notificaciones quedó rechazado, se arregla abriendo el mismo origen en una pestaña normal de
+    Chrome del teléfono, donde el candadito sí existe: es el mismo perfil y el mismo origen, así
+    que la TWA hereda el cambio.
+
+!!! danger "Tocar el permiso de notificaciones revoca la suscripción"
+    Resetear o cambiar el permiso del sitio invalida el `endpoint` que ya estaba guardado. El
+    siguiente envío recibe un 404 o un 410 y `server/utils/push.ts` borra la fila, que es el
+    comportamiento correcto. El efecto práctico es desconcertante: el teléfono deja de recibir
+    y `/api/admin/alerts/test` responde `{"sent":1,"total":1}` tan contento, porque ese 1 es
+    **otro** dispositivo —el escritorio del paso 3— y la notificación está llegando a otra
+    pantalla. Siempre que toques el permiso, vuelve a suscribir, y dispara contra un dispositivo
+    concreto pasando su `endpointHash` en el cuerpo en vez de a todos.
+
+    Consecuencia para A2: `usePushSubscription` tiene que re-suscribir en **cada** arranque, no
+    solo la primera vez. `POST /api/alerts/subscribe` es idempotente por `endpoint_hash`, así
+    que re-suscribir siempre sale gratis.
 
 Luego **cierra la app del todo** (deslízala fuera de la lista de aplicaciones recientes), apaga la
 pantalla, y dispara `POST /api/admin/alerts/test` desde el escritorio.
@@ -275,13 +340,53 @@ La puerta se da por pasada si se cumplen las tres cosas:
 2. Muestra **el icono y el nombre de LAMULA**, no los de Chrome.
 3. Al tocarla, el enlace abre **dentro de la app**, no en una pestaña de Chrome.
 
+La 2 no hace falta juzgarla a ojo. Con la notificación todavía en la bandeja, esto dice quién la
+publicó:
+
+```bash
+adb shell dumpsys notification --noredact | grep -iE "pkg=com.ladetec|pkg=com.android.chrome"
+```
+
+Un `pkg=com.ladetec.webviewer` es delegación funcionando; un `pkg=com.android.chrome` es que no
+delegó. Y que la delegación esté siquiera declarada en el APK se comprueba sin disparar nada:
+
+```bash
+adb shell dumpsys package com.ladetec.webviewer | grep -i delegation
+```
+
+Tiene que aparecer un `DelegationService`. Si no aparece, Bubblewrap no puso
+`"enableNotifications": true` y hay que rehacer el paquete; ninguna otra cosa lo arregla.
+
 Si falla la 1, la delegación de notificaciones no funciona en ese Chrome o el permiso de Android
 13 no se concedió. Si falla la 2, la delegación funciona pero la app no se declaró como receptora.
 Si falla la 3, el `assetlinks.json` no verifica: casi siempre es la huella equivocada o el fichero
-no accesible, y se diagnostica con la herramienta oficial de Google de verificación de App Links.
+no accesible, y se diagnostica con `pm get-app-links` como en el paso anterior.
+
+!!! note "Un falso culpable que cuesta tiempo"
+    En un Samsung, `logcat` enseña al gestor de batería congelando la app
+    (`FreecessController: BG freezed`, `ActivityManager: freezing <pid> com.ladetec.webviewer`) y
+    es muy tentador culparlo de que la notificación no llegue. En la verificación del 2026-12-19
+    no era eso: el teléfono simplemente no estaba suscrito, por lo del permiso de arriba. Antes
+    de pelearte con la batería, confirma con qué `endpointHash` estás disparando.
 
 Si falla la 1 de forma irrecuperable, **para aquí y avísanos**: hay que revaluar Capacitor con FCM
 antes de construir la interfaz de A2. El motor de A1 no cambia en ese escenario.
+
+---
+
+## Resultado: puerta pasada el 2026-12-19
+
+Verificado sobre un teléfono Samsung con Chrome 159 y la app instalada desde el track de internal
+testing de Play. Los tres criterios se cumplen: la notificación llega con la app deslizada fuera
+de recientes y la pantalla apagada, y al tocarla abre dentro de la app, no en Chrome.
+
+**La suposición en la que se apoyaba el plan entero queda confirmada**: la delegación de
+notificaciones de Chrome a la TWA funciona. No hay que revaluar Capacitor con FCM, y A2 sigue
+siendo lo que estaba planeado.
+
+Lo que costó llegar ahí, que es lo que esta página documenta y antes no decía: las cuatro huellas
+de la firma híbrida de Play, y que tocar el permiso de notificaciones revoca la suscripción en
+silencio.
 
 ---
 
