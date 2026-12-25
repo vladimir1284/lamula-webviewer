@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AlertsMemoryDal } from '~/server/dal/alerts-memory'
 import type { PushTransport } from '~/server/utils/push'
-import { PUSH_TTL_S, hashEndpoint, resolveVapid, sendPushTo } from '~/server/utils/push'
+import { PUSH_TTL_S, hashEndpoint, pushTopic, resolveVapid, sendPushTo } from '~/server/utils/push'
 
 const VAPID = { subject: 'mailto:a@b.c', publicKey: 'pub', privateKey: 'priv' }
 const PAYLOAD = { title: 'TVS', body: 'Mesociclón a 12 km', url: '/BYX/N0B/20260711T030818' }
@@ -83,7 +83,7 @@ describe('sendPushTo', () => {
     })
   })
 
-  it('manda `topic` solo si el payload trae tag, recortado a 32 caracteres', async () => {
+  it('manda `topic` solo si el payload trae tag', async () => {
     const dal = await seeded()
     const device = (await dal.getDevice('hash1'))!
 
@@ -92,7 +92,7 @@ describe('sendPushTo', () => {
     expect(sinTag.calls[0]![2]).not.toHaveProperty('topic')
 
     const conTag = transportThat({ statusCode: 201 })
-    await sendPushTo(dal, device, { ...PAYLOAD, tag: 'x'.repeat(40) }, VAPID, conTag.transport)
+    await sendPushTo(dal, device, { ...PAYLOAD, tag: 'cell_dbz:HGX:123' }, VAPID, conTag.transport)
     expect(conTag.calls[0]![2].topic).toHaveLength(32)
   })
 
@@ -125,5 +125,45 @@ describe('sendPushTo', () => {
 
     expect(res).toMatchObject({ ok: false, gone: false, statusCode: null })
     expect(await dal.getDevice('hash1')).not.toBeNull()
+  })
+})
+
+/**
+ * El validador de `topic` lo aplica `web-push` DENTRO de `sendNotification`, y
+ * en esta suite el transporte está mockeado: un test con mock no puede cazar un
+ * topic ilegal. Por eso se importa el validador REAL de la librería, aunque sea
+ * por ruta profunda — si web-push mueve ese fichero, este test rompe, que es
+ * preferible a la falsa seguridad que tenía antes (el caso de prueba era
+ * `'x'.repeat(40)`, legal en base64url, y pasaba con un `topic` roto en
+ * producción: `cell_dbz:HGX:123` tumbaba todos los envíos del evaluador).
+ */
+describe('pushTopic', () => {
+  it('siempre produce un topic que `web-push` acepta', async () => {
+    // @ts-expect-error — los tipos de `web-push` solo declaran la superficie
+    // pública, y este helper es interno. Importarlo igual es deliberado: es el
+    // único validador que dice la verdad sobre lo que la librería acepta.
+    const { validate } = (await import('web-push/src/urlsafe-base64-helper.js')) as {
+      validate: (s: string) => boolean
+    }
+
+    for (const tag of [
+      'cell_dbz:HGX:123',
+      'meso:BYX:7',
+      'tvs:AMX:cell/42',
+      'lightning:HDC:2026-12-23T09:30:00Z',
+      'radar_down:LCH',
+      '',
+    ]) {
+      const topic = pushTopic(tag)
+      expect(topic.length, tag).toBeLessThanOrEqual(32)
+      expect(validate(topic), tag).toBe(true)
+    }
+  })
+
+  it('es estable: el mismo sujeto coalesce, uno distinto no', () => {
+    expect(pushTopic('cell_dbz:HGX:123')).toBe(pushTopic('cell_dbz:HGX:123'))
+    expect(pushTopic('cell_dbz:HGX:123')).not.toBe(pushTopic('cell_dbz:HGX:124'))
+    // Recortar caracteres ilegales en vez de hashear colisionaría acá.
+    expect(pushTopic('a:b')).not.toBe(pushTopic('ab'))
   })
 })

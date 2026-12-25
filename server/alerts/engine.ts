@@ -295,8 +295,19 @@ async function dispatch(
       error: result.error,
     })
 
-    if (result.ok) report.notified++
-    else report.errors++
+    if (result.ok) {
+      report.notified++
+    }
+    else {
+      // Un envío fallido se contaba en `report.errors` y no se escribía en
+      // ningún sitio: el informe del tick decía `errors: 1` sin decir de qué,
+      // y el motivo solo salía consultando `viewer.alert_deliveries` a mano.
+      deps.log?.(
+        `[alert-engine] envío fallido ${hit.trigger}/${hit.subjectKey} `
+        + `a ${device.endpointHash.slice(0, 8)}: ${result.statusCode ?? 'sin respuesta'} ${result.error ?? ''}`,
+      )
+      report.errors++
+    }
   }
   catch (err) {
     deps.log?.(`[alert-engine] fallo despachando ${hit.trigger}/${hit.subjectKey}:`, err)

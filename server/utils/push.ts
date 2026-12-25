@@ -29,6 +29,23 @@ export function hashEndpoint(endpoint: string): string {
 }
 
 /**
+ * Puro: `topic` para la cabecera del push service, derivado del `tag`.
+ *
+ * `web-push` EXIGE que `topic` sea base64url de 32 caracteres como mucho, y
+ * lanza ANTES de hacer la petición HTTP si no lo es. Los tags del motor de
+ * alertas (`cell_dbz:HGX:123`) llevan `:`, así que pasarlos tal cual tumbaba
+ * todos los envíos del evaluador con `http_status` NULL — el camino de
+ * `/api/admin/alerts/test` no manda `tag` y por eso parecía sano.
+ *
+ * Se hashea en vez de recortar caracteres ilegales porque el hash conserva lo
+ * único que el coalescing necesita (mismo sujeto → mismo topic) sin poder
+ * colisionar por saneado: `a:b` y `ab` se recortarían al mismo valor.
+ */
+export function pushTopic(tag: string): string {
+  return createHash('sha256').update(tag).digest('base64url').slice(0, 32)
+}
+
+/**
  * Puro: resuelve la configuración VAPID o `null` si está incompleta. Sin par de
  * claves no se envía nada y nunca se inventa un valor por defecto — misma
  * postura que `resolveAdminSecrets` con el secreto de sesión.
@@ -93,7 +110,7 @@ export async function sendPushTo(
         urgency: 'high',
         // `topic` coalesce en el push service: una celda que avanza reemplaza
         // su notificación anterior en vez de apilar una por volumen.
-        ...(payload.tag ? { topic: payload.tag.slice(0, 32) } : {}),
+        ...(payload.tag ? { topic: pushTopic(payload.tag) } : {}),
       },
     )
     await dal.markDeviceOk(device.endpointHash)
