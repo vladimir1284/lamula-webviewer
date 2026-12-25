@@ -109,6 +109,7 @@ const emit = defineEmits<{
   'select-day': [day: string]
   'open-panel': [panel: PanelId]
   'open-prefs': []
+  'open-alerts': []
   'open-feedback': []
   'open-export': []
   'open-annotations': []
@@ -154,6 +155,11 @@ function openPanel(panel: PanelId) {
 function openPrefs() {
   open.value = false
   emit('open-prefs')
+}
+
+function openAlerts() {
+  open.value = false
+  emit('open-alerts')
 }
 
 function openFeedback() {
@@ -645,6 +651,16 @@ function openAnnotations() {
             @click="openExport"
           >
             {{ t('layers.prefs.export') }}
+          </button>
+          <!-- El plano demo no tiene servidor de push detrás. -->
+          <button
+            v-if="!demo"
+            type="button"
+            data-testid="alerts-open"
+            class="flex min-h-11 w-full items-center justify-center rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 md:min-h-0"
+            @click="openAlerts"
+          >
+            {{ t('layers.prefs.alerts') }}
           </button>
           <button
             v-if="!demo"

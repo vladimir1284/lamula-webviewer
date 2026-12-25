@@ -77,6 +77,7 @@ const { t } = useI18n()
 // en las dos vistas sin saber cuál está montada
 const radarMap = ref<MapCaptureHandle | null>(null)
 const prefsDialog = ref<{ open: () => void }>()
+const alertsDialog = ref<{ open: () => void }>()
 const exportDialog = ref<{ open: () => void }>()
 
 // ── Feedback (mismo composable que el viewer de un solo radar, D58) ──
@@ -738,6 +739,8 @@ const singleRadarPath = computed(() => {
         @set-pref="onSetPref"
       />
 
+      <AlertsDialog ref="alertsDialog" />
+
       <!-- mismo diálogo que el viewer de un solo radar (D61): `site` es el
            domain_id y `siteName` dice que es un mosaico -->
       <ExportDialog
@@ -817,6 +820,7 @@ const singleRadarPath = computed(() => {
       @select-wind-level="onSelectWindLevel"
       @select-day="onSelectDay"
       @open-prefs="prefsDialog?.open()"
+      @open-alerts="alertsDialog?.open()"
       @open-export="exportDialog?.open()"
     />
   </div>

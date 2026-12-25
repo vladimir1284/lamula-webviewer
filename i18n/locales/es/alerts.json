@@ -33,6 +33,24 @@
         "hours": "{n} horas",
         "days": "{n} días"
       }
+    },
+    "ui": {
+      "title": "Avisos push",
+      "enable": "Activar avisos",
+      "disable": "Desactivar avisos",
+      "working": "Un momento…",
+      "error": "No se pudo completar. Inténtalo otra vez.",
+      "note": "Los avisos llegan a este dispositivo aunque la app esté cerrada. Las reglas todavía se configuran desde el servidor.",
+      "blockedHelp": "Bloqueaste las notificaciones para este sitio. Hay que permitirlas en los ajustes del navegador: el botón no puede volver a preguntar.",
+      "lapsedHelp": "La suscripción se perdió, normalmente al cambiar el permiso de notificaciones. Vuelve a activarla.",
+      "status": {
+        "unsupported": "Este navegador no admite notificaciones push.",
+        "unavailable": "El servidor no tiene las claves de envío configuradas.",
+        "blocked": "Notificaciones bloqueadas para este sitio.",
+        "off": "Los avisos están desactivados en este dispositivo.",
+        "lapsed": "Los avisos se desactivaron solos.",
+        "on": "Los avisos están activos en este dispositivo."
+      }
     }
   }
 }

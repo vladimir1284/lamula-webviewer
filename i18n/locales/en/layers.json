@@ -78,7 +78,8 @@
       "openMosaic": "Units, time, coverage",
       "annotations": "Annotate the map",
       "export": "Export map image",
-      "feedback": "Leave feedback / Suggestion"
+      "feedback": "Leave feedback / Suggestion",
+      "alerts": "Push alerts"
     },
     "reference": {
       "legend": "Reference",
