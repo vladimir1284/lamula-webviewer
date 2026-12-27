@@ -15,16 +15,20 @@ withDefaults(defineProps<{
   /** oculta lo que no existe en la vista de mosaico */
   showAnnotations?: boolean
   showFeedback?: boolean
+  /** el plano demo no tiene servidor de push detrás */
+  showAlerts?: boolean
   unreadFeedbackCount?: number
 }>(), {
   showAnnotations: true,
   showFeedback: true,
+  showAlerts: true,
   unreadFeedbackCount: 0,
 })
 
 const emit = defineEmits<{
   close: []
   prefs: []
+  alerts: []
   annotations: []
   export: []
   feedback: []
@@ -72,6 +76,15 @@ function choose(fn: () => void) {
         @click="choose(() => emit('export'))"
       >
         {{ t('map.toolbar.export') }}
+      </button>
+      <button
+        v-if="showAlerts"
+        type="button"
+        data-testid="alerts-open-mobile"
+        class="flex min-h-lm-touch items-center rounded-lm-md border border-lm-border bg-lm-surface-muted px-3 text-left text-lm-body text-lm-text"
+        @click="choose(() => emit('alerts'))"
+      >
+        {{ t('map.toolbar.alerts') }}
       </button>
       <button
         v-if="showFeedback"

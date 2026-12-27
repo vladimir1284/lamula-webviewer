@@ -114,6 +114,7 @@ const emit = defineEmits<{
   'select-day': [day: string]
   'open-panel': [panel: PanelId]
   'open-prefs': []
+  'open-alerts': []
   'open-feedback': []
   'open-export': []
   'open-annotations': []
@@ -139,6 +140,11 @@ function openPanel(panel: PanelId) {
 function openPrefs() {
   open.value = false
   emit('open-prefs')
+}
+
+function openAlerts() {
+  open.value = false
+  emit('open-alerts')
 }
 
 function openFeedback() {
@@ -184,11 +190,13 @@ function openAnnotations() {
     v-if="!panelOpen"
     :show-annotations="isRadar"
     :show-feedback="!demo"
+    :show-alerts="!demo"
     :unread-feedback-count="unreadFeedbackCount ?? 0"
     @share="emit('share')"
     @export="openExport"
     @annotations="openAnnotations"
     @prefs="openPrefs"
+    @alerts="openAlerts"
     @feedback="openFeedback"
   >
     <template #layers>
@@ -229,11 +237,13 @@ function openAnnotations() {
     :open="moreOpen"
     :show-annotations="isRadar"
     :show-feedback="!demo"
+    :show-alerts="!demo"
     :unread-feedback-count="unreadFeedbackCount ?? 0"
     @close="moreOpen = false"
     @prefs="openPrefs"
     @annotations="openAnnotations"
     @export="openExport"
+    @alerts="openAlerts"
     @feedback="openFeedback"
   />
 

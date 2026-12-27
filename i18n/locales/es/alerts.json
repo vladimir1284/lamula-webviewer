@@ -1,0 +1,56 @@
+{
+  "alerts": {
+    "notify": {
+      "tvs": {
+        "title": "Firma de tornado — {site}",
+        "body": "Celda {cell} con firma de vórtice tornádico{distance}."
+      },
+      "meso": {
+        "title": "Mesociclón — {site}",
+        "body": "Celda {cell}, intensidad {rank} de 10{distance}."
+      },
+      "cell_dbz": {
+        "title": "Celda intensa — {site}",
+        "body": "Celda {cell} con {dbz} dBZ{distance}."
+      },
+      "forecast_entry": {
+        "title": "Celda acercándose — {site}",
+        "body": "Celda {cell} de {dbz} dBZ a {distance_km} km, entrando en tu zona{eta}."
+      },
+      "lightning": {
+        "title": "Rayos cerca — {site}",
+        "body": "{strikes} descargas en {radius} km, la más cercana a {nearest} km."
+      },
+      "radar_down": {
+        "title": "Radar sin datos — {site}",
+        "body": "Sin volúmenes nuevos desde hace {age}."
+      },
+      "distanceSuffix": " a {km} km",
+      "etaSuffix": ", llega en unos {min} min",
+      "unknownCell": "sin identificar",
+      "age": {
+        "minutes": "{n} minutos",
+        "hours": "{n} horas",
+        "days": "{n} días"
+      }
+    },
+    "ui": {
+      "title": "Avisos push",
+      "enable": "Activar avisos",
+      "disable": "Desactivar avisos",
+      "working": "Un momento…",
+      "error": "No se pudo completar. Inténtalo otra vez.",
+      "note": "Los avisos llegan a este dispositivo aunque la app esté cerrada. Las reglas todavía se configuran desde el servidor.",
+      "blockedHelp": "Bloqueaste las notificaciones para este sitio. Hay que permitirlas en los ajustes del navegador: el botón no puede volver a preguntar.",
+      "lapsedHelp": "La suscripción se perdió, normalmente al cambiar el permiso de notificaciones. Vuelve a activarla.",
+      "status": {
+        "unsupported": "Este navegador no admite notificaciones push.",
+        "unavailable": "El servidor no tiene las claves de envío configuradas.",
+        "blocked": "Notificaciones bloqueadas para este sitio.",
+        "off": "Los avisos están desactivados en este dispositivo.",
+        "lapsed": "Los avisos se desactivaron solos.",
+        "on": "Los avisos están activos en este dispositivo."
+      }
+    }
+  }
+}

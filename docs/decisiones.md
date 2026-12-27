@@ -257,6 +257,19 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
     - **El filtro por origen del `moveend` (D41) se porta tal cual a `MosaicMap.vue`.** No es un detalle de implementación trasladable después: sin él, reconstruir el pool hace que OL emita un `moveend` propio que `animationMachine` lee como pan del usuario y pausa el play recién arrancado.
     - **Los COG del mosaico se generan sintéticos para los tests** (`scripts/make-mosaic-cogs.mjs`, TIFF Byte deflate ~11 KB por slot, geometría tomada de la propia fila). Sin ellos los cuatro `r2_key` del fixture 404ean y ningún e2e podía verificar un píxel del compuesto; con ellos el núcleo se desplaza slot a slot, así que el avance de frames se comprueba de verdad. El generador de fixtures además marca el ÚLTIMO slot con malla recalculada (otro `proj4`, otro tamaño) para que la ventana de animación cruce dos proyecciones en modo fixture — el caso que D44 señalaba como riesgo no verificable.
 
+64. **App Android por TWA con Web Push, no Capacitor ni nativo; y el motor de alertas vive dentro del mismo contenedor Nuxt.** Pedido del usuario: avisar cuando la situación meteorológica de su interés esté activa. `docs/plan-implementacion.md` ya listaba «alertas sobre umbrales de fenómenos» y «PWA/offline» como stage 2 documentado y no construido; esto los construye.
+
+    - **Por qué TWA y no un cliente nativo.** Todo el motor de render es código de navegador: COG por `ol/source/GeoTIFF`, `WebGLTileLayer`, proyecciones AEQD por `proj4`, las siete capas de overlay y el compositor de export. Un cliente nativo rehace F2–F7. Entre los envoltorios web, TWA gana a Capacitor porque no forkea el build: SSR intacto, sin cambiar la base URL de la API, sin abrir CORS de `/api/**` a `capacitor://localhost` (hoy acotado a `/api/feedback` a propósito, D50), y corre en Chrome real en vez de en el System WebView. Capacitor queda como ruta de escape documentada para lo que TWA no da: widgets de pantalla de inicio, geocercas y servicio en primer plano.
+    - **Web Push y no FCM nativo.** La misma suscripción sirve al navegador de escritorio, así que la función de alertas se entrega a todos los usuarios y no solo a los de Android. El precio, asumido: en TWA la entrega la hace Chrome, y la notificación aparece con identidad de la app solo si la delegación de notificaciones funciona — por eso la fase A0 es una **puerta dura** (notificación con la app cerrada en un teléfono real) y no un detalle de implementación.
+    - **El dispositivo es el sujeto, no una cuenta.** El `endpoint` que acuña el navegador ya es único por (navegador, origen), así que `sha256(endpoint)` identifica al suscriptor. No se reusa el token de `useFeedbackIdentity.ts`: acoplaría alertas a feedback y borrar uno mataría el otro. Consecuencia declarada: las reglas no se sincronizan entre dispositivos, coherente con la postura «sin cuentas» del proyecto.
+    - **Nunca un secreto por defecto.** Sin el PAR completo de claves VAPID, `/api/alerts/config` devuelve `enabled: false` y la UI no ofrece activar alertas — misma postura que `resolveAdminSecrets` con el secreto de sesión (#15).
+    - **El transporte se inyecta en `sendPushTo`.** Mockear el módulo `web-push` deja promesas rechazadas sin manejar cuando Vitest limpia el registro del mock (`mockReset`/`mockClear` las sueltan antes de engancharles un handler). Con el transporte como parámetro con valor por defecto, los tests pasan una función normal y el motor de alertas de A1 puede probarse sin red.
+    - **`web-push` v4 es ESM puro y exporta SOLO nombres, sin `default`.** Un `import webpush from 'web-push'` compila y pasa los tests (Vite interopera) y **revienta en el ESM nativo de Nitro** con `does not provide an export named 'default'`. Se importa `{ sendNotification }`, que el paquete ya entrega con `.bind()` aplicado.
+    - **`assetlinks.json` es una ruta de Nitro, no un fichero de `public/`.** La huella del certificado la rota Play App Signing: hornearla en build obligaría a reconstruir la imagen para actualizarla. Verificado que `server/routes/.well-known/` **sí** registra pese a empezar por punto. Sin configurar devuelve `[]` y no 404: un 404 es indistinguible de «este dominio no sirve asset links».
+    - **El service worker no intercepta `fetch`.** Solo `push` y `notificationclick`. Una política de caché sin pensar rompe los range requests con los que OpenLayers lee los COG de R2, que es el camino crítico de toda la app; el offline del último volumen es trabajo aparte.
+    - **Fronteras del dato, ya medidas sobre el contrato.** Las celdas ya vienen geolocalizadas (`phenomena.lat`/`lon` son `NOT NULL`), así que la proximidad es `haversineM` de `shared/geo/nearest.ts` sin proyectar nada. Los tracks sí están en AEQD (`attrs.forecast` en `[x_km, y_km]`) y exigen `proj4` en servidor. `movement_deg` **no se usa para dirección**: su convención sigue deducida de grabaciones (D25) y un error ahí son 180°, o sea una alerta que dice «se aleja» cuando se acerca; la trayectoria sale de los puntos de `forecast`, que son posiciones absolutas, y `movement_kt` solo aporta la magnitud para la ETA. TVS **no es un `kind`** aunque el enum lo liste: no fluye, y la señal real es `attrs.tvs` en una fila `meso`. Las posiciones de los rayos no están en Postgres, solo el `strike_count`, así que un disparador por radio exige leer el JSON del cubo desde R2.
+    - **Lock de Postgres desde el día uno.** El `Map` en memoria de `server/utils/rate-limit.ts` ya documenta que la app asume réplica única; el motor de alertas es la primera pieza que corre sola y no repite esa deuda: cada tick toma `pg_try_advisory_lock` y la réplica que no lo consigue sale sin hacer nada.
+
 
 62. **Rediseño «Tinta y cielo»: sistema de diseño propio con tokens semánticos, tema claro por defecto con oscuro opcional, y logo nuevo (enmienda D36, D54, D55, D56 y D58).** Hasta aquí la interfaz usaba las clases `slate-*`/`teal-*` de Tailwind que venían con los primeros diseños generados con Stitch, en un único tema oscuro. El rediseño parte de una revisión de la versión móvil en producción y de mockups iterados con el usuario (`docs/sistema-diseno.md`; capturas en `docs/assets/rediseno/`).
     - **El radar es el único color.** Interfaz casi monocroma; un solo acento, índigo `#3D3AB8` (`#A5A3F5` en oscuro), elegido porque no existe en la escala de dBZ. La acción principal usa tinta, no el acento. La paleta del radar (`shared/products/`) no forma parte del tema y no cambia.
@@ -409,3 +422,76 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
     - **El chrome dice "mosaico" porque un dominio no es un radar.** `site` es el `domain_id` (así el nombre del fichero sigue siendo `lamula_GULF_N0B_<instante>Z.png`, mismo formato que el del radar único) y `siteName` lleva `t('mosaic.badgeLabel') · <nombre del dominio>`, que es lo que `headLine()` concatena. Sin eso, un `GULF — Reflectividad base` pegado en un chat se lee como un sitio más.
     - **`LayersMenu` deja de ocultar el botón de export en `variant="mosaic"`; las anotaciones siguen ocultas.** Anotar exige la capa vectorial con `Draw`/`Modify` y `annotationMachine`, que la vista de mosaico no monta — eso sí sería trabajo, no una exposición. El e2e de paridad de chrome (`e2e/mosaic.spec.ts`) pasa a exigir que el export esté y que las anotaciones no.
     - **Lo que no hizo falta:** ni una ruta nueva, ni estado en la URL, ni tocar `mosaicViewerMachine` (el diálogo vive de un `ref` como en el radar único), ni duplicar el lector de GIF de los tests — se extrajo a `tests/helpers/gif.ts` y lo comparten los dos specs. `scripts/shot-export.mjs` gana la pasada de mosaico (PNG en franja + GIF de la secuencia de slots): la franja y la leyenda siguen validándose mirándolas.
+
+
+### 64 (continuación) — el tick del evaluador (A1.3)
+
+- **Las dependencias entran por parámetro, incluido el reloj.** `runTick` recibe DAL, feed,
+  radares, emisor, proyector y `now()`. El plugin de Nitro solo decide SI corre y las cablea. Por
+  eso los 20 casos del tick corren en 53 ms sin Postgres, sin red y sin esperar 30 segundos; y
+  por eso probar «en horas de silencio no avisa» es un test y no una conjetura.
+- **La deduplicación la hace la base, y la compuerta NO reclama el evento.** El orden de
+  `dispatch` es el barato primero: silencio (puro), intervalo mínimo (una consulta), tope diario
+  (otra) y solo entonces `claimEvent`, que escribe. Que silencio/intervalo/tope descarten **sin**
+  reclamar es deliberado: si reclamaran, al levantarse el silencio el sujeto quedaría marcado
+  como ya avisado y la tormenta pasaría muda. Hay un test que apaga el silencio y comprueba que
+  el aviso llega.
+- **La marca de agua se siembra con la fila más reciente de la BASE, no con `Date.now()`.** El
+  primer arranque no reproduce el histórico — avisar de 72 h de celdas de golpe sería el peor
+  estreno posible para un producto cuyo mayor riesgo es el ruido— y tomar la semilla del reloj
+  del proceso saltaría filas o las repetiría si los dos relojes difieren. De ahí
+  `latestPhenomenonCreatedAt()`.
+- **La marca avanza aunque no haya reglas y aunque un envío falle.** Sin lo primero, crear la
+  primera regla dispararía con todo lo acumulado desde el arranque. Sin lo segundo, un envío roto
+  congelaría el cursor y el siguiente tick re-evaluaría lo mismo para siempre.
+- **El texto no usa vue-i18n.** El motor corre fuera de Vue y sin contexto de petición, pero los
+  catálogos son los MISMOS ficheros de `i18n/locales/{es,en}/alerts.json`, importados como JSON:
+  `scripts/check-i18n.mjs` sigue vigilando la paridad y A2 reusará las cadenas en pantalla. La
+  interpolación es `{clave}` a secas, así que estas cadenas no pueden llevar `|` (separador de
+  plurales de vue-i18n, misma regla que D59).
+- **El proyector del servidor es `proj4` pelado, no `utils/map/projection.ts`.** Ese módulo es de
+  cliente y arrastra `ol`. `siteProjector` registra por el CONTENIDO del `proj4` del radar
+  (radar-agnóstico, D3) y lleva una comprobación de humo: el origen AEQD debe caer sobre las
+  coordenadas del propio radar, o devuelve null. Una definición mal formada que no lance daría
+  alertas en el sitio equivocado, que es peor que ninguna alerta.
+- **Dos guardas de concurrencia, no una.** `pg_try_advisory_lock` cubre el caso entre procesos
+  (dos réplicas: una trabaja, la otra sale); un booleano en memoria cubre el caso de un tick que
+  dura más que el intervalo. Es la deuda que `server/utils/rate-limit.ts` dejó documentada y que
+  aquí no se repite.
+- **Sin VAPID el tick no arranca.** Llenar `alert_events` de avisos que nadie recibe sería peor
+  que no evaluar: la deduplicación impediría re-enviarlos cuando las claves aparecieran.
+- **El disparador de rayos queda fuera (A1.3b), y es una omisión declarada, no un olvido.** Los
+  otros cinco salen de `phenomena` o de `radars.last_seen_at`. Los rayos necesitan otro cursor
+  sobre cubos de 300 s, una consulta cross-sitio y cross-día que `listLightningBuckets(site, day)`
+  no da, y un `fetch` del JSON de R2 por cubo: las posiciones no están en Postgres. Es trabajo
+  nuevo, no cableado de piezas existentes.
+- **`AlertsMemoryDal` iguala la firma del live aunque no use el último parámetro.** Omitirlo es
+  legal en TypeScript, pero convierte a la clase en una trampa para quien la llame directamente
+  en un test — que es justo su razón de existir. Se descubrió al escribir estos tests.
+
+### 64 (continuación) — la API de reglas (A1.4)
+
+- **La identidad del dispositivo va en una CABECERA, no en la URL.** Sin cuentas (misma postura
+  que el feedback, D39), lo que identifica al dispositivo es su `endpoint` de Web Push, que ya es
+  único por (navegador, origen). Ese endpoint es de hecho una **credencial portadora**: quien lo
+  tenga puede leer y borrar las reglas de ese dispositivo. Una URL acaba en los logs de acceso
+  del proxy, en el historial y en la cabecera `Referer`; una cabecera no. Lo que esto NO es:
+  autenticación fuerte — es el coste declarado de no pedir registro.
+- **401 y 404 significan cosas distintas y el cliente reacciona distinto.** Falta la cabecera →
+  401. El endpoint no está registrado → 404, que para la UI quiere decir «vuelve a suscribirte»,
+  no «no tienes permiso».
+- **Editar o borrar la regla de otro devuelve 404, no 403.** Un 403 confirmaría que ese id
+  existe. El dueño va en el `WHERE` del DAL desde A1.1, así que la comprobación no es una capa
+  extra que se pueda olvidar: no hay forma de escribir la consulta sin ella.
+- **Un `siteId` inexistente se rechaza con 422 al crear.** Guardarla sería peor que rechazarla:
+  una regla que nunca dispara **no se distingue** de una que funciona y no ha tenido ocasión, y
+  el usuario no tendría ninguna señal de que escribió mal el sitio.
+- **Tope de 20 reglas por dispositivo.** Sin cuentas no hay a quién cobrarle una tabla llena. Un
+  límite bajo y visible (409 con el número en el mensaje) es más honesto que un rate-limit, que
+  solo retrasaría el problema.
+- **Los validadores son PUROS y viven en `server/utils/alert-rules.ts`; las rutas traducen a
+  HTTP.** Se intentó primero que lanzaran `createError` y el test falló de la peor manera
+  posible: `createError` es auto-import de Nitro y no existe en vitest, así que el test atrapaba
+  un `ReferenceError` y **pasaba por el motivo equivocado**. Importar `h3` explícitamente tampoco
+  vale (es dependencia transitiva y pnpm la oculta). El reparto bueno es el que ya usaba
+  `server/utils/cors.ts`: política pura y testeable, borde fino.

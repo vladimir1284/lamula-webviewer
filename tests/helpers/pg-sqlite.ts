@@ -92,7 +92,9 @@ export function asPg(db: Database.Database): PgLike {
       let text = sqliteCompatible(sql)
 
       // Handle = ANY($1)
+      let rewroteAny = false
       if (text.includes('= ANY(')) {
+        rewroteAny = true
         const paramIndexMatch = text.match(/=\s*ANY\(\$(\d+)\)/)
         if (paramIndexMatch) {
           const idx = Number(paramIndexMatch[1]) - 1
@@ -111,7 +113,27 @@ export function asPg(db: Database.Database): PgLike {
         }
       }
 
+      // Postgres liga por ÍNDICE ($1 = primer parámetro, aparezca donde
+      // aparezca); SQLite liga por POSICIÓN del '?'. Mientras los $n salgan en
+      // orden ascendente las dos cosas coinciden, que es por lo que esto pasó
+      // desapercibido — pero un `UPDATE ... SET x = $3 ... WHERE id = $1` los
+      // desordena y las ligaduras salen cruzadas, en silencio. Aquí se
+      // reconstruye la lista en el orden en que aparecen los marcadores.
+      //
+      // Se salta cuando la rama de `= ANY(` ya metió '?' literales y empalmó la
+      // lista de parámetros: ahí los índices ya no corresponden.
+      if (!rewroteAny) {
+        const order = [...text.matchAll(/\$(\d+)/g)].map(m => Number(m[1]))
+        params = order.map(i => params[i - 1])
+      }
+
       text = text.replace(/\$\d+/g, '?')
+
+      // postgres.js acepta un `boolean` para una columna BOOLEAN; better-sqlite3
+      // lanza «can only bind numbers, strings, bigints, buffers, and null». La
+      // traducción va aquí y no en el DAL: el arnés existe para emular Postgres
+      // sobre SQLite, y el DAL debe poder pasar el tipo nativo de la columna.
+      params = params.map(v => (typeof v === 'boolean' ? (v ? 1 : 0) : v))
 
       const isSelectOrReturning = text.trim().toUpperCase().startsWith('SELECT') || text.includes('RETURNING')
       const stmt = db.prepare(text)

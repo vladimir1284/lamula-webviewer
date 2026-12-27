@@ -71,6 +71,7 @@ const { t } = useI18n()
 const demoJob = !!useRuntimeConfig().public.demoJob
 const casosOnly = !!useRuntimeConfig().public.casosOnly
 const prefsDialog = ref<{ open: () => void }>()
+const alertsDialog = ref<{ open: () => void }>()
 const timelineMenu = ref<{ open: () => void }>()
 const exportDialog = ref<{ open: () => void }>()
 // handle de captura que expone RadarMap (F7) — no es la instancia de ol/Map
@@ -978,6 +979,8 @@ function onSatOpacityInput(event: Event) {
         @set-pref="send({ type: 'SET_PREF', patch: $event })"
       />
 
+      <AlertsDialog ref="alertsDialog" />
+
       <ExportDialog
         ref="exportDialog"
         :handle="radarMap"
@@ -1280,6 +1283,7 @@ function onSatOpacityInput(event: Event) {
       @select-day="onSelectDay"
       @open-panel="send({ type: 'SELECT_PANEL', panel: $event })"
       @open-prefs="prefsDialog?.open()"
+      @open-alerts="alertsDialog?.open()"
       @open-export="exportDialog?.open()"
       @share="onShare"
       @open-annotations="annotationSend({ type: 'ENABLE' })"

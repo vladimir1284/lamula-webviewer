@@ -14,11 +14,14 @@ withDefaults(defineProps<{
   showAnnotations?: boolean
   showExport?: boolean
   showFeedback?: boolean
+  /** el plano demo no tiene servidor de push detrás */
+  showAlerts?: boolean
   unreadFeedbackCount?: number
 }>(), {
   showAnnotations: true,
   showExport: true,
   showFeedback: true,
+  showAlerts: true,
   unreadFeedbackCount: 0,
 })
 
@@ -27,6 +30,7 @@ const emit = defineEmits<{
   export: []
   annotations: []
   prefs: []
+  alerts: []
   feedback: []
 }>()
 
@@ -137,6 +141,15 @@ const moreOpen = ref(false)
             @click="moreOpen = false; emit('prefs')"
           >
             {{ t('map.toolbar.prefs') }}
+          </button>
+          <button
+            v-if="showAlerts"
+            type="button"
+            data-testid="alerts-open"
+            class="flex min-h-10 w-full items-center px-3 text-left text-lm-body-sm text-lm-text hover:bg-lm-surface-muted"
+            @click="moreOpen = false; emit('alerts')"
+          >
+            {{ t('map.toolbar.alerts') }}
           </button>
           <button
             v-if="showFeedback"

@@ -1,0 +1,56 @@
+{
+  "alerts": {
+    "notify": {
+      "tvs": {
+        "title": "Tornado signature — {site}",
+        "body": "Cell {cell} with a tornadic vortex signature{distance}."
+      },
+      "meso": {
+        "title": "Mesocyclone — {site}",
+        "body": "Cell {cell}, strength {rank} of 10{distance}."
+      },
+      "cell_dbz": {
+        "title": "Strong cell — {site}",
+        "body": "Cell {cell} at {dbz} dBZ{distance}."
+      },
+      "forecast_entry": {
+        "title": "Cell approaching — {site}",
+        "body": "Cell {cell} at {dbz} dBZ, {distance_km} km away, moving into your area{eta}."
+      },
+      "lightning": {
+        "title": "Lightning nearby — {site}",
+        "body": "{strikes} strikes within {radius} km, nearest at {nearest} km."
+      },
+      "radar_down": {
+        "title": "Radar data stale — {site}",
+        "body": "No new volumes for {age}."
+      },
+      "distanceSuffix": " {km} km away",
+      "etaSuffix": ", arriving in about {min} min",
+      "unknownCell": "unidentified",
+      "age": {
+        "minutes": "{n} minutes",
+        "hours": "{n} hours",
+        "days": "{n} days"
+      }
+    },
+    "ui": {
+      "title": "Push alerts",
+      "enable": "Turn alerts on",
+      "disable": "Turn alerts off",
+      "working": "One moment…",
+      "error": "That did not go through. Try again.",
+      "note": "Alerts reach this device even when the app is closed. Rules are still configured on the server.",
+      "blockedHelp": "You blocked notifications for this site. Allow them in your browser settings: the button cannot ask again.",
+      "lapsedHelp": "The subscription was lost, usually after changing the notification permission. Turn it on again.",
+      "status": {
+        "unsupported": "This browser does not support push notifications.",
+        "unavailable": "The server has no sending keys configured.",
+        "blocked": "Notifications are blocked for this site.",
+        "off": "Alerts are off on this device.",
+        "lapsed": "Alerts switched themselves off.",
+        "on": "Alerts are on for this device."
+      }
+    }
+  }
+}

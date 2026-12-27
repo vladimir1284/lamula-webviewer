@@ -3,6 +3,7 @@
 // dos idiomas tengan exactamente las mismas claves.
 const LOCALE_FILES = [
   'admin.json',
+  'alerts.json',
   'app.json',
   'charts.json',
   'chip.json',
@@ -175,6 +176,11 @@ export default defineNuxtConfig({
     pgPassword: '',
     pgWriteUser: '',
     pgWritePassword: '',
+    // Evaluador de alertas (decisión 64). Apagado salvo NUXT_ALERTS_ENABLED=1:
+    // es un proceso que corre solo y manda notificaciones a gente real, así
+    // que encenderlo es una decisión de despliegue, no un efecto secundario de
+    // tener Postgres configurado.
+    alertsEnabled: '',
     // NUXT_ADMIN_PASSWORD / NUXT_ADMIN_SESSION_SECRET (#15). adminToken: legado,
     // respaldo de ambos mientras el despliegue migra sus secretos.
     adminPassword: '',
@@ -192,6 +198,22 @@ export default defineNuxtConfig({
     // nexrad_betterstack_source_token del pipeline (servicios ingest).
     betterstackToken: '',
     betterstackEndpoint: '',
+    // Web Push (decisión 64). Sin el PAR de claves, /api/alerts/config
+    // devuelve enabled:false y la UI no ofrece activar alertas — nunca un
+    // secreto por defecto. Generar una sola vez y guardarlas como secrets del
+    // Swarm:  pnpm exec web-push generate-vapid-keys
+    // NUXT_VAPID_PUBLIC_KEY / NUXT_VAPID_PRIVATE_KEY / NUXT_VAPID_SUBJECT
+    // (subject: URI `mailto:` o `https:`; un localhost da 403 BadJwtToken en
+    // algunos push services).
+    vapidPublicKey: '',
+    vapidPrivateKey: '',
+    vapidSubject: '',
+    // Digital Asset Links de la TWA (decisión 64) — /.well-known/assetlinks.json.
+    // La huella la rota Play App Signing, así que va por entorno y no horneada
+    // en build. NUXT_ANDROID_PACKAGE / NUXT_ANDROID_FINGERPRINTS (SHA-256
+    // separadas por comas: la de subida y la de Play App Signing).
+    androidPackage: '',
+    androidFingerprints: '',
     // NUXT_CORS_ORIGINS — orígenes permitidos en /api/feedback**, separados por comas
     // (decisión 50). Vacío = sin CORS, como antes.
     // Producción: https://process.ladetec.com (solo ese; los previews de Pages quedan fuera).
