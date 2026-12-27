@@ -26,7 +26,11 @@ const props = withDefaults(defineProps<{
   withWords?: boolean
   /** nombre del producto, como título de la tarjeta */
   title: string
-}>(), { units: 'imperial', withWords: false })
+  /** oculta: queda un botón con una paleta de pintor en su sitio */
+  collapsed?: boolean
+}>(), { units: 'imperial', withWords: false, collapsed: false })
+
+const emit = defineEmits<{ toggle: [] }>()
 
 const { t } = useI18n()
 
@@ -36,10 +40,39 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
 </script>
 
 <template>
+  <button
+    v-if="collapsed"
+    type="button"
+    data-testid="legend-show"
+    :aria-label="t('map.legend.show')"
+    :title="t('map.legend.show')"
+    class="pointer-events-auto absolute bottom-2 left-5 z-20 hidden h-10 w-10 place-items-center rounded-lm-xl border border-lm-border bg-lm-surface text-lm-text shadow-lm-float hover:bg-lm-surface-muted md:grid"
+    @click="emit('toggle')"
+  >
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1a1.6 1.6 0 0 1 1.6-1.7h2A5.6 5.6 0 0 0 22 10.8C22 5.9 17.5 2 12 2Z" />
+      <circle cx="13.5" cy="6.5" r="1" fill="currentColor" /><circle cx="17.5" cy="10.5" r="1" fill="currentColor" />
+      <circle cx="8.5" cy="7.5" r="1" fill="currentColor" /><circle cx="6.5" cy="12.5" r="1" fill="currentColor" />
+    </svg>
+  </button>
+
   <div
+    v-else
     data-testid="legend-card"
     class="pointer-events-auto absolute bottom-2 left-5 z-20 hidden h-[60px] w-[360px] flex-col justify-center rounded-lm-panel border border-lm-border bg-lm-surface px-3 shadow-lm-float md:flex"
   >
+    <!-- Montado sobre la esquina: dentro no hay renglón libre en 60 px. -->
+    <button
+      type="button"
+      data-testid="legend-hide"
+      :aria-label="t('map.legend.hide')"
+      :title="t('map.legend.hide')"
+      class="absolute -right-2.5 -top-2.5 grid h-6 w-6 place-items-center rounded-full border border-lm-border bg-lm-surface text-lm-text-muted shadow-lm-float hover:bg-lm-surface-muted hover:text-lm-text"
+      @click="emit('toggle')"
+    >
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+
     <!-- Título y «RF» en la MISMA línea: sin repetir la unidad, que la
          imprime ya la barra al final. -->
     <p class="flex items-center gap-2 text-lm-caption leading-tight text-lm-text-muted">

@@ -38,6 +38,10 @@
       "title": "Closest radar to your location: {site}",
       "change": "Change"
     },
+    "legend": {
+      "hide": "Hide the palette",
+      "show": "Show the palette"
+    },
     "toolbar": {
       "share": "Share",
       "export": "Export image",

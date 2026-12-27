@@ -18,6 +18,16 @@ export default defineConfig({
     // asserts deterministas, y NO-UTC a propósito — una tz UTC enmascararía
     // bugs de conversión. Los specs computan lo esperado con formatFull.
     timezoneId: 'America/New_York',
+    // La barra de tiempo se pliega sola a los 5 s y aquí un raster tarda ~8:
+    // la suite arranca con la barra abierta a mano. El auto-plegado se prueba
+    // en mobile.spec.ts con el almacenamiento vacío.
+    storageState: {
+      cookies: [],
+      origins: [{
+        origin: 'http://127.0.0.1:8788',
+        localStorage: [{ name: 'lamula:timebar', value: 'open' }],
+      }],
+    },
   },
   projects: [
     {

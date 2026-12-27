@@ -201,7 +201,8 @@ test('deshacer y borrar todo limpian el mapa y el almacenamiento', async ({ page
   await page.getByTestId('annotation-clear').click()
   // sin anotaciones la clave se borra entera, no queda un objeto vacío
   expect(await stored(page)).toBeNull()
-  expect(await inkCentroid(page, INK)).toBeNull()
+  // el almacenamiento es síncrono; el mapa se repinta en el siguiente frame
+  await expect.poll(() => inkCentroid(page, INK)).toBeNull()
 })
 
 test('el rótulo exige texto antes de marcar el punto', async ({ page }) => {

@@ -43,11 +43,8 @@ const props = withDefaults(defineProps<{
   recent?: string[]
   /** ruta al mosaico que incluye este sitio (D43/P4); null = no pertenece a ninguno */
   mosaicPath?: string | null
-  /**
-   * Panel desplegado en escritorio. Lo gobierna la PÁGINA y no este
-   * componente porque «Ocultar paleta y detalles» hace lo que dice: también
-   * esconde la tarjeta de leyenda, que es un hermano, no un hijo.
-   */
+  /** panel desplegado en escritorio; no afecta a la leyenda, que tiene su
+   *  propio botón */
   detailsOpen?: boolean
 }>(), {
   domains: () => [],
@@ -74,10 +71,6 @@ const expanded = ref(false)
 const collapsed = computed(() => props.detailsOpen === false && !hasError.value)
 const vcpInfoModal = ref<{ open: () => void }>()
 const hasError = computed(() => Boolean(props.radarsError || props.rasterFetchError || !props.productDef))
-function toggleDetails() {
-  emit('update:detailsOpen', !props.detailsOpen)
-  expanded.value = !expanded.value
-}
 
 const productName = computed(() => productLabel(props.productDef, String(props.product)))
 
@@ -103,7 +96,6 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       <span class="text-[16px] text-lm-text">
         <strong class="font-brand font-bold">LAMULA</strong> WebViewer
       </span>
-      <FreshnessBadge v-if="radar" :last-seen-at="radar.last_seen_at" testid="freshness-badge-desktop" compact class="shrink-0" />
     </div>
     <!-- Pastilla: icono, qué radar y qué producto, y el chevron que abre la
          hoja de cambio. 56 px de alto, el objetivo táctil del rediseño. -->
@@ -154,8 +146,6 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       <FreshnessBadge
         v-if="radar"
         :last-seen-at="radar.last_seen_at"
-        class="md:hidden"
-        :class="{ 'md:!inline-flex': collapsed }"
       />
       <NuxtLink
         v-if="mosaicPath"
@@ -168,29 +158,32 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       </NuxtLink>
       <button
         type="button"
-        data-testid="radar-chip-details-toggle"
-        class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float md:ml-auto md:shadow-none"
-        :class="collapsed ? 'md:h-9 md:w-9 md:justify-center md:border-0 md:px-0' : ''"
-        :aria-expanded="detailsOpen"
+        data-testid="radar-chip-details-toggle-mobile"
+        class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float md:hidden"
+        :aria-expanded="expanded"
         aria-controls="radar-chip-details"
-        :aria-label="collapsed ? t('chip.detailsExpand') : undefined"
-        @click="toggleDetails"
+        @click="expanded = !expanded"
       >
-        <!-- Plegado se queda en icono, como los botones de la barra de arriba
-             a la derecha: «Mostrar paleta y detalles» son 160 px de una línea
-             que existe justo para no ocupar sitio. -->
-        <span :class="{ 'md:hidden': collapsed }">
-          {{ detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand') }}
-        </span>
-        <svg
-          v-if="collapsed"
-          class="hidden md:block"
-          viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        {{ expanded ? t('chip.detailsCollapse') : t('chip.detailsExpand') }}
       </button>
     </div>
+
+    <!-- Plegar y desplegar es el MISMO botón en la misma esquina: abierto va
+         clavado arriba a la derecha; plegado cierra la línea. -->
+    <LmIconButton
+      :label="detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand')"
+      size="bar"
+      data-testid="radar-chip-details-toggle"
+      class="hidden h-9 w-9 md:grid"
+      :class="collapsed ? 'md:border-0' : 'md:absolute md:right-3 md:top-3'"
+      :expanded="detailsOpen"
+      controls="radar-chip-details"
+      @click="emit('update:detailsOpen', !detailsOpen)"
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path :d="detailsOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'" />
+      </svg>
+    </LmIconButton>
 
     <div
       id="radar-chip-details"

@@ -21,7 +21,7 @@ import { useSeoPage, useSeoProduct } from '../../../composables/useSeoPage'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../composables/useViewerPrefs'
 import { rememberSite } from '../../../composables/useRecentSites'
 import { NEARBY_NOTICE_MS, takeNearbyFlag } from '../../../composables/useNearbyNotice'
-import { loadTimebarCollapsed, saveTimebarCollapsed } from '../../../composables/useTimebarVisibility'
+import { useTimebar } from '../../../composables/useTimebarVisibility'
 import { useThemeState } from '../../../composables/useTheme'
 import type { ReferenceSpacing } from '../../../composables/useReferenceSpacing'
 import { loadSpacing, saveSpacing } from '../../../composables/useReferenceSpacing'
@@ -245,7 +245,6 @@ onMounted(() => {
   applyDefaultBase(prefs?.base)
   recentSites.value = rememberSite(ctx.value.site)
 
-  timebarCollapsed.value = loadTimebarCollapsed()
 
   const flagged = takeNearbyFlag()
   if (flagged && flagged === ctx.value.site) {
@@ -281,19 +280,8 @@ const radarChip = ref<{ openPicker: () => void } | null>(null)
 const nearbySite = ref<string | null>(null)
 let nearbyTimer: ReturnType<typeof setTimeout> | null = null
 
-// Panel de identidad desplegado (D62). Vive acá y no en el chip porque
-// «Ocultar paleta y detalles» hace lo que dice: también esconde la tarjeta
-// de leyenda, que es hermana del chip, no hija.
+// Panel de identidad desplegado en escritorio (D62).
 const detailsOpen = ref(true)
-
-// Barra de tiempo plegada (D62). Se lee TRAS montar, como el tema y la
-// frescura: `localStorage` no existe en SSR y pintar la barra en el servidor
-// para quitarla al hidratar sería un salto de layout a la vista.
-const timebarCollapsed = ref(false)
-function onToggleTimebar() {
-  timebarCollapsed.value = !timebarCollapsed.value
-  saveTimebarCollapsed(timebarCollapsed.value)
-}
 
 const mapPoint = ref<CursorSample | null>(null)
 const mapCenter = ref<{ lat: number, lon: number } | null>(null)
@@ -396,6 +384,10 @@ function onSelectDay(day: string) {
 const timelineReady = computed(() =>
   snapshot.value.matches({ timeline: 'ready' }) || snapshot.value.matches({ timeline: 'refreshingTick' }),
 )
+
+// Se pliega sola a los 5 s salvo que el usuario la abra o la use; la elección
+// se comparte entre el viewer de un radar y el de mosaico.
+const { collapsed: timebarCollapsed, toggle: onToggleTimebar, hold: holdTimebar, hover: hoverTimebar } = useTimebar(timelineReady)
 // lista completa del día, solo para gating de step en el extremo (no se renderiza)
 const dayTimes = computed(() => ctx.value.times.map(r => r.vol_time))
 // la strip renderiza la ventana de animación (animationFrames), no el día entero
@@ -1133,11 +1125,13 @@ function onSatOpacityInput(event: Event) {
       />
 
       <LegendCard
-        v-if="productDef && ctx.showPalette && detailsOpen"
+        v-if="productDef"
+        :collapsed="!ctx.showPalette"
         :palette="productDef.palette"
         :units="ctx.units"
         :with-words="isReflectivity(productDef)"
         :title="exportProductName"
+        @toggle="send({ type: 'SET_PREF', patch: { showPalette: !ctx.showPalette } })"
       />
 
       <MapZoomControls :handle="radarMap" :shifted="!!ctx.panel" />
@@ -1146,7 +1140,8 @@ function onSatOpacityInput(event: Event) {
            esté abierta. Las dos ocupan el mismo sitio y compiten por el
            pulgar, así que se excluyen. -->
       <div
-        class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:left-[400px] md:right-5"
+        class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:right-5"
+        :class="productDef && !ctx.showPalette ? 'md:left-20' : 'md:left-[400px]'"
       >
         <NearbyNotice
           v-if="nearbySite"
@@ -1201,6 +1196,10 @@ function onSatOpacityInput(event: Event) {
             :with-words="isReflectivity(productDef)"
             :collapsed="timebarCollapsed"
             @toggle-collapsed="onToggleTimebar"
+            @pointerdown="holdTimebar"
+            @focusin="holdTimebar"
+            @mouseenter="hoverTimebar(true)"
+            @mouseleave="hoverTimebar(false)"
             @select="onTimelineSelect"
             @step="onTimelineStep"
             @toggle="onToggleAnimation"

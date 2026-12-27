@@ -62,10 +62,6 @@ const expanded = ref(false)
 const hasError = computed(() => Boolean(props.domainsError || props.rasterFetchError || !props.productDef))
 /** Plegado en escritorio: una línea, como la barra de botones de arriba. */
 const collapsed = computed(() => props.detailsOpen === false && !hasError.value)
-function toggleDetails() {
-  emit('update:detailsOpen', !props.detailsOpen)
-  expanded.value = !expanded.value
-}
 
 const currentDomain = computed(() => props.domains.find(d => d.domain_id === props.domain) ?? null)
 const contributingIds = computed(() => new Set((props.raster?.contributing ?? []).map(c => c.site)))
@@ -125,9 +121,6 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       <span class="text-[16px] text-lm-text">
         <strong class="font-brand font-bold">LAMULA</strong> WebViewer
       </span>
-      <LmStatusPill v-if="siteRows.length > 0" state="live" class="shrink-0">
-        {{ t('mosaic.radarsCount', { n: siteRows.length }, siteRows.length) }}
-      </LmStatusPill>
     </div>
     <button
       type="button"
@@ -175,8 +168,6 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
         v-if="siteRows.length > 0"
         state="live"
         data-testid="mosaic-badge"
-        class="md:hidden"
-        :class="{ 'md:!inline-flex': collapsed }"
       >
         {{ t('mosaic.radarsCount', { n: siteRows.length }, siteRows.length) }}
       </LmStatusPill>
@@ -191,26 +182,32 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       </NuxtLink>
       <button
         type="button"
-        data-testid="mosaic-chip-details-toggle"
-        class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float md:ml-auto md:shadow-none"
-        :class="collapsed ? 'md:h-9 md:w-9 md:justify-center md:border-0 md:px-0' : ''"
-        :aria-expanded="detailsOpen"
+        data-testid="mosaic-chip-details-toggle-mobile"
+        class="inline-flex h-8 items-center rounded-full border border-lm-border bg-lm-surface px-2.5 text-lm-caption text-lm-text-muted shadow-lm-float md:hidden"
+        :aria-expanded="expanded"
         aria-controls="mosaic-chip-details"
-        :aria-label="collapsed ? t('chip.detailsExpand') : undefined"
-        @click="toggleDetails"
+        @click="expanded = !expanded"
       >
-        <span :class="{ 'md:hidden': collapsed }">
-          {{ detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand') }}
-        </span>
-        <svg
-          v-if="collapsed"
-          class="hidden md:block"
-          viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        {{ expanded ? t('chip.detailsCollapse') : t('chip.detailsExpand') }}
       </button>
     </div>
+
+    <!-- Plegar y desplegar es el MISMO botón en la misma esquina: abierto va
+         clavado arriba a la derecha; plegado cierra la línea. -->
+    <LmIconButton
+      :label="detailsOpen ? t('chip.detailsCollapse') : t('chip.detailsExpand')"
+      size="bar"
+      data-testid="mosaic-chip-details-toggle"
+      class="hidden h-9 w-9 md:grid"
+      :class="collapsed ? 'md:border-0' : 'md:absolute md:right-3 md:top-3'"
+      :expanded="detailsOpen"
+      controls="mosaic-chip-details"
+      @click="emit('update:detailsOpen', !detailsOpen)"
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path :d="detailsOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'" />
+      </svg>
+    </LmIconButton>
 
     <div
       id="mosaic-chip-details"

@@ -106,7 +106,7 @@ test.describe('timebar en móvil horizontal', () => {
 function chipParts(page: Page) {
   return {
     title: page.locator('[data-testid="radar-chip-toggle"] span.flex-1 > span').first(),
-    time: page.getByTestId('radar-chip-details-toggle'),
+    time: page.getByTestId('radar-chip-details-toggle-mobile'),
     // D62: la insignia pasó a LmStatusPill y ya no se localiza por su clase
     // de color — tiene testid propio, que es lo que debió ser desde el principio.
     badge: page.getByTestId('freshness-badge'),
@@ -504,16 +504,37 @@ test.describe('banda inferior en escritorio', () => {
     }
   })
 
-  test('«ocultar paleta y detalles» esconde TAMBIÉN la paleta', async ({ page }) => {
-    // El botón decía «paleta» y solo escondía el detalle: la tarjeta de
-    // leyenda es hermana del chip, no hija, y nadie le pasaba el estado.
+  test('la paleta y el panel de detalles se ocultan por separado', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
-    await expect(page.getByTestId('legend-card')).toBeVisible()
-    await expect(page.getByTestId('raster-meta')).toBeVisible()
-
     await page.getByTestId('radar-chip-details-toggle').click()
-    await expect(page.getByTestId('legend-card')).toBeHidden()
     await expect(page.getByTestId('raster-meta')).toBeHidden()
+    await expect(page.getByTestId('legend-card')).toBeVisible()
+
+    await page.getByTestId('legend-hide').click()
+    await expect(page.getByTestId('legend-card')).toBeHidden()
+    await page.getByTestId('radar-chip-details-toggle').click()
+    await expect(page.getByTestId('raster-meta')).toBeVisible()
+    await expect(page.getByTestId('legend-card')).toBeHidden()
+
+    await page.getByTestId('legend-show').click()
+    await expect(page.getByTestId('legend-card')).toBeVisible()
+  })
+
+  test('el botón del panel queda en su esquina superior derecha', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    const toggle = page.getByTestId('radar-chip-details-toggle')
+    const gaps = () => toggle.evaluate((el) => {
+      const card = el.closest('div.pointer-events-auto')!.getBoundingClientRect()
+      const b = el.getBoundingClientRect()
+      return { top: b.top - card.top, right: card.right - b.right }
+    })
+    const open = await gaps()
+    await toggle.click()
+    const closed = await gaps()
+    for (const g of [open, closed]) {
+      expect(g.top).toBeLessThanOrEqual(16)
+      expect(g.right).toBeLessThanOrEqual(16)
+    }
   })
 
   test('plegado, el panel es una línea de la altura de la barra de arriba', async ({ page }) => {
@@ -534,5 +555,21 @@ test.describe('banda inferior en escritorio', () => {
     // El ancho NO se afirma: plegado es automático y lo manda el contenido —
     // con un dato viejo la insignia dice «hace 5 meses» y la tarjeta pasa de
     // los 360 px del panel desplegado sin que eso sea un fallo.
+  })
+})
+
+test.describe('la barra de tiempo se pliega sola', () => {
+  // sin elección previa del usuario
+  test.use({ viewport: { width: 1440, height: 900 }, storageState: { cookies: [], origins: [] } })
+
+  test('a los 5 s se pliega; abierta a mano, se queda', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    await expect(page.getByTestId('timeline-show')).toBeVisible({ timeout: 15_000 })
+
+    await page.getByTestId('timeline-show').click()
+    await page.mouse.move(700, 300)
+    await page.waitForTimeout(6500)
+    await expect(page.getByTestId('timeline')).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem('lamula:timebar'))).toBe('open')
   })
 })

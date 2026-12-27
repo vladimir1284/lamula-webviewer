@@ -33,7 +33,7 @@ import { zLightningBucketFile, zWindGridFile } from '#shared/contract'
 import { isReflectivity, rasterProductDef } from '#shared/products'
 import { mosaicLayersQueryPatch, mosaicQueryPatch, parseMosaicRoute, useMosaicNavigate } from '../../../../composables/useMosaicRoute'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../../composables/useViewerPrefs'
-import { loadTimebarCollapsed, saveTimebarCollapsed } from '../../../../composables/useTimebarVisibility'
+import { useTimebar } from '../../../../composables/useTimebarVisibility'
 import { useThemeState } from '../../../../composables/useTheme'
 import { animationMachine } from '../../../../machines/animation'
 import { mosaicViewerMachine } from '../../../../machines/mosaic-viewer'
@@ -292,16 +292,8 @@ watch(
     if (parsed) send({ type: 'ROUTE_CHANGED', route: parsed })
   },
 )
-// Panel de identidad desplegado (D62): gobierna también la tarjeta de leyenda.
+// Panel de identidad desplegado en escritorio (D62).
 const detailsOpen = ref(true)
-
-// Barra de tiempo plegada (D62), misma clave que en el viewer de un solo
-// radar: plegarla en una vista la deja plegada en la otra.
-const timebarCollapsed = ref(false)
-function onToggleTimebar() {
-  timebarCollapsed.value = !timebarCollapsed.value
-  saveTimebarCollapsed(timebarCollapsed.value)
-}
 
 // Tema resuelto (D62): solo se lee, los efectos los monta app.vue.
 const { resolved: resolvedTheme } = useThemeState()
@@ -322,7 +314,6 @@ onMounted(() => {
     },
   })
   applyDefaultBase(prefs?.base)
-  timebarCollapsed.value = loadTimebarCollapsed()
   // nunca en SSR (onMounted es client-only) — evita el doble fetch
   // servidor+cliente de las capas que vengan encendidas en la URL
   send({ type: 'OVERLAY_INIT' })
@@ -416,6 +407,10 @@ const timelineFetchError = computed(() => (snapshot.value.matches({ timeline: 'e
 const timelineReady = computed(() =>
   snapshot.value.matches({ timeline: 'ready' }) || snapshot.value.matches({ timeline: 'refreshingTick' }),
 )
+
+// Se pliega sola a los 5 s salvo que el usuario la abra o la use; la elección
+// se comparte entre el viewer de un radar y el de mosaico.
+const { collapsed: timebarCollapsed, toggle: onToggleTimebar, hold: holdTimebar, hover: hoverTimebar } = useTimebar(timelineReady)
 const dayTimes = computed(() => ctx.value.times.map(r => r.slot_time))
 
 // Ventana de `animationFrames` muestras anclada al slot mostrado (D48) —
@@ -812,16 +807,20 @@ const singleRadarPath = computed(() => {
       />
 
       <LegendCard
-        v-if="productDef && ctx.showPalette && detailsOpen"
+        v-if="productDef"
+        :collapsed="!ctx.showPalette"
         :palette="productDef.palette"
         :units="ctx.units"
         :with-words="isReflectivity(productDef)"
         :title="exportProductName"
+        @toggle="send({ type: 'SET_PREF', patch: { showPalette: !ctx.showPalette } })"
       />
 
       <MapZoomControls :handle="radarMap" />
 
-      <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:left-[400px] md:right-5">
+      <div
+class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:right-5"
+        :class="productDef && !ctx.showPalette ? 'md:left-20' : 'md:left-[400px]'">
         <div class="pointer-events-auto">
           <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float">
             {{ t('status.timeline.mosaicError', { detail: timelineFetchError }) }}
@@ -845,6 +844,10 @@ const singleRadarPath = computed(() => {
             :with-words="isReflectivity(productDef)"
             :collapsed="timebarCollapsed"
             @toggle-collapsed="onToggleTimebar"
+            @pointerdown="holdTimebar"
+            @focusin="holdTimebar"
+            @mouseenter="hoverTimebar(true)"
+            @mouseleave="hoverTimebar(false)"
             @select="onTimelineSelect"
             @step="onTimelineStep"
             @toggle="onToggleAnimation"

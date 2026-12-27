@@ -38,6 +38,10 @@
       "title": "Radar más cercano a tu ubicación: {site}",
       "change": "Cambiar"
     },
+    "legend": {
+      "hide": "Ocultar la paleta",
+      "show": "Mostrar la paleta"
+    },
     "toolbar": {
       "share": "Compartir",
       "export": "Exportar imagen",

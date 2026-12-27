@@ -109,6 +109,8 @@ try {
     timezoneId: 'America/New_York',
     acceptDownloads: true,
   })
+  // sin esto la barra se pliega a los 5 s y se lleva el botón de reproducir
+  await context.addInitScript(() => localStorage.setItem('lamula:timebar', 'open'))
   const page = await context.newPage()
   await page.goto(`http://127.0.0.1:${APP_PORT}${path}?base=osm&layers=cells,meso,wind,lightning`)
   await page.waitForSelector('[data-testid="radar-map"][data-raster-loaded="true"]', { timeout: 60_000 })

@@ -220,16 +220,26 @@ function applyTheme(): void {
   gridLayer?.changed()
 }
 
-// ── Overlays de referencia (#21): geometría fija por sitio y alcance ─────
+// ── Overlays de referencia (#21) ─────────────────────────────────────────
+// Anillos y radiales son del radar: geometría fija por sitio y alcance. La
+// retícula es del mapa: cubre la vista entera y se rehace cuando se mueve.
 function updateReference() {
   const { lon, lat } = props.radar
   const range = coverageRadiusM()
   ringsSource.clear()
   radialsSource.clear()
-  gridSource.clear()
   if (props.showRings) ringsSource.addFeatures(buildRingFeatures(lon, lat, range, props.ringsStep, props.units))
   if (props.showRadials) radialsSource.addFeatures(buildRadialFeatures(lon, lat, range, props.radialsStep))
-  if (props.showGrid) gridSource.addFeatures(buildGridFeatures(lon, lat, range, props.gridStep))
+  updateGrid()
+}
+
+function updateGrid() {
+  gridSource.clear()
+  const view = map?.getView()
+  const size = map?.getSize()
+  const resolution = view?.getResolution()
+  if (!props.showGrid || !view || !size || !resolution) return
+  gridSource.addFeatures(buildGridFeatures(view.calculateExtent(size), resolution, props.gridStep))
 }
 
 function coverageStyle(): Style {
@@ -608,7 +618,7 @@ onMounted(() => {
       (bordersLayer = createGeoLayer('borders', () => theme.value, props.showBorders)),
       (coastLayer = createGeoLayer('coast', () => theme.value, props.showCoast)),
       // referencia geométrica (#21): sobre viento, bajo labels (18) y fenómenos (20)
-      (gridLayer = createReferenceLayer(gridSource, () => theme.value, true)),
+      (gridLayer = createReferenceLayer(gridSource, () => theme.value, true, true)),
       (radialsLayer = createReferenceLayer(radialsSource, () => theme.value, true)),
       (ringsLayer = createReferenceLayer(ringsSource, () => theme.value, true)),
       // nombres del mapa base por encima de todo excepto fenómenos (20)
@@ -639,6 +649,10 @@ onMounted(() => {
   })
 
   applyTheme()
+
+  map.getView().on('change', updateGrid)
+  map.on('change:size', updateGrid)
+  updateGrid()
 
   /**
    * Muestra bajo un píxel del mapa. La usan el `pointermove` (valor bajo el

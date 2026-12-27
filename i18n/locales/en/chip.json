@@ -2,8 +2,8 @@
   "chip": {
     "noPaletteShort": "no palette",
     "mosaicLink": "mosaic",
-    "detailsCollapse": "Hide palette and details",
-    "detailsExpand": "Show palette and details",
+    "detailsCollapse": "Hide details",
+    "detailsExpand": "Show details",
     "radarLabel": "Radar site",
     "productLabel": "Product",
     "radarsUnavailable": "Database unavailable: {detail}",

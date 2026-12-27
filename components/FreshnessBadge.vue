@@ -7,16 +7,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { minutesSince, freshnessParts } from '~/utils/freshness'
 
-const props = withDefaults(defineProps<{
-  lastSeenAt: string
-  /** el panel de escritorio monta una SEGUNDA insignia (D62/F3) y dos nodos
-   *  con el mismo testid rompen el modo estricto de Playwright */
-  testid?: string
-  /** en vivo, solo «En vivo»: en la fila de marca del panel de escritorio la
-   *  antigüedad no cabe y tiraba la insignia a otro renglón. Queda en el
-   *  `title`; con el dato retrasado la antigüedad se muestra siempre. */
-  compact?: boolean
-}>(), { testid: 'freshness-badge', compact: false })
+const props = defineProps<{ lastSeenAt: string }>()
 
 const { t } = useI18n()
 
@@ -48,10 +39,9 @@ const label = computed(() => {
   <LmStatusPill
     v-if="mounted"
     :state="stale ? 'late' : 'live'"
-    :data-testid="props.testid"
-    :title="compact ? label : undefined"
+    data-testid="freshness-badge"
   >
     <span v-if="!stale" class="font-semibold">{{ t('timeline.live') }}</span>
-    <span v-if="stale || !compact" :class="stale ? '' : 'text-lm-text-muted'">{{ stale ? label : `· ${label}` }}</span>
+    <span :class="stale ? '' : 'text-lm-text-muted'">{{ stale ? label : `· ${label}` }}</span>
   </LmStatusPill>
 </template>

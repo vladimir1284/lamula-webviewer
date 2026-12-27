@@ -6,7 +6,7 @@ import type { Geometry } from 'ol/geom'
 import Feature from 'ol/Feature'
 import { LineString, Point } from 'ol/geom'
 import { circular } from 'ol/geom/Polygon'
-import { fromLonLat } from 'ol/proj'
+import { fromLonLat, transformExtent } from 'ol/proj'
 import { offset } from 'ol/sphere'
 import Fill from 'ol/style/Fill'
 import Stroke from 'ol/style/Stroke'
@@ -16,8 +16,8 @@ import VectorLayer from 'ol/layer/Vector'
 import type VectorSource from 'ol/source/Vector'
 import type { OverlayTheme } from '#shared/overlay-theme'
 import { DARK_OVERLAY_THEME } from '#shared/overlay-theme'
-import type { RangeUnits } from './reference-geometry'
-import { gridLines, radialSpecs, ringSpecs } from './reference-geometry'
+import type { GeoExtent, RangeUnits } from './reference-geometry'
+import { effectiveGridStep, gridLines, radialSpecs, ringSpecs } from './reference-geometry'
 
 export const REFERENCE_Z_INDEX = 16
 const RING_POINTS = 128
@@ -26,12 +26,23 @@ export type ReferenceKind = 'ring' | 'radial' | 'grid'
 const KIND_PROP = 'refKind'
 const LABEL_PROP = 'refLabel'
 
-function labelFeature(coord: number[], label: string, kind: ReferenceKind, offsetY: number): Feature {
+type LabelAlign = 'left' | 'center' | 'right'
+
+function labelFeature(
+  coord: number[],
+  label: string,
+  kind: ReferenceKind,
+  offsetY: number,
+  offsetX = 0,
+  align: LabelAlign = 'center',
+): Feature {
   const f = new Feature(new Point(coord))
   f.set(KIND_PROP, kind)
   f.set('isLabel', true)
   f.set(LABEL_PROP, label)
   f.set('offsetY', offsetY)
+  f.set('offsetX', offsetX)
+  f.set('align', align)
   return f
 }
 
@@ -72,14 +83,26 @@ export function buildRadialFeatures(lon: number, lat: number, maxRangeM: number,
   return out
 }
 
-/** Retícula lat/lon con etiqueta en el borde (oeste para paralelos, sur para meridianos). */
-export function buildGridFeatures(lon: number, lat: number, maxRangeM: number, step: number): Feature[] {
+/**
+ * Retícula lat/lon sobre toda la vista (`extent3857`), rotulada en los cuatro
+ * bordes: los paneles flotantes tapan tramos de cada uno, y con una sola
+ * etiqueta por línea muchas quedarían debajo.
+ */
+export function buildGridFeatures(extent3857: number[], resolution: number, step: number): Feature[] {
   const out: Feature[] = []
-  for (const g of gridLines(lat, lon, maxRangeM, step)) {
+  const extent = transformExtent(extent3857, 'EPSG:3857', 'EPSG:4326') as GeoExtent
+  for (const g of gridLines(extent, effectiveGridStep(step, resolution))) {
     const a = fromLonLat(g.from)
     const b = fromLonLat(g.to)
     out.push(lineFeature(new LineString([a, b]), 'grid'))
-    out.push(labelFeature(a, g.label, 'grid', g.kind === 'lat' ? -6 : 10))
+    if (g.kind === 'lat') {
+      out.push(labelFeature(a, g.label, 'grid', -7, 4, 'left'))
+      out.push(labelFeature(b, g.label, 'grid', -7, -4, 'right'))
+    }
+    else {
+      out.push(labelFeature(a, g.label, 'grid', -8, 4, 'left'))
+      out.push(labelFeature(b, g.label, 'grid', 9, 4, 'left'))
+    }
   }
   return out
 }
@@ -111,7 +134,9 @@ export function referenceStyle(
   }
   const label = String(feature.get(LABEL_PROP))
   const offsetY = Number(feature.get('offsetY'))
-  const key = `${theme.tone}|${kind}|${label}|${offsetY}`
+  const offsetX = Number(feature.get('offsetX'))
+  const textAlign = feature.get('align') as LabelAlign
+  const key = `${theme.tone}|${kind}|${label}|${offsetX}|${offsetY}|${textAlign}`
   let s = cache.get(key)
   if (!s) {
     s = new Style({
@@ -120,7 +145,9 @@ export function referenceStyle(
         font: '11px ui-monospace, monospace',
         fill: new Fill({ color: theme.refLabel }),
         stroke: new Stroke({ color: theme.refLabelHalo, width: 3 }),
+        offsetX,
         offsetY,
+        textAlign,
         overflow: false,
       }),
     })
@@ -133,12 +160,16 @@ export function createReferenceLayer(
   source: VectorSource,
   getTheme: () => OverlayTheme,
   visible: boolean,
+  /** redibujar durante el gesto: la retícula sigue a la vista, no al sitio */
+  followView = false,
 ): VectorLayer<VectorSource> {
   return new VectorLayer({
     source,
     zIndex: REFERENCE_Z_INDEX,
     visible,
     declutter: false,
+    updateWhileInteracting: followView,
+    updateWhileAnimating: followView,
     style: f => referenceStyle(f, getTheme()),
   })
 }
