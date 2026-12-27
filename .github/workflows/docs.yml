@@ -80,7 +80,12 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Solo la config del Worker: con pnpm-lock.yaml en el checkout,
+      # wrangler-action instala wrangler con pnpm, que este job no tiene.
       - uses: actions/checkout@v7
+        with:
+          sparse-checkout: deploy/docs-worker/
+          sparse-checkout-cone-mode: false
 
       - uses: actions/download-artifact@v7
         with:
