@@ -63,8 +63,8 @@ const barbs = computed(() => {
       dir: l.wind_dir_deg,
       speed: l.wind_speed_kt,
       color: l.rms_kt === null
-        ? '#64748b'
-        : l.rms_kt > RMS_WARN_KT ? '#f59e0b' : '#e2e8f0',
+        ? 'rgb(var(--lm-icon-subtle))'
+        : l.rms_kt > RMS_WARN_KT ? 'rgb(var(--lm-late-dot))' : 'rgb(var(--lm-text))',
     })),
   )
 })
@@ -81,7 +81,7 @@ const rmsLabel = (kt: number) =>
 </script>
 
 <template>
-  <figure data-testid="vwp-grid" class="rounded bg-slate-800 p-2">
+  <figure data-testid="vwp-grid" class="rounded-lm-sm bg-lm-surface-muted p-2">
     <svg :viewBox="`0 0 ${W} ${H}`" class="w-full">
       <!-- columna del volumen casado con el frame -->
       <rect
@@ -91,23 +91,23 @@ const rmsLabel = (kt: number) =>
         :y="PAD.top - 4"
         :width="(W - PAD.left - PAD.right) / Math.max(1, window.length)"
         :height="H - PAD.top - PAD.bottom + 8"
-        fill="rgba(250,204,21,0.08)"
+        fill="rgb(var(--lm-accent) / 0.1)"
       />
       <g v-for="tick in yTicks" :key="tick.label">
         <line
           :x1="PAD.left" :x2="W - PAD.right" :y1="tick.y" :y2="tick.y"
-          stroke="rgba(148,163,184,0.15)"
+          stroke="rgb(var(--lm-border))"
         />
         <text
           :x="PAD.left - 4" :y="tick.y + 3"
-          text-anchor="end" font-size="9" fill="#94a3b8"
+          text-anchor="end" font-size="9" fill="rgb(var(--lm-text-muted))"
         >{{ tick.label }}</text>
       </g>
       <text
         v-for="(volTime, i) in window"
         :key="volTime"
         :x="xOf(i)" :y="H - 8"
-        text-anchor="middle" font-size="8" fill="#94a3b8"
+        text-anchor="middle" font-size="8" fill="rgb(var(--lm-text-muted))"
         :font-weight="volTime === joined ? 'bold' : 'normal'"
       >{{ hhmm(volTime) }}</text>
       <WindBarb
@@ -120,7 +120,7 @@ const rmsLabel = (kt: number) =>
         :color="b.color"
       />
     </svg>
-    <figcaption class="mt-1 text-xs text-slate-400">
+    <figcaption class="mt-1 text-xs text-lm-text-muted">
       {{ t('charts.vwp.chart.caption', {
         unit: heightUnit(units, 'ft'),
         clock: clock === 'utc' ? 'Z' : t('charts.vwp.chart.localTime'),

@@ -1,0 +1,277 @@
+<script setup lang="ts">
+// Hoja inferior fija con el tiempo (D62): reproducción, hora del barrido
+// mostrado, ventana y velocidad, la barra de tiempo y la leyenda.
+//
+// Reemplaza al timebar flotante de D36/D58, que vivía suelto sobre el mapa.
+// Lo que se usa a menudo —tiempo, reproducir, leyenda— va abajo, al alcance
+// del pulgar; lo que se usa una vez por sesión queda arriba.
+//
+// No es un `LmSheet`: la hoja del tiempo está SIEMPRE visible, no se abre ni
+// se cierra, así que no es un `<dialog>` ni necesita trampa de foco.
+//
+// **Dos disposiciones.** En móvil se apila: controles arriba, pista debajo,
+// leyenda al final — el pulgar llega a todo y hay alto de sobra. En `md:` va
+// TODO en una fila (controles · hora · pista · pastillas), que es lo que pide
+// la maqueta de escritorio y lo que deja el chrome en 60 px en vez de 135:
+// ahí el timebar compite con el mapa, no con el pulgar.
+//
+// El alto de escritorio está CLAVADO a 60 px porque tiene que coincidir con
+// el de `LegendCard`, que está a su izquierda en la misma banda; un e2e
+// compara los dos. El ancho es el 70 % del hueco que le deja la leyenda.
+import { computed } from 'vue'
+import { naiveUtcToEpochMs } from '#shared/contract'
+import type { Palette } from '#shared/products'
+import type { ClockPref } from '../utils/time-display'
+import { formatHhmm, zoneLabel } from '../utils/time-display'
+import type { Gap } from '../utils/timeline/gaps'
+import type { UnitsPref } from '../utils/units'
+
+const { t, locale } = useI18n()
+
+const props = withDefaults(defineProps<{
+  times: string[]
+  current: string | null
+  gaps: Gap[]
+  canPrev: boolean
+  canNext: boolean
+  clock?: ClockPref
+  playing: boolean
+  /** oculta «Ir a ahora» (instancia de casos: datos históricos fijos) */
+  hideLive?: boolean
+  /** oculta el botón play/pause */
+  showPlay?: boolean
+  /** velocidad de la animación, para la pastilla «1×» */
+  speed?: number
+  /** paleta del producto activo; null = producto sin paleta en el catálogo */
+  palette?: Palette | null
+  /** la leyenda se puede apagar desde el menú de capas */
+  showPalette?: boolean
+  units?: UnitsPref
+  /** true solo para productos de reflectividad: la leyenda añade palabras */
+  withWords?: boolean
+  /** plegada: solo queda el control para volver a abrirla */
+  collapsed?: boolean
+}>(), {
+  clock: 'utc',
+  hideLive: false,
+  showPlay: true,
+  speed: 1,
+  palette: null,
+  showPalette: true,
+  units: 'imperial',
+  withWords: false,
+  collapsed: false,
+})
+
+const emit = defineEmits<{
+  select: [iso: string]
+  step: [dir: 1 | -1]
+  toggle: []
+  menu: []
+  'toggle-collapsed': []
+}>()
+
+/** Hora grande del barrido que se está viendo. */
+const timeLabel = computed(() => props.current ? formatHhmm(props.current, props.clock) : '—')
+const zone = computed(() => props.current ? zoneLabel(props.current, props.clock) : '')
+
+/** Fecha del barrido, en el renglón pequeño. */
+const dateLabel = computed(() => {
+  if (!props.current) return ''
+  return new Intl.DateTimeFormat(locale.value, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: props.clock === 'utc' ? 'UTC' : undefined,
+  }).format(naiveUtcToEpochMs(props.current))
+})
+
+/** Duración de la ventana dibujada, en minutos: la pastilla «50 min». */
+const windowMinutes = computed(() => {
+  const first = props.times[0]
+  const last = props.times.at(-1)
+  if (!first || !last) return 0
+  return Math.round((naiveUtcToEpochMs(last) - naiveUtcToEpochMs(first)) / 60_000)
+})
+
+/** Las cuatro palabras de la leyenda, repartidas a lo ancho de la barra. */
+const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
+</script>
+
+<template>
+  <!-- Plegada: una pastilla con la hora y el acceso para volver a abrirla.
+       La hora sigue a la vista a propósito — plegar la barra es para ver más
+       mapa, no para dejar de saber qué barrido se está mirando. -->
+  <div v-if="collapsed" class="flex justify-center px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] md:justify-start md:pb-0">
+    <button
+      type="button"
+      data-testid="timeline-show"
+      :aria-label="t('timeline.show')"
+      :aria-expanded="false"
+      aria-controls="timeline"
+      class="pointer-events-auto flex h-11 items-center gap-2 rounded-lm-xl border border-lm-border bg-lm-surface px-3 shadow-lm-float md:h-10"
+      @click="emit('toggle-collapsed')"
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="text-lm-text-muted">
+        <path d="m6 15 6-6 6 6" />
+      </svg>
+      <span class="text-lm-body font-semibold tabular-nums text-lm-text">{{ timeLabel }}</span>
+      <span class="text-lm-body-sm text-lm-text-muted">{{ zone }}</span>
+    </button>
+  </div>
+
+  <div
+    v-else
+    id="timeline"
+    data-testid="timeline"
+    class="relative rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:flex md:h-[60px] md:w-[70%] md:items-center md:rounded-lm-panel md:border md:px-4 md:py-0 md:shadow-lm-float"
+  >
+    <!-- Pantalla baja (un móvil girado mide 640×360): la hoja se queda con lo
+         imprescindible. Sin esto se comía 273 px de 360 — medido, no estimado
+         (misma disciplina que D55). La condición es el ALTO del viewport, no
+         el ancho: en vertical a 360 px hay sitio de sobra. -->
+    <!-- El asa ES el control de plegado en móvil: ya parece agarradera de
+         hoja, y así no cuesta un botón más en una fila que no tiene sitio.
+         Va ABSOLUTA para no sumar alto — como fila costaba 12 px de los 142.
+         Su objetivo táctil mide 24×80: los 24 px del mínimo de WCAG 2.5.8,
+         no los 44 que D55 exige a los controles principales (reproducir y la
+         pista), que es donde esos 44 se ganan el sitio. El equivalente de
+         escritorio sí es un botón de la barra. Centrada: a esa altura y a
+         esa x solo está el texto de la hora, que no es clicable. -->
+    <button
+      type="button"
+      data-testid="timeline-hide-mobile"
+      :aria-label="t('timeline.hide')"
+      :aria-expanded="true"
+      aria-controls="timeline"
+      class="absolute left-1/2 top-0 flex h-6 w-20 -translate-x-1/2 items-start justify-center pt-0.5 md:hidden [@media(max-height:420px)]:hidden"
+      @click="emit('toggle-collapsed')"
+    >
+      <span class="h-1 w-9 rounded-full bg-lm-border" />
+    </button>
+
+    <!-- Una sola fila en `md:`, dos en móvil. La pista lleva `w-full` para
+         forzar el salto de línea debajo de `md` y `md:flex-1` para ponerse en
+         la fila cuando hay sitio; las pastillas van al final con `order`. Un
+         solo nodo por pieza: nada se duplica para cambiar de sitio. -->
+    <div class="flex w-full flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap md:gap-3">
+      <div class="flex shrink-0 items-center gap-1">
+        <LmIconButton
+          :label="t('timeline.prevVolume')"
+          size="float"
+          :disabled="!canPrev"
+          class="h-11 w-11 md:h-9 md:w-9"
+          data-testid="timeline-prev"
+          @click="emit('step', -1)"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M15.5 5v14L6 12z" /></svg>
+        </LmIconButton>
+
+        <button
+          v-if="showPlay"
+          type="button"
+          data-testid="anim-play"
+          :aria-label="playing ? t('timeline.pause') : t('timeline.play')"
+          class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-lm-primary text-lm-on-primary shadow-lm-float md:h-10 md:w-10 [@media(max-height:420px)]:h-10 [@media(max-height:420px)]:w-10"
+          @click="emit('toggle')"
+        >
+          <svg v-if="playing" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" /></svg>
+          <svg v-else viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+        </button>
+
+        <LmIconButton
+          :label="t('timeline.nextVolume')"
+          size="float"
+          :disabled="!canNext"
+          class="h-11 w-11 md:h-9 md:w-9"
+          data-testid="timeline-next"
+          @click="emit('step', 1)"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8.5 5v14L18 12z" /></svg>
+        </LmIconButton>
+      </div>
+
+      <!-- En móvil la hora manda el ancho (flex-1) y la fecha va debajo; en
+           escritorio las dos caben al lado de la pista y no deben robarle
+           sitio, así que el bloque se encoge (`md:flex-none`). -->
+      <div class="min-w-0 flex-1 md:flex-none">
+        <!-- La hora y su zona NO se truncan: «23:09 GM…» es peor que no
+             decir la zona. En móvil la zona baja al renglón de la fecha:
+             al lado de la hora no cabe, envolvía a un tercer renglón y
+             empujaba la hora debajo del asa. -->
+        <p class="flex flex-wrap items-baseline gap-x-1.5 leading-none">
+          <span class="text-lm-time leading-none tabular-nums text-lm-text">{{ timeLabel }}</span>
+          <span class="hidden whitespace-nowrap text-lm-body-sm leading-none text-lm-text-muted md:inline [@media(max-height:420px)]:inline">{{ zone }}</span>
+        </p>
+        <p class="truncate text-lm-caption leading-tight text-lm-text-muted md:hidden [@media(max-height:420px)]:hidden">
+          {{ zone }} · {{ dateLabel }}
+        </p>
+      </div>
+
+
+
+      <div class="flex shrink-0 items-center gap-2 md:order-last">
+        <LmChip
+          :interactive="true"
+          data-testid="timeline-menu"
+          :label="t('timeline.menu')"
+          @click="emit('menu')"
+        >
+          {{ t('timeline.windowMinutes', { n: windowMinutes }) }}
+        </LmChip>
+        <LmChip
+          v-if="showPlay"
+          :interactive="true"
+          data-testid="timeline-speed"
+          :label="t('timeline.speed')"
+          @click="emit('menu')"
+        >
+          {{ speed }}×
+        </LmChip>
+
+        <!-- Escritorio: botón propio. Acá no hay asa que reutilizar. -->
+        <LmIconButton
+          :label="t('timeline.hide')"
+          size="bar"
+          data-testid="timeline-hide"
+          class="hidden h-9 w-9 md:grid"
+          :expanded="true"
+          controls="timeline"
+          @click="emit('toggle-collapsed')"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </LmIconButton>
+      </div>
+
+      <div class="w-full min-w-0 md:w-auto md:flex-1">
+        <TimelineStrip
+          :times="times"
+          :current="current"
+          :gaps="gaps"
+          :clock="clock"
+          :playing="playing"
+          :hide-live="hideLive"
+          @select="emit('select', $event)"
+          @step="emit('step', $event)"
+        />
+      </div>
+    </div>
+
+    <!-- Leyenda de móvil: barra y PALABRAS, sin números — es lo que lleva la
+         maqueta, y es lo que entiende quien no lee radares. Con `MapLegend`
+         entero la hoja se iba a 246 px (29 % de un móvil de 844): su viewBox
+         320×46 con `w-full` da 49 px de alto solo de barra. -->
+    <div v-if="palette && showPalette" class="mt-1 md:hidden [@media(max-height:420px)]:hidden" data-testid="legend-compact">
+      <MapLegendCompact
+        :palette="palette"
+        :units="units"
+        :show-ticks="!withWords"
+        class="text-lm-text-muted"
+      />
+      <p v-if="withWords" class="mt-0.5 flex justify-between px-1 text-lm-caption leading-none text-lm-text-muted">
+        <span v-for="w in WORDS" :key="w">{{ t(`map.intensity.${w}`) }}</span>
+      </p>
+    </div>
+  </div>
+</template>

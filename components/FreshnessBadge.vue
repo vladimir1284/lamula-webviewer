@@ -1,10 +1,29 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+// Antigüedad del último barrido. La LÓGICA no cambia con el rediseño (D62):
+// el umbral sigue siendo 30 minutos, el mismo que define qué es «En vivo» en
+// toda la interfaz. Lo que cambia es la presentación: pasa a `LmStatusPill`,
+// con punto + texto y tokens semánticos, en vez de las clases
+// `bg-emerald-900` / `bg-red-900` de antes.
+import { computed, onMounted, ref } from 'vue'
 import { minutesSince, freshnessParts } from '~/utils/freshness'
 
 const props = defineProps<{ lastSeenAt: string }>()
 
 const { t } = useI18n()
+
+/**
+ * La antigüedad se calcula SOLO en cliente. El servidor y el navegador tienen
+ * relojes distintos: con unos minutos de desfase, SSR y cliente deciden cosas
+ * distintas sobre el umbral de 30 min, y Vue conserva las clases del servidor
+ * aunque el texto se actualice — queda una pastilla ámbar que dice «En vivo».
+ * Se vio al capturar la tarjeta OG con el reloj del navegador falseado, pero
+ * el usuario con el reloj adelantado lo sufre igual.
+ *
+ * Mientras no haya montado no se dibuja nada: una insignia ausente durante un
+ * fotograma es mejor que una insignia que miente.
+ */
+const mounted = ref(false)
+onMounted(() => { mounted.value = true })
 
 const minutes = computed(() => minutesSince(props.lastSeenAt))
 const stale = computed(() => minutes.value > 30)
@@ -17,10 +36,12 @@ const label = computed(() => {
 </script>
 
 <template>
-  <span
-    class="ml-2 whitespace-nowrap rounded px-2 py-0.5 text-xs"
-    :class="stale ? 'bg-red-900 text-red-200' : 'bg-emerald-900 text-emerald-200'"
+  <LmStatusPill
+    v-if="mounted"
+    :state="stale ? 'late' : 'live'"
+    data-testid="freshness-badge"
   >
-    {{ label }}
-  </span>
+    <span v-if="!stale" class="font-semibold">{{ t('timeline.live') }}</span>
+    <span :class="stale ? '' : 'text-lm-text-muted'">{{ stale ? label : `· ${label}` }}</span>
+  </LmStatusPill>
 </template>

@@ -25,5 +25,6 @@ export function rasterProductDef(code: number): RasterProductDef | null {
   return RASTER_PRODUCTS[code] ?? null
 }
 
+export * from './categories'
 export * from './palette'
 export * from './types'

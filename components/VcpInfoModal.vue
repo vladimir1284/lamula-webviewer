@@ -30,16 +30,16 @@ defineExpose({
     ref="dialog"
     data-testid="vcp-info-modal"
     aria-labelledby="vcp-info-title"
-    class="w-96 max-w-[95vw] rounded-lg border border-slate-500 bg-slate-800 p-0 text-slate-100 backdrop:bg-slate-950/60"
+    class="w-96 max-w-[95vw] rounded-lm-panel border border-lm-border bg-lm-surface p-0 text-lm-text backdrop:bg-[color:var(--lm-scrim)]"
   >
-    <div class="flex items-center justify-between border-b border-slate-700 px-4 py-2">
+    <div class="flex items-center justify-between border-b border-lm-border px-4 py-2">
       <h2 id="vcp-info-title" class="text-sm font-bold">
         VCP {{ vcp }}<template v-if="info"> — {{ vcpField(info.code, 'name', info.name) }}</template>
       </h2>
       <button
         data-testid="vcp-info-close"
         :aria-label="t('common.close')"
-        class="rounded px-2 py-1 text-slate-400 hover:bg-slate-700 hover:text-slate-100"
+        class="rounded-lm-sm px-2 py-1 text-lm-text-muted hover:bg-lm-surface-muted hover:text-lm-text"
         @click="dialog?.close()"
       >
         ✕
@@ -48,23 +48,23 @@ defineExpose({
 
     <div class="space-y-3 p-4 text-sm">
       <template v-if="info">
-        <dl class="grid grid-cols-2 gap-1 rounded bg-slate-900/60 p-2 text-xs">
-          <dt class="text-slate-400">{{ t('vcp.group') }}</dt>
+        <dl class="grid grid-cols-2 gap-1 rounded-lm-sm bg-lm-surface-muted p-2 text-xs">
+          <dt class="text-lm-text-muted">{{ t('vcp.group') }}</dt>
           <dd class="font-mono">{{ vcpField(info.code, 'group', info.group) }}</dd>
-          <dt class="text-slate-400">{{ t('vcp.elevations') }}</dt>
+          <dt class="text-lm-text-muted">{{ t('vcp.elevations') }}</dt>
           <dd class="font-mono">{{ info.elevations }}</dd>
-          <dt class="text-slate-400">{{ t('vcp.scanDuration') }}</dt>
+          <dt class="text-lm-text-muted">{{ t('vcp.scanDuration') }}</dt>
           <dd class="font-mono">{{ info.scanMinutes }} min</dd>
         </dl>
         <p>{{ vcpField(info.code, 'description', info.description) }}</p>
       </template>
-      <p v-else data-testid="vcp-info-unknown" class="rounded bg-amber-900/40 p-3 text-amber-200">
+      <p v-else data-testid="vcp-info-unknown" class="rounded-lm-sm bg-lm-late-soft p-3 text-lm-late">
         {{ t('vcp.unknown', { vcp }) }}
       </p>
 
-      <p class="text-xs text-slate-400">
+      <p class="text-xs text-lm-text-muted">
         {{ t('vcp.source') }}
-        <a :href="VCP_SOURCE_URL" target="_blank" rel="noopener" class="text-teal-400 hover:underline">
+        <a :href="VCP_SOURCE_URL" target="_blank" rel="noopener" class="text-lm-accent hover:underline">
           {{ t('vcp.sourceLink') }}
         </a>
       </p>

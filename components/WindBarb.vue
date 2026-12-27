@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{
   /** largo del asta en px del viewBox local */
   size?: number
   color?: string
-}>(), { size: 22, color: '#e2e8f0' })
+}>(), { size: 22, color: 'currentColor' })
 
 const model = computed(() => barbSegments(barbSpec(props.speedKt), props.dirDeg, props.size))
 // y-norte (matemática) → y-abajo (SVG)

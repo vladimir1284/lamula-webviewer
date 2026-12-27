@@ -18,6 +18,7 @@ import { useFeedbackActor } from '../../../../composables/useFeedbackActor'
 import { useSeoPage, useSeoProduct } from '../../../../composables/useSeoPage'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
+import { defaultBaseForTheme } from '#shared/basemaps'
 import type { OverlayLayerId } from '../../../../machines/overlay'
 import type {
   LightningBucketFile,
@@ -29,9 +30,11 @@ import type {
   WindLevel,
 } from '#shared/contract'
 import { zLightningBucketFile, zWindGridFile } from '#shared/contract'
-import { rasterProductDef } from '#shared/products'
+import { isReflectivity, rasterProductDef } from '#shared/products'
 import { mosaicLayersQueryPatch, mosaicQueryPatch, parseMosaicRoute, useMosaicNavigate } from '../../../../composables/useMosaicRoute'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../../composables/useViewerPrefs'
+import { useTimebar } from '../../../../composables/useTimebarVisibility'
+import { useThemeState } from '../../../../composables/useTheme'
 import { animationMachine } from '../../../../machines/animation'
 import { mosaicViewerMachine } from '../../../../machines/mosaic-viewer'
 import type {
@@ -42,6 +45,7 @@ import type {
 } from '../../../../machines/mosaic-viewer'
 import type { CoverageSite } from '../../../../utils/map/coverage-rings-layer'
 import type { MapCaptureHandle } from '../../../../utils/export/types'
+import type { MapViewHandle } from '../../../../utils/map/view-handle'
 import { nearestWithin, WIND_JOIN_TOLERANCE_S } from '../../../../utils/overlay/join'
 import {
   bucketsInWindow,
@@ -69,13 +73,17 @@ definePageMeta({
 })
 
 const route = useRoute()
+const localePath = useLocalePath()
 const { t } = useI18n()
 // sin export en esta vista todavía (P4 no lo incluye) — la ref solo existe
 // porque el template la asigna a MosaicMap vía `ref="radarMap"`
 // handle de captura del mapa (D61): MosaicMap.vue expone el mismo
 // `MapCaptureHandle` que RadarMap.vue, así que ExportDialog funciona igual
 // en las dos vistas sin saber cuál está montada
-const radarMap = ref<MapCaptureHandle | null>(null)
+// El mapa expone dos contratos: el de captura (export, D40) y el de vista
+// (zoom y ubicación, D62). La página sostiene los dos con la misma ref.
+const radarMap = ref<(MapCaptureHandle & MapViewHandle) | null>(null)
+const domainChip = ref<{ openPicker: () => void } | null>(null)
 const prefsDialog = ref<{ open: () => void }>()
 const alertsDialog = ref<{ open: () => void }>()
 const exportDialog = ref<{ open: () => void }>()
@@ -284,6 +292,12 @@ watch(
     if (parsed) send({ type: 'ROUTE_CHANGED', route: parsed })
   },
 )
+// Panel de identidad desplegado en escritorio (D62).
+const detailsOpen = ref(true)
+
+// Tema resuelto (D62): solo se lee, los efectos los monta app.vue.
+const { resolved: resolvedTheme } = useThemeState()
+
 onMounted(() => {
   send({ type: 'MOUNTED' })
   // prefs de display (D28): localStorage no existe en SSR — el contexto
@@ -299,10 +313,19 @@ onMounted(() => {
       showPalette: prefs?.showPalette ?? PREF_DEFAULTS.showPalette,
     },
   })
+  applyDefaultBase(prefs?.base)
   // nunca en SSR (onMounted es client-only) — evita el doble fetch
   // servidor+cliente de las capas que vengan encendidas en la URL
   send({ type: 'OVERLAY_INIT' })
 })
+
+// Mapa base por defecto (D62), igual que en el viewer de un solo radar: la
+// URL manda, debajo lo guardado, y solo si no hay nada el tema decide.
+function applyDefaultBase(saved: BaseMapId | undefined) {
+  if (route.query.base !== undefined) return
+  const base = saved ?? defaultBaseForTheme(resolvedTheme.value)
+  if (base !== ctx.value.base) send({ type: 'SELECT_BASE', base })
+}
 
 const ctx = computed(() => snapshot.value.context)
 const rasterProducts = computed(() => (products.value ?? []).filter(p => p.kind === 'raster'))
@@ -384,6 +407,10 @@ const timelineFetchError = computed(() => (snapshot.value.matches({ timeline: 'e
 const timelineReady = computed(() =>
   snapshot.value.matches({ timeline: 'ready' }) || snapshot.value.matches({ timeline: 'refreshingTick' }),
 )
+
+// Se pliega sola a los 5 s salvo que el usuario la abra o la use; la elección
+// se comparte entre el viewer de un radar y el de mosaico.
+const { collapsed: timebarCollapsed, toggle: onToggleTimebar, hold: holdTimebar, hover: hoverTimebar } = useTimebar(timelineReady)
 const dayTimes = computed(() => ctx.value.times.map(r => r.slot_time))
 
 // Ventana de `animationFrames` muestras anclada al slot mostrado (D48) —
@@ -564,14 +591,29 @@ const cursorLabel = computed(() => {
 })
 const cursorLatLonLabel = computed(() => (cursor.value ? `${cursor.value.lat.toFixed(4)}, ${cursor.value.lon.toFixed(4)}` : null))
 
-function onSelectDomain(event: Event) {
-  send({ type: 'SELECT_DOMAIN', domain: (event.target as HTMLSelectElement).value })
+function onSelectProduct(product: number) {
+  send({ type: 'SELECT_PRODUCT', product })
 }
-function onSelectProduct(event: Event) {
-  send({ type: 'SELECT_PRODUCT', product: Number((event.target as HTMLSelectElement).value) })
+// La hoja de cambio es la MISMA que la del viewer de un solo radar (D62), así
+// que desde el mosaico también se puede saltar a un radar suelto: eso es una
+// navegación de ruta, no un evento de esta máquina.
+/** Compartir: la URL actual, que ya reproduce exactamente lo que se ve. */
+async function onShare() {
+  const url = window.location.href
+  try {
+    if (navigator.share) await navigator.share({ url })
+    else await navigator.clipboard.writeText(url)
+  }
+  catch {
+    // el usuario canceló el diálogo nativo, o no hay permiso de portapapeles
+  }
 }
-function onSelectBase(event: Event) {
-  send({ type: 'SELECT_BASE', base: (event.target as HTMLSelectElement).value as BaseMapId })
+
+function onSelectSite(site: string) {
+  navigateTo(localePath(`/${site}/${ctx.value.product}`))
+}
+function onSelectBase(base: BaseMapId) {
+  send({ type: 'SELECT_BASE', base })
 }
 function onOpacityInput(event: Event) {
   send({ type: 'SET_OPACITY', value: Number((event.target as HTMLInputElement).value) })
@@ -618,9 +660,18 @@ function onKeydown(event: KeyboardEvent) {
   // El mapa es focusable (accesibilidad) y OL panea con las flechas. Sin este
   // guard un ArrowLeft con el foco en el mapa paneaba Y retrocedía de frame.
   // El dueño de las flechas es quien tiene el foco, no la página.
+  if (event.key === '/' && !event.metaKey && !event.ctrlKey) {
+    event.preventDefault()
+    domainChip.value?.openPicker()
+    return
+  }
   if (target?.closest('[role="application"]')) return
   if (event.key === 'ArrowLeft') onTimelineStep(-1)
   else if (event.key === 'ArrowRight') onTimelineStep(1)
+  else if (event.key === ' ' && target?.tagName !== 'BUTTON') {
+    event.preventDefault()
+    onToggleAnimation()
+  }
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -632,7 +683,7 @@ const singleRadarPath = computed(() => {
 </script>
 
 <template>
-  <div class="relative flex h-screen w-screen overflow-hidden bg-slate-900 text-slate-100">
+  <div class="relative flex h-screen w-screen overflow-hidden bg-lm-canvas text-lm-text">
     <SeoIntro :heading="seo.heading" :paragraphs="seo.paragraphs" />
     <div class="relative min-w-0 flex-1 overflow-hidden">
       <ClientOnly>
@@ -668,17 +719,9 @@ const singleRadarPath = computed(() => {
 
       <!-- misma cinta de marca que el viewer de un solo radar (D48): no se
            toca entre vistas; el enlace de vuelta vive en el chip -->
-      <div class="pointer-events-none absolute inset-x-0 top-0 z-30 hidden md:flex justify-center">
-        <div
-          class="pointer-events-auto flex h-10 w-[230px] items-center justify-center gap-2 bg-slate-900 px-6 pb-1"
-          style="clip-path: path('M0,0 L230,0 C222,5 219.53,17.94 214.53,28.42 Q209,40 201,40 L29,40 Q21,40 15.47,28.42 C10.47,17.94 8,5 0,0 Z')"
-        >
-          <AppLogo :size="24" class="shrink-0 text-teal-400" />
-          <span class="whitespace-nowrap text-[13px] font-bold tracking-wide text-slate-100">LAMULA<sup class="text-[0.6em]">™</sup> WebViewer</span>
-        </div>
-      </div>
 
       <MosaicDomainChip
+        ref="domainChip"
         :domains="domains ?? []"
         :domain="ctx.domain"
         :raster-products="rasterProducts"
@@ -692,13 +735,15 @@ const singleRadarPath = computed(() => {
         :cog-error="ctx.cogError"
         :cursor-label="cursorLabel"
         :cursor-lat-lon-label="cursorLatLonLabel"
-        :show-palette="ctx.showPalette"
         :units="ctx.units"
+        :radars="radars ?? []"
         :cells="cellsShown"
         :selected-cell="ctx.selectedCell"
         :single-radar-path="singleRadarPath"
-        @select-domain="onSelectDomain"
+        :details-open="detailsOpen"
+        @update:details-open="detailsOpen = $event"
         @select-product="onSelectProduct"
+        @select-site="onSelectSite"
         @select-cell="onSelectCell"
       />
 
@@ -706,8 +751,10 @@ const singleRadarPath = computed(() => {
         ref="timelineMenu"
         :animation-frames="ctx.animationFrames"
         :speed="animSpeed"
+        :live-refresh="ctx.liveRefresh"
         @set-pref="onSetPref"
         @speed="onSpeedChange"
+        @set-live-refresh="value => send({ type: 'SET_LIVE_REFRESH', value })"
       />
 
       <FeedbackDialog
@@ -759,15 +806,29 @@ const singleRadarPath = computed(() => {
         :frame-times="animFrameTimes"
       />
 
-      <div class="pointer-events-none absolute bottom-0 left-0 right-0 z-10">
+      <LegendCard
+        v-if="productDef"
+        :collapsed="!ctx.showPalette"
+        :palette="productDef.palette"
+        :units="ctx.units"
+        :with-words="isReflectivity(productDef)"
+        :title="exportProductName"
+        @toggle="send({ type: 'SET_PREF', patch: { showPalette: !ctx.showPalette } })"
+      />
+
+      <MapZoomControls :handle="radarMap" />
+
+      <div
+class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:right-5"
+        :class="productDef && !ctx.showPalette ? 'md:left-20' : 'md:left-[400px]'">
         <div class="pointer-events-auto">
-          <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded bg-amber-900/80 p-3 text-sm text-amber-200 shadow">
+          <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float">
             {{ t('status.timeline.mosaicError', { detail: timelineFetchError }) }}
           </p>
-          <p v-else-if="timelineEmpty" data-testid="mosaic-timeline-empty" role="status" class="rounded bg-slate-800/80 p-3 text-sm text-slate-400 shadow">
+          <p v-else-if="timelineEmpty" data-testid="mosaic-timeline-empty" role="status" class="rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm text-lm-text-muted shadow-lm-float">
             {{ t('status.timeline.mosaicEmpty') }}
           </p>
-          <TimelineStrip
+          <TimeSheet
             v-else-if="timelineReady"
             :times="timelineTimes"
             :current="displayedSlotTime"
@@ -776,11 +837,20 @@ const singleRadarPath = computed(() => {
             :can-next="canStepNext"
             :clock="ctx.clock"
             :playing="animPlaying"
-            :live-refresh="ctx.liveRefresh"
+            :speed="animSpeed"
+            :palette="productDef?.palette ?? null"
+            :show-palette="ctx.showPalette"
+            :units="ctx.units"
+            :with-words="isReflectivity(productDef)"
+            :collapsed="timebarCollapsed"
+            @toggle-collapsed="onToggleTimebar"
+            @pointerdown="holdTimebar"
+            @focusin="holdTimebar"
+            @mouseenter="hoverTimebar(true)"
+            @mouseleave="hoverTimebar(false)"
             @select="onTimelineSelect"
             @step="onTimelineStep"
             @toggle="onToggleAnimation"
-            @set-live-refresh="value => send({ type: 'SET_LIVE_REFRESH', value })"
             @menu="timelineMenu?.open()"
           />
         </div>
@@ -819,6 +889,7 @@ const singleRadarPath = computed(() => {
       @sat-opacity-input="onSatOpacityInput"
       @select-wind-level="onSelectWindLevel"
       @select-day="onSelectDay"
+      @share="onShare"
       @open-prefs="prefsDialog?.open()"
       @open-alerts="alertsDialog?.open()"
       @open-export="exportDialog?.open()"

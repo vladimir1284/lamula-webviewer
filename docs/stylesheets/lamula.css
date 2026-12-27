@@ -1,0 +1,21 @@
+/* Marca LAMULA (D62) sobre MkDocs Material. Mismos valores que
+   assets/css/tokens.css de la app: cabecera en Tinta, enlaces en Índigo. */
+:root, [data-md-color-scheme="default"] {
+  --md-primary-fg-color: #141A2A;
+  --md-primary-fg-color--light: #4A5268;
+  --md-primary-fg-color--dark: #141A2A;
+  --md-primary-bg-color: #FFFFFF;
+  --md-accent-fg-color: #3D3AB8;
+  --md-typeset-a-color: #3D3AB8;
+  --md-default-fg-color: #141A2A;
+}
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #161C2B;
+  --md-primary-fg-color--light: #232A3B;
+  --md-primary-fg-color--dark: #10151F;
+  --md-primary-bg-color: #ECEFF5;
+  --md-accent-fg-color: #A5A3F5;
+  --md-typeset-a-color: #A5A3F5;
+  --md-default-bg-color: #10151F;
+  --md-default-fg-color--light: #A3ABBD;
+}

@@ -36,18 +36,18 @@ async function submit() {
 </script>
 
 <template>
-  <p v-if="sent" role="status" class="rounded border px-3 py-2" data-testid="req-sent">
+  <p v-if="sent" role="status" class="rounded-lm-sm border border-lm-border bg-lm-surface px-3 py-2 text-lm-text" data-testid="req-sent">
     {{ t('job.reqSent') }}
   </p>
   <form v-else class="flex flex-col gap-3" data-testid="req-form" @submit.prevent="submit">
     <label class="flex flex-col text-sm">{{ t('job.reqEmail') }}
-      <input v-model="f.email" type="email" required autocomplete="email" class="rounded border px-3 py-2" data-testid="req-email">
+      <input v-model="f.email" type="email" required autocomplete="email" class="rounded-lm-sm border border-lm-border bg-lm-surface px-3 py-2 text-lm-text" data-testid="req-email">
     </label>
     <label class="flex flex-col text-sm">{{ t('job.reqOrg') }}
-      <input v-model="f.org" required autocomplete="organization" class="rounded border px-3 py-2" data-testid="req-org">
+      <input v-model="f.org" required autocomplete="organization" class="rounded-lm-sm border border-lm-border bg-lm-surface px-3 py-2 text-lm-text" data-testid="req-org">
     </label>
     <label class="flex flex-col text-sm">{{ t('job.reqCargo') }}
-      <input v-model="f.cargo" autocomplete="organization-title" class="rounded border px-3 py-2">
+      <input v-model="f.cargo" autocomplete="organization-title" class="rounded-lm-sm border border-lm-border bg-lm-surface px-3 py-2 text-lm-text">
     </label>
     <fieldset class="flex flex-col gap-1 text-sm">
       <legend class="mb-1">
@@ -58,19 +58,19 @@ async function submit() {
       </label>
     </fieldset>
     <label class="flex flex-col text-sm">{{ t('job.reqRadar') }}
-      <input v-model="f.radar" class="rounded border px-3 py-2">
+      <input v-model="f.radar" class="rounded-lm-sm border border-lm-border bg-lm-surface px-3 py-2 text-lm-text">
     </label>
     <label class="flex flex-col text-sm">{{ t('job.reqComment') }}
-      <textarea v-model="f.comentario" rows="3" maxlength="2000" class="rounded border px-3 py-2" />
+      <textarea v-model="f.comentario" rows="3" maxlength="2000" class="rounded-lm-sm border border-lm-border bg-lm-surface px-3 py-2 text-lm-text" />
     </label>
     <label class="flex items-start gap-2 text-sm">
       <input v-model="f.acepta" type="checkbox" class="mt-1" data-testid="req-accept"> {{ t('job.reqAccept') }}
     </label>
     <TurnstileWidget ref="widget" v-model="turnstile" />
-    <p v-if="err" role="alert" class="text-sm text-red-600" data-testid="req-error">
+    <p v-if="err" role="alert" class="text-sm text-lm-alert" data-testid="req-error">
       {{ err }}
     </p>
-    <button type="submit" :disabled="busy || !ready" class="rounded border px-4 py-2" data-testid="req-submit">
+    <button type="submit" :disabled="busy || !ready" class="rounded-lm-lg border border-lm-border bg-lm-surface-muted px-4 py-2 text-lm-text disabled:opacity-50" data-testid="req-submit">
       {{ t('job.reqSubmit') }}
     </button>
   </form>

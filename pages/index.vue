@@ -5,8 +5,10 @@
 // una selección persistida que ya no existe (radar retirado, código
 // reasignado) no debe romper la redirección.
 import { computed, onMounted } from 'vue'
+import { clientLatLon, nearest } from '#shared/geo/nearest'
 import { useSeoProduct } from '../composables/useSeoPage'
 import { loadPrefs } from '../composables/useViewerPrefs'
+import { NEARBY_FLAG_KEY } from '../composables/useNearbyNotice'
 
 const N0B = 153
 const { t } = useI18n()
@@ -14,6 +16,12 @@ const localePath = useLocalePath()
 const { data: radars, error: radarsError } = await useFetch('/api/radars')
 const { data: products } = await useFetch('/api/products')
 const { data: domains } = await useFetch('/api/mosaic/domains')
+
+// Geolocalización aproximada del visitante, SIN pedirle permiso: las añade
+// Cloudflare con la Managed Transform «Add visitor location headers» (D62).
+// Sin esa transform activada no hay cabeceras y esto es `null`, que es el
+// camino de siempre — el visor abre el primer radar del catálogo.
+const visitor = clientLatLon(useRequestHeaders(['cf-iplatitude', 'cf-iplongitude']))
 
 // SEO: la raíz es la puerta de entrada que indexan los buscadores, así que
 // en SSR sirve texto real y enlaces a cada radar y mosaico (el usuario con
@@ -32,9 +40,20 @@ onMounted(() => {
   const rasterProducts = products.value?.filter(p => p.kind === 'raster') ?? []
   const prefs = loadPrefs()
 
-  const site = radars.value?.some(r => r.site_id === prefs?.site)
-    ? prefs!.site
-    : radars.value?.[0]?.site_id
+  // Orden de precedencia (D62): 1) el último radar visto; 2) el más cercano
+  // al visitante; 3) el primero del catálogo. Nunca un selector al entrar.
+  const known = radars.value ?? []
+  const savedSite = known.some(r => r.site_id === prefs?.site) ? prefs!.site : null
+  const nearestSite = visitor ? nearest(visitor, known)?.site_id ?? null : null
+  const site = savedSite ?? nearestSite ?? known[0]?.site_id
+
+  // Solo cuando la cercanía es lo que decidió: el aviso lo lee el viewer en
+  // la navegación siguiente. `sessionStorage` y no la URL — el aviso no es
+  // estado compartible (D23), y en la URL viajaría a quien reciba el enlace.
+  if (!savedSite && nearestSite) {
+    try { sessionStorage.setItem(NEARBY_FLAG_KEY, nearestSite) }
+    catch { /* modo privado: sin aviso, nada más */ }
+  }
 
   const product = rasterProducts.some(p => p.code === prefs?.product)
     ? prefs!.product
@@ -49,26 +68,26 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex h-screen flex-col bg-slate-900 text-slate-100">
-    <header class="flex items-center gap-2.5 border-b border-slate-700 px-4 py-2">
-      <AppLogo :size="22" class="text-teal-400" />
+  <div class="flex h-screen flex-col bg-lm-surface text-lm-text">
+    <header class="flex items-center gap-2.5 border-b border-lm-border px-4 py-2">
+      <AppLogo :size="22" />
       <span class="text-lg font-bold">LAMULA WebViewer</span>
     </header>
     <main class="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
       <h1 class="text-xl font-semibold">
         {{ t('seo.homeHeading') }}
       </h1>
-      <p class="max-w-xl text-sm text-slate-300">
+      <p class="max-w-xl text-sm text-lm-text">
         {{ t('app.description') }}
       </p>
       <p
         v-if="radarsError"
         data-testid="radars-error"
-        class="rounded bg-amber-900/40 p-3 text-sm text-amber-200"
+        class="rounded-lm-sm bg-lm-late-soft p-3 text-sm text-lm-late"
       >
         D1 no disponible: {{ radarsError.statusMessage ?? radarsError.message }}
       </p>
-      <p v-else class="text-sm text-slate-400">
+      <p v-else class="text-sm text-lm-text-muted">
         {{ t('common.loading') }}
       </p>
       <section class="sr-only" data-testid="seo-intro">

@@ -11,22 +11,22 @@ const emit = defineEmits<{
 <template>
   <div
     data-testid="feedback-nudge"
-    class="pointer-events-auto absolute bottom-28 right-4 z-30 w-72 rounded-xl border border-slate-700 bg-slate-900/95 p-4 text-slate-100 shadow-xl backdrop-blur md:right-8"
+    class="pointer-events-auto absolute bottom-28 right-4 z-30 w-72 rounded-xl border border-lm-border bg-lm-surface p-4 text-lm-text shadow-xl backdrop-blur md:right-8"
   >
     <div class="flex items-start justify-between gap-2">
-      <h3 class="text-xs font-bold text-teal-400 uppercase tracking-wider">
+      <h3 class="text-xs font-bold text-lm-accent uppercase tracking-wider">
         {{ t('feedback.nudge.title') }}
       </h3>
       <button
         type="button"
-        class="text-slate-400 hover:text-slate-300"
+        class="text-lm-text-muted hover:text-lm-text"
         @click="emit('later')"
       >
         ✕
       </button>
     </div>
 
-    <p class="mt-1 text-xs text-slate-300">
+    <p class="mt-1 text-xs text-lm-text">
       {{ t('feedback.nudge.body') }}
     </p>
 
@@ -34,7 +34,7 @@ const emit = defineEmits<{
       <button
         type="button"
         data-testid="nudge-action-open"
-        class="rounded bg-teal-600 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-teal-500"
+        class="rounded-lm-sm bg-lm-accent px-3 py-1.5 text-xs font-bold text-lm-on-accent hover:brightness-110"
         @click="emit('open')"
       >
         {{ t('feedback.nudge.open') }}
@@ -43,7 +43,7 @@ const emit = defineEmits<{
       <button
         type="button"
         data-testid="nudge-action-later"
-        class="rounded border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+        class="rounded-lm-sm border border-lm-border px-2.5 py-1.5 text-xs text-lm-text hover:bg-lm-surface-muted"
         @click="emit('later')"
       >
         {{ t('feedback.nudge.later') }}
@@ -52,7 +52,7 @@ const emit = defineEmits<{
       <button
         type="button"
         data-testid="nudge-action-never"
-        class="text-xs text-slate-400 hover:underline"
+        class="text-xs text-lm-text-muted hover:underline"
         @click="emit('never')"
       >
         {{ t('feedback.nudge.never') }}

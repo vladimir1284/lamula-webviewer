@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useActor } from '@xstate/vue'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
+import { defaultBaseForTheme } from '#shared/basemaps'
 import type {
   LightningBucketFile,
   LightningBucketMeta,
@@ -14,10 +15,14 @@ import type {
   WindLevel,
 } from '#shared/contract'
 import { zLightningBucketFile, zWindGridFile } from '#shared/contract'
-import { rasterProductDef } from '#shared/products'
+import { isReflectivity, rasterProductDef } from '#shared/products'
 import { loadAnnotations, saveAnnotations } from '../../../composables/useAnnotations'
 import { useSeoPage, useSeoProduct } from '../../../composables/useSeoPage'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../composables/useViewerPrefs'
+import { rememberSite } from '../../../composables/useRecentSites'
+import { NEARBY_NOTICE_MS, takeNearbyFlag } from '../../../composables/useNearbyNotice'
+import { useTimebar } from '../../../composables/useTimebarVisibility'
+import { useThemeState } from '../../../composables/useTheme'
 import type { ReferenceSpacing } from '../../../composables/useReferenceSpacing'
 import { loadSpacing, saveSpacing } from '../../../composables/useReferenceSpacing'
 import { REFERENCE_DEFAULTS } from '../../../utils/map/reference-geometry'
@@ -30,7 +35,9 @@ import { viewerMachine } from '../../../machines/viewer'
 import type { DisplayQueryParams, NavigateParams, OverlayQueryParams, PrefsParams } from '../../../machines/viewer'
 
 import type { Annotation, AnnotationKind } from '../../../utils/export/annotations'
+import type { CursorSample } from '../../../utils/map/cursor'
 import type { MapCaptureHandle } from '../../../utils/export/types'
+import type { MapViewHandle } from '../../../utils/map/view-handle'
 import { formatFull, formatFullParts } from '../../../utils/time-display'
 import { dayWindow72h } from '../../../utils/time-window'
 import { computeGaps } from '../../../utils/timeline/gaps'
@@ -68,7 +75,9 @@ const alertsDialog = ref<{ open: () => void }>()
 const timelineMenu = ref<{ open: () => void }>()
 const exportDialog = ref<{ open: () => void }>()
 // handle de captura que expone RadarMap (F7) — no es la instancia de ol/Map
-const radarMap = ref<MapCaptureHandle | null>(null)
+// El mapa expone dos contratos: el de captura (export, D40) y el de vista
+// (zoom y ubicación, D62). La página sostiene los dos con la misma ref.
+const radarMap = ref<(MapCaptureHandle & MapViewHandle) | null>(null)
 
 const { data: radars, error: radarsError } = await useFetch('/api/radars')
 const { data: products } = await useFetch('/api/products')
@@ -203,6 +212,9 @@ const { snapshot, send } = useActor(machine, {
   },
 })
 
+// Tema resuelto (D62): solo se lee, los efectos los monta app.vue.
+const { resolved: resolvedTheme } = useThemeState()
+
 // URL manda: todo cambio de ruta (selects, stepping, back/forward) entra a
 // la máquina como evento; ella decide si refetchear (guard sameFrame).
 watch(
@@ -230,9 +242,84 @@ onMounted(() => {
       showPalette: prefs?.showPalette ?? PREF_DEFAULTS.showPalette,
     },
   })
+  applyDefaultBase(prefs?.base)
+  recentSites.value = rememberSite(ctx.value.site)
+
+
+  const flagged = takeNearbyFlag()
+  if (flagged && flagged === ctx.value.site) {
+    nearbySite.value = flagged
+    nearbyTimer = setTimeout(() => { nearbySite.value = null }, NEARBY_NOTICE_MS)
+  }
 })
+onBeforeUnmount(() => { if (nearbyTimer) clearTimeout(nearbyTimer) })
+
+
+// Mapa base por defecto (D62). Solo cuando la URL NO trae `?base=`: ese
+// parámetro es estado compartible y manda siempre (también el `?base=off` de
+// los goldens). Por debajo, lo guardado en `lamula:prefs` gana al tema —
+// hasta aquí ese campo se escribía y nunca se leía, así que el usuario que
+// elegía un mapa base lo perdía al volver a entrar.
+function applyDefaultBase(saved: BaseMapId | undefined) {
+  if (route.query.base !== undefined) return
+  const base = saved ?? defaultBaseForTheme(resolvedTheme.value)
+  if (base !== ctx.value.base) send({ type: 'SELECT_BASE', base })
+}
 
 const ctx = computed(() => snapshot.value.context)
+
+// Historial de radares para la hoja de cambio (D62). Se recuerda al montar y
+// cada vez que la URL cambia de sitio — no en cada navegación: volver al
+// mismo radar no debería reordenar nada. Va DESPUÉS de `ctx`: el getter del
+// watch se evalúa al declararlo, y antes de esa línea `ctx` está en su zona
+// muerta temporal (el SSR devolvía un 500).
+// Tarjeta de «tocar el mapa» (D62). Estado efímero y local: no es
+// compartible, así que no viaja en la URL (D23) ni en la máquina.
+// Aviso de cercanía (D62): lo dejó la raíz al elegir el radar por geolocalización.
+const radarChip = ref<{ openPicker: () => void } | null>(null)
+const nearbySite = ref<string | null>(null)
+let nearbyTimer: ReturnType<typeof setTimeout> | null = null
+
+// Panel de identidad desplegado en escritorio (D62).
+const detailsOpen = ref(true)
+
+const mapPoint = ref<CursorSample | null>(null)
+const mapCenter = ref<{ lat: number, lon: number } | null>(null)
+const vcpInfoModal = ref<{ open: () => void }>()
+
+function onMapPoint(sample: CursorSample) {
+  // Solo en pantallas táctiles/estrechas. La tarjeta existe porque en táctil
+  // no hay cursor; en escritorio el valor ya se lee al pasar el ratón, y
+  // abrir una tarjeta que tapa la hoja del tiempo con cada click sería un
+  // estorbo. Se consulta en el gesto, no al montar: nada que hidratar.
+  if (window.matchMedia('(min-width: 768px)').matches) return
+  mapPoint.value = sample
+}
+
+/** «Animar esta zona»: centra el mapa en el punto y arranca la animación. */
+function onAnimateHere() {
+  const point = mapPoint.value
+  mapPoint.value = null
+  if (point) mapCenter.value = { lat: point.lat, lon: point.lon }
+  if (!animPlaying.value) onToggleAnimation()
+}
+
+/** Compartir: la URL actual, que ya reproduce exactamente lo que se ve. */
+async function onShare() {
+  const url = window.location.href
+  try {
+    if (navigator.share) await navigator.share({ url })
+    else await navigator.clipboard.writeText(url)
+  }
+  catch {
+    // el usuario canceló el diálogo nativo, o no hay permiso de portapapeles
+  }
+}
+
+const recentSites = ref<string[]>([])
+watch(() => ctx.value.site, (site) => {
+  if (site) recentSites.value = rememberSite(site)
+})
 
 // DataModal (D37): panel acoplado a la derecha, visible con v-if="ctx.panel"
 // directo en el template — no necesita open()/close() imperativos (antes
@@ -297,6 +384,10 @@ function onSelectDay(day: string) {
 const timelineReady = computed(() =>
   snapshot.value.matches({ timeline: 'ready' }) || snapshot.value.matches({ timeline: 'refreshingTick' }),
 )
+
+// Se pliega sola a los 5 s salvo que el usuario la abra o la use; la elección
+// se comparte entre el viewer de un radar y el de mosaico.
+const { collapsed: timebarCollapsed, toggle: onToggleTimebar, hold: holdTimebar, hover: hoverTimebar } = useTimebar(timelineReady)
 // lista completa del día, solo para gating de step en el extremo (no se renderiza)
 const dayTimes = computed(() => ctx.value.times.map(r => r.vol_time))
 // la strip renderiza la ventana de animación (animationFrames), no el día entero
@@ -777,9 +868,26 @@ function onKeydown(event: KeyboardEvent) {
   // El mapa es focusable (accesibilidad) y OL panea con las flechas. Sin este
   // guard un ArrowLeft con el foco en el mapa paneaba Y retrocedía de frame.
   // El dueño de las flechas es quien tiene el foco, no la página.
+  // `/` abre el buscador de radares (D62). Antes del guard del mapa: no es
+  // una tecla que OL prometa, y con el foco en el mapa se espera que funcione
+  // igual que en cualquier buscador de la web.
+  if (event.key === '/' && !event.metaKey && !event.ctrlKey) {
+    event.preventDefault()
+    radarChip.value?.openPicker()
+    return
+  }
+  // El mapa es focusable (accesibilidad) y OL panea con las flechas. Sin este
+  // guard un ArrowLeft con el foco en el mapa paneaba Y retrocedía de frame.
+  // El dueño de las flechas es quien tiene el foco, no la página.
   if (target?.closest('[role="application"]')) return
   if (event.key === 'ArrowLeft') onTimelineStep(-1)
   else if (event.key === 'ArrowRight') onTimelineStep(1)
+  // Espacio reproduce/pausa. Si el foco está en un botón, el navegador ya lo
+  // usa para activarlo: ahí no se toca, o un Espacio haría dos cosas.
+  else if (event.key === ' ' && target?.tagName !== 'BUTTON') {
+    event.preventDefault()
+    onToggleAnimation()
+  }
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -819,17 +927,17 @@ const satTimeLabel = computed(() =>
     : null,
 )
 
-function onSelectSite(event: Event) {
-  send({ type: 'SELECT_SITE', site: (event.target as HTMLSelectElement).value })
+function onSelectSite(site: string) {
+  send({ type: 'SELECT_SITE', site })
 }
-function onSelectProduct(event: Event) {
-  send({ type: 'SELECT_PRODUCT', product: Number((event.target as HTMLSelectElement).value) })
+function onSelectProduct(product: number) {
+  send({ type: 'SELECT_PRODUCT', product })
 }
 function onOpacityInput(event: Event) {
   send({ type: 'SET_OPACITY', value: Number((event.target as HTMLInputElement).value) })
 }
-function onSelectBase(event: Event) {
-  send({ type: 'SELECT_BASE', base: (event.target as HTMLSelectElement).value as BaseMapId })
+function onSelectBase(base: BaseMapId) {
+  send({ type: 'SELECT_BASE', base })
 }
 function onToggleSmooth(event: Event) {
   send({ type: 'SET_PREF', patch: { smooth: (event.target as HTMLInputElement).checked } })
@@ -852,7 +960,7 @@ function onSatOpacityInput(event: Event) {
 </script>
 
 <template>
-  <div class="relative flex h-screen w-screen overflow-hidden bg-slate-900 text-slate-100">
+  <div class="relative flex h-screen w-screen overflow-hidden bg-lm-canvas text-lm-text">
     <SeoIntro :heading="seo.heading" :paragraphs="seo.paragraphs" />
     <div class="relative min-w-0 flex-1 overflow-hidden">
       <PrefsDialog
@@ -886,8 +994,11 @@ function onSatOpacityInput(event: Event) {
         ref="timelineMenu"
         :animation-frames="ctx.animationFrames"
         :speed="animSpeed"
+        :live-refresh="ctx.liveRefresh && !casosOnly"
+        :hide-live="casosOnly"
         @set-pref="send({ type: 'SET_PREF', patch: $event })"
         @speed="onSpeedChange"
+        @set-live-refresh="value => send({ type: 'SET_LIVE_REFRESH', value })"
       />
 
       <FeedbackDialog
@@ -917,6 +1028,7 @@ function onSatOpacityInput(event: Event) {
           ref="radarMap"
           :radar="radar"
           :raster="raster"
+          :center-on="mapCenter"
           :frames="animFrames"
           :active-frame="activeFrameIndex"
           :anim-playing="animPlaying"
@@ -955,6 +1067,7 @@ function onSatOpacityInput(event: Event) {
           @annotation-update="onAnnotationUpdate"
           @select-cell="send({ type: 'SELECT_CELL', cellId: $event })"
           @cursor="send({ type: 'CURSOR_MOVE', sample: $event })"
+          @map-point="onMapPoint"
           @raster-error="send({ type: 'COG_ERROR', message: $event })"
           @frame-ready="animSend({ type: 'FRAME_READY', index: $event })"
           @frame-error="(i, message) => animSend({ type: 'FRAME_FAILED', index: i, message })"
@@ -962,24 +1075,17 @@ function onSatOpacityInput(event: Event) {
         />
       </ClientOnly>
 
-      <!-- marca centrada arriba: tab trapezoidal que sale del borde superior
-           (reemplaza el ícono que vivía dentro de RadarProductChip) -->
-      <div class="pointer-events-none absolute inset-x-0 top-0 z-30 hidden md:flex justify-center">
-        <div
-          class="pointer-events-auto flex h-10 w-[230px] items-center justify-center gap-2 bg-slate-900 px-6 pb-1"
-          style="clip-path: path('M0,0 L230,0 C222,5 219.53,17.94 214.53,28.42 Q209,40 201,40 L29,40 Q21,40 15.47,28.42 C10.47,17.94 8,5 0,0 Z')"
-        >
-          <AppLogo :size="24" class="shrink-0 text-teal-400" />
-          <span class="whitespace-nowrap text-[13px] font-bold tracking-wide text-slate-100">LAMULA<sup class="text-[0.6em]">™</sup> WebViewer</span>
-        </div>
-      </div>
 
       <!-- plano demo: etiqueta fija «no oficial NWS» (D19, puerta de F4) -->
       <NotOfficialBadge v-if="demoJob" />
 
+      <!-- el modal de VCP lo abre también la tarjeta del punto (D62) -->
+      <VcpInfoModal ref="vcpInfoModal" :vcp="raster?.vcp ?? null" />
+
       <!-- identidad + estado del raster activo (D36): reemplaza el header fijo
            + el primer bloque del aside izquierdo -->
       <RadarProductChip
+        ref="radarChip"
         :radars="ctx.radars"
         :site="ctx.site"
         :raster-products="rasterProducts"
@@ -994,9 +1100,12 @@ function onSatOpacityInput(event: Event) {
         :cog-error="ctx.cogError"
         :cursor-label="cursorLabel"
         :cursor-lat-lon-label="cursorLatLonLabel"
-        :show-palette="ctx.showPalette"
         :units="ctx.units"
+        :domains="mosaicDomains ?? []"
+        :recent="recentSites"
         :mosaic-path="mosaicPath"
+        :details-open="detailsOpen"
+        @update:details-open="detailsOpen = $event"
         @select-site="onSelectSite"
         @select-product="onSelectProduct"
       />
@@ -1015,20 +1124,50 @@ function onSatOpacityInput(event: Event) {
         @close="annotationSend({ type: 'DISABLE' })"
       />
 
-      <!-- barra de tiempo flotante (estilo nowCOAST): sin panel contenedor,
-           directamente sobre el mapa. La leyenda (D36) se mudó al chip de
-           radar/producto, debajo de lat/lon (checkbox "Mostrar paleta de
-           colores" en LayersMenu) — la esquina inferior derecha queda libre
-           siempre, el timebar ya no reserva espacio para ella. -->
+      <LegendCard
+        v-if="productDef"
+        :collapsed="!ctx.showPalette"
+        :palette="productDef.palette"
+        :units="ctx.units"
+        :with-words="isReflectivity(productDef)"
+        :title="exportProductName"
+        @toggle="send({ type: 'SET_PREF', patch: { showPalette: !ctx.showPalette } })"
+      />
+
+      <MapZoomControls :handle="radarMap" :shifted="!!ctx.panel" />
+
+      <!-- Hoja inferior (D62): la del tiempo, o la del punto tocado mientras
+           esté abierta. Las dos ocupan el mismo sitio y compiten por el
+           pulgar, así que se excluyen. -->
       <div
-        class="pointer-events-none absolute bottom-0 left-0 right-0 z-10"
+        class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:right-5"
+        :class="productDef && !ctx.showPalette ? 'md:left-20' : 'md:left-[400px]'"
       >
-        <div class="pointer-events-auto">
+        <NearbyNotice
+          v-if="nearbySite"
+          :site-id="nearbySite"
+          @change="nearbySite = null; radarChip?.openPicker()"
+        />
+        <div v-if="mapPoint" class="pointer-events-auto">
+          <MapPointCard
+            :sample="mapPoint"
+            :product-def="productDef"
+            :raster="raster"
+            :radar="radar"
+            :units="ctx.units"
+            :vol-time-label="volTimeParts?.time ?? null"
+            @close="mapPoint = null"
+            @animate="onAnimateHere"
+            @share="onShare"
+            @vcp-info="vcpInfoModal?.open()"
+          />
+        </div>
+        <div v-else class="pointer-events-auto">
           <p
             v-if="timelineFetchError"
             data-testid="timeline-error"
             role="alert"
-            class="rounded bg-amber-900/80 p-3 text-sm text-amber-200 shadow"
+            class="rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float"
           >
             {{ t('status.timeline.error', { detail: timelineFetchError }) }}
           </p>
@@ -1036,11 +1175,11 @@ function onSatOpacityInput(event: Event) {
             v-else-if="timelineEmpty"
             data-testid="timeline-empty"
             role="status"
-            class="rounded bg-slate-800/80 p-3 text-sm text-slate-400 shadow"
+            class="rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm text-lm-text-muted shadow-lm-float"
           >
             {{ t('status.timeline.empty') }}
           </p>
-          <TimelineStrip
+          <TimeSheet
             v-else-if="timelineReady"
             :times="timelineTimes"
             :current="sliderCurrent"
@@ -1049,12 +1188,21 @@ function onSatOpacityInput(event: Event) {
             :can-next="canStepNext"
             :clock="ctx.clock"
             :playing="animPlaying"
-            :live-refresh="ctx.liveRefresh && !casosOnly"
             :hide-live="casosOnly"
+            :speed="animSpeed"
+            :palette="productDef?.palette ?? null"
+            :show-palette="ctx.showPalette"
+            :units="ctx.units"
+            :with-words="isReflectivity(productDef)"
+            :collapsed="timebarCollapsed"
+            @toggle-collapsed="onToggleTimebar"
+            @pointerdown="holdTimebar"
+            @focusin="holdTimebar"
+            @mouseenter="hoverTimebar(true)"
+            @mouseleave="hoverTimebar(false)"
             @select="onTimelineSelect"
             @step="onTimelineStep"
             @toggle="onToggleAnimation"
-            @set-live-refresh="value => send({ type: 'SET_LIVE_REFRESH', value })"
             @menu="timelineMenu?.open()"
           />
         </div>
@@ -1136,6 +1284,7 @@ function onSatOpacityInput(event: Event) {
       @open-prefs="prefsDialog?.open()"
       @open-alerts="alertsDialog?.open()"
       @open-export="exportDialog?.open()"
+      @share="onShare"
       @open-annotations="annotationSend({ type: 'ENABLE' })"
       @open-feedback="feedbackSend({ type: 'OPEN_DIALOG' })"
     />

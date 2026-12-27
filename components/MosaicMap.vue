@@ -50,6 +50,8 @@ import { WindParticleLayer } from '../utils/map/wind-layer'
 import { LightningLayer } from '../utils/map/lightning-layer'
 import type { NormalizedStrike } from '../utils/overlay/lightning-join'
 import type { MapCaptureHandle } from '../utils/export/types'
+import type { MapViewHandle } from '../utils/map/view-handle'
+import { GEOLOCATION_TIMEOUT_MS } from '../utils/map/view-handle'
 
 const props = withDefaults(defineProps<{
   raster: MosaicRasterMeta | null
@@ -539,7 +541,37 @@ const captureHandle: MapCaptureHandle = {
   },
 }
 
-defineExpose({ ...captureHandle, rasterLoaded })
+
+// ── Vista: zoom y «mi ubicación» (D62) ───────────────────────────────────
+const viewHandle: MapViewHandle = {
+  zoomBy: (delta) => {
+    const view = map?.getView()
+    const zoom = view?.getZoom()
+    if (!view || zoom === undefined) return
+    view.animate({ zoom: zoom + delta, duration: 200 })
+  },
+  centerOnUser: () => new Promise<boolean>((resolve) => {
+    if (!map || typeof navigator === 'undefined' || !navigator.geolocation) {
+      resolve(false)
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        map?.getView().animate({
+          center: fromLonLat([pos.coords.longitude, pos.coords.latitude]),
+          duration: 400,
+        })
+        resolve(true)
+      },
+      // permiso denegado o sin señal: no hay nada que decir, el botón
+      // simplemente no mueve el mapa
+      () => resolve(false),
+      { timeout: GEOLOCATION_TIMEOUT_MS },
+    )
+  }),
+}
+
+defineExpose({ ...captureHandle, ...viewHandle, rasterLoaded })
 </script>
 
 <template>

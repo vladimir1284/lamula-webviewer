@@ -7,6 +7,12 @@
 const { t, locale } = useI18n()
 const localeHead = useLocaleHead()
 
+// Tema claro/oscuro (D62). Se llama UNA vez, en la raíz: el composable pone y
+// quita la clase `.dark` en <html> y escucha el cambio de esquema del sistema.
+// El script de <head> ya dejó la clase puesta antes de hidratar; esto solo la
+// mantiene al día y la expone a PrefsDialog por `useState`.
+useTheme()
+
 // Los scrapers de Open Graph (Facebook, LinkedIn, WhatsApp, Slack) exigen
 // og:image ABSOLUTA; una ruta relativa deja la tarjeta sin imagen. El dominio
 // sale del mismo `baseUrl` de arranque que usan canonical/hreflang

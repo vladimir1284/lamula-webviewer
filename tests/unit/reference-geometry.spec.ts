@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  effectiveGridStep,
   formatLat,
   formatLon,
   gridLines,
@@ -50,17 +51,30 @@ describe('radialSpecs', () => {
 })
 
 describe('gridLines', () => {
-  const lines = gridLines(30, -90, 230_000, 1)
-  it('paralelos y meridianos enteros dentro del recuadro', () => {
-    const lat = lines.filter(l => l.kind === 'lat').map(l => l.value)
-    const lon = lines.filter(l => l.kind === 'lon').map(l => l.value)
-    expect(lat).toEqual([28, 29, 30, 31, 32])
-    expect(lon[0]).toBeLessThan(-90)
-    expect(lon.at(-1)).toBeGreaterThan(-90)
-    expect(lon.every(v => Number.isInteger(v))).toBe(true)
+  const lines = gridLines([-92.4, 27.9, -87.6, 32.1], 1)
+  it('cubre el recuadro de borde a borde, en grados enteros', () => {
+    expect(lines.filter(l => l.kind === 'lat').map(l => l.value)).toEqual([28, 29, 30, 31, 32])
+    expect(lines.filter(l => l.kind === 'lon').map(l => l.value)).toEqual([-92, -91, -90, -89, -88])
+    expect(lines[0]!.from).toEqual([-92.4, 28])
+    expect(lines[0]!.to).toEqual([-87.6, 28])
+    expect(lines.at(-1)!.from[1]).toBe(27.9)
+    expect(lines.at(-1)!.to[1]).toBe(32.1)
   })
   it('paso 0.5 genera más líneas', () => {
-    expect(gridLines(30, -90, 230_000, 0.5).length).toBeGreaterThan(lines.length)
+    expect(gridLines([-92.4, 27.9, -87.6, 32.1], 0.5).length).toBeGreaterThan(lines.length)
+  })
+  it('al cruzar el antimeridiano la etiqueta da la longitud real', () => {
+    expect(gridLines([178.5, 0.1, 182.5, 0.9], 1).map(l => l.label)).toEqual(['179°E', '180°W', '179°W', '178°W'])
+  })
+  it('recuadro vacío o paso inválido ⇒ sin líneas', () => {
+    expect(gridLines([1, 1, 1, 1], 1)).toEqual([])
+    expect(gridLines([0, 0, 5, 5], 0)).toEqual([])
+  })
+  it('el paso elegido se respeta de cerca y se engrosa de lejos', () => {
+    expect(effectiveGridStep(1, 611)).toBe(1) // zoom 8
+    expect(effectiveGridStep(0.5, 2446)).toBe(2) // zoom 6
+    expect(effectiveGridStep(1, 78_271)).toBe(45) // zoom 1
+    expect(effectiveGridStep(5, 611)).toBe(5)
   })
   it('etiquetas con hemisferio', () => {
     expect(formatLat(25)).toBe('25°N')

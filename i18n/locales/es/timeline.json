@@ -12,6 +12,13 @@
     "menuTitleAnimation": "Animación",
     "menuTitleTimeline": "Línea de tiempo",
     "observations": "Observaciones:",
-    "speed": "Velocidad"
+    "speed": "Velocidad",
+    "sliderAriaLabel": "Barra de tiempo",
+    "goToNow": "Ir a ahora",
+    "now": "Ahora",
+    "followLive": "Seguir en directo",
+    "windowMinutes": "{n} min",
+    "hide": "Ocultar la barra de tiempo",
+    "show": "Mostrar la barra de tiempo"
   }
 }

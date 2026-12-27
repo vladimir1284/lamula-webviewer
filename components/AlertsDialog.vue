@@ -34,23 +34,23 @@ async function toggle() {
     ref="dialog"
     data-testid="alerts-dialog"
     aria-labelledby="alerts-title"
-    class="w-80 rounded-lg border border-slate-500 bg-slate-800 p-0 text-slate-100 backdrop:bg-slate-950/60"
+    class="w-80 rounded-lm-panel border border-lm-border bg-lm-surface p-0 text-lm-text backdrop:bg-[color:var(--lm-scrim)]"
   >
-    <div class="flex items-center justify-between border-b border-slate-700 px-4 py-2">
-      <h2 id="alerts-title" class="text-sm font-bold">{{ t('alerts.ui.title') }}</h2>
+    <div class="flex items-center justify-between border-b border-lm-border px-4 py-2">
+      <h2 id="alerts-title" class="text-lm-body font-bold">{{ t('alerts.ui.title') }}</h2>
       <form method="dialog">
         <button
           data-testid="alerts-close"
           :aria-label="t('common.close')"
-          class="rounded px-2 py-1 text-slate-400 hover:bg-slate-700 hover:text-slate-100"
+          class="rounded-lm-sm px-2 py-1 text-lm-text-muted hover:bg-lm-surface-muted hover:text-lm-text"
         >
           ✕
         </button>
       </form>
     </div>
 
-    <div class="space-y-3 p-4 text-sm">
-      <p data-testid="alerts-status" class="text-slate-300">
+    <div class="space-y-3 p-4 text-lm-body-sm">
+      <p data-testid="alerts-status" class="text-lm-text">
         {{ t(`alerts.ui.status.${status}`) }}
       </p>
 
@@ -59,7 +59,7 @@ async function toggle() {
         type="button"
         data-testid="alerts-toggle"
         :disabled="busy"
-        class="flex min-h-11 w-full items-center justify-center rounded border border-slate-500 bg-slate-900 px-2 py-1.5 hover:bg-slate-700 disabled:opacity-50 md:min-h-0"
+        class="flex min-h-11 w-full items-center justify-center rounded-lm-md border border-lm-border bg-lm-surface-muted px-2 py-1.5 hover:border-lm-accent disabled:opacity-50 md:min-h-0"
         @click="toggle"
       >
         {{ busy ? t('alerts.ui.working') : t(status === 'on' ? 'alerts.ui.disable' : 'alerts.ui.enable') }}
@@ -67,19 +67,19 @@ async function toggle() {
 
       <!-- `denied` no se puede revertir desde JS: `requestPermission()` resuelve
            en `denied` sin preguntar. El único camino son los ajustes del sitio. -->
-      <p v-if="status === 'blocked'" data-testid="alerts-blocked" role="alert" class="text-xs text-amber-300">
+      <p v-if="status === 'blocked'" data-testid="alerts-blocked" role="alert" class="text-lm-caption text-lm-late">
         {{ t('alerts.ui.blockedHelp') }}
       </p>
 
-      <p v-if="status === 'lapsed'" data-testid="alerts-lapsed" class="text-xs text-amber-300">
+      <p v-if="status === 'lapsed'" data-testid="alerts-lapsed" class="text-lm-caption text-lm-late">
         {{ t('alerts.ui.lapsedHelp') }}
       </p>
 
-      <p v-if="error" data-testid="alerts-error" role="alert" class="text-xs text-red-300">
+      <p v-if="error" data-testid="alerts-error" role="alert" class="text-lm-caption text-lm-alert">
         {{ t('alerts.ui.error') }}
       </p>
 
-      <p class="text-xs text-slate-400">
+      <p class="text-lm-caption text-lm-text-muted">
         {{ t('alerts.ui.note') }}
       </p>
     </div>

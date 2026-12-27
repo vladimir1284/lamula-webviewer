@@ -1,13 +1,5 @@
 {
   "layers": {
-    "pills": {
-      "menu": "Menu",
-      "feedback": "Feedback",
-      "satellite": "Satellite",
-      "phenomena": "Phenomena",
-      "wind": "Wind",
-      "lightning": "Lightning"
-    },
     "panel": {
       "title": "Layers",
       "close": "Close"
@@ -78,8 +70,7 @@
       "openMosaic": "Units, time, coverage",
       "annotations": "Annotate the map",
       "export": "Export map image",
-      "feedback": "Leave feedback / Suggestion",
-      "alerts": "Push alerts"
+      "feedback": "Leave feedback / Suggestion"
     },
     "reference": {
       "legend": "Reference",
@@ -90,6 +81,12 @@
       "coast": "Coastline",
       "borders": "Borders",
       "rivers": "Rivers"
+    },
+    "over": {
+      "legend": "Over the radar"
+    },
+    "more": {
+      "legend": "More"
     }
   }
 }

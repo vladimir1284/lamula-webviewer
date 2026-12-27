@@ -101,7 +101,7 @@ async function launch(icao: string, keys: string[]) {
       </h2>
       <ul class="flex flex-col gap-2">
         <li v-for="c in casos" :key="c.id">
-          <a :href="casoHref(c)" class="block w-full rounded border px-3 py-2 text-left" :data-testid="`demo-case-${c.id}`">
+          <a :href="casoHref(c)" class="block w-full rounded-lm-sm border px-3 py-2 text-left" :data-testid="`demo-case-${c.id}`">
             <span class="font-medium">{{ c.titulo }}</span>
             <span class="block text-xs opacity-70">{{ c.icao }} · {{ c.desde.slice(0, 16).replace('T', ' ') }} → {{ c.hasta.slice(0, 16).replace('T', ' ') }} UTC · {{ t('job.selCaseDetail', { n: c.n_volumes, min: Math.round(c.n_volumes * MIN_POR_VOLUMEN) }) }}</span>
           </a>
@@ -113,13 +113,13 @@ async function launch(icao: string, keys: string[]) {
       {{ t('job.selCustom') }}
     </h2>
     <form v-if="!entered" class="flex gap-2" @submit.prevent="enter">
-      <input v-model="token" type="password" autocomplete="off" :placeholder="t('job.selToken')" :aria-label="t('job.selToken')" class="flex-1 rounded border px-3 py-2" data-testid="demo-token">
-      <button type="submit" :disabled="busy || !token" class="rounded border px-4 py-2" data-testid="demo-enter">
+      <input v-model="token" type="password" autocomplete="off" :placeholder="t('job.selToken')" :aria-label="t('job.selToken')" class="flex-1 rounded-lm-sm border px-3 py-2" data-testid="demo-token">
+      <button type="submit" :disabled="busy || !token" class="rounded-lm-sm border px-4 py-2" data-testid="demo-enter">
         {{ t('job.selTokenGo') }}
       </button>
     </form>
 
-    <details v-if="!entered" class="rounded border px-3 py-2" data-testid="req-details">
+    <details v-if="!entered" class="rounded-lm-sm border px-3 py-2" data-testid="req-details">
       <summary class="cursor-pointer font-medium">
         {{ t('job.reqTitle') }}
       </summary>
@@ -134,9 +134,9 @@ async function launch(icao: string, keys: string[]) {
       <section class="flex flex-col gap-3">
         <div class="flex items-end gap-2">
           <label class="flex flex-col text-sm">{{ t('job.selDay') }}
-            <input v-model="day" type="date" class="rounded border px-2 py-1" data-testid="demo-day">
+            <input v-model="day" type="date" class="rounded-lm-sm border px-2 py-1" data-testid="demo-day">
           </label>
-          <button type="button" :disabled="busy || !day" class="rounded border px-3 py-1" data-testid="demo-load" @click="loadSites">
+          <button type="button" :disabled="busy || !day" class="rounded-lm-sm border px-3 py-1" data-testid="demo-load" @click="loadSites">
             {{ t('job.selLoad') }}
           </button>
         </div>
@@ -145,18 +145,18 @@ async function launch(icao: string, keys: string[]) {
         </p>
         <template v-if="sites?.length">
           <label class="flex flex-col text-sm">{{ t('job.selSite') }}
-            <select v-model="site" class="rounded border px-2 py-1" data-testid="demo-site" @change="loadVols">
+            <select v-model="site" class="rounded-lm-sm border px-2 py-1" data-testid="demo-site" @change="loadVols">
               <option v-for="s in sites" :key="s" :value="s">{{ s }}</option>
             </select>
           </label>
           <div v-if="vols.length" class="flex gap-2">
             <label class="flex flex-1 flex-col text-sm">{{ t('job.selFrom') }}
-              <select v-model.number="iFrom" class="rounded border px-2 py-1" data-testid="demo-from">
+              <select v-model.number="iFrom" class="rounded-lm-sm border px-2 py-1" data-testid="demo-from">
                 <option v-for="(v, i) in vols" :key="v.key" :value="i">{{ v.time.slice(11, 16) }}</option>
               </select>
             </label>
             <label class="flex flex-1 flex-col text-sm">{{ t('job.selTo') }}
-              <select v-model.number="iTo" class="rounded border px-2 py-1" data-testid="demo-to">
+              <select v-model.number="iTo" class="rounded-lm-sm border px-2 py-1" data-testid="demo-to">
                 <option v-for="(v, i) in vols" :key="v.key" :value="i">{{ v.time.slice(11, 16) }}</option>
               </select>
             </label>
@@ -164,14 +164,14 @@ async function launch(icao: string, keys: string[]) {
           <p v-if="picked.length" class="text-sm" data-testid="demo-estimate">
             {{ t('job.selEstimate', estimate) }}
           </p>
-          <button type="button" :disabled="busy || !picked.length" class="rounded border px-4 py-2" data-testid="demo-launch" @click="launch(site, picked.map(v => v.key))">
+          <button type="button" :disabled="busy || !picked.length" class="rounded-lm-sm border px-4 py-2" data-testid="demo-launch" @click="launch(site, picked.map(v => v.key))">
             {{ busy ? t('job.selLaunching') : t('job.selLaunch') }}
           </button>
         </template>
       </section>
     </template>
 
-    <p v-if="err" role="alert" class="text-sm text-red-600" data-testid="demo-error">
+    <p v-if="err" role="alert" class="text-sm text-lm-alert" data-testid="demo-error">
       {{ err }}
     </p>
     <p class="text-xs opacity-60">

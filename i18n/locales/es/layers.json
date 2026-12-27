@@ -1,13 +1,5 @@
 {
   "layers": {
-    "pills": {
-      "menu": "Menú",
-      "feedback": "Feedback",
-      "satellite": "Satélite",
-      "phenomena": "Fenómenos",
-      "wind": "Viento",
-      "lightning": "Rayos"
-    },
     "panel": {
       "title": "Capas",
       "close": "Cerrar"
@@ -78,8 +70,7 @@
       "openMosaic": "Unidades, hora, cobertura",
       "annotations": "Anotar el mapa",
       "export": "Exportar imagen del mapa",
-      "feedback": "Dejar opinión / Sugerencia",
-      "alerts": "Avisos push"
+      "feedback": "Dejar opinión / Sugerencia"
     },
     "reference": {
       "legend": "Referencia",
@@ -90,6 +81,12 @@
       "coast": "Costa",
       "borders": "Fronteras",
       "rivers": "Ríos"
+    },
+    "over": {
+      "legend": "Sobre el radar"
+    },
+    "more": {
+      "legend": "Más"
     }
   }
 }

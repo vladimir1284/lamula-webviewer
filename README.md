@@ -4,7 +4,7 @@ Visualizador web de productos de radar NEXRAD Level III. Reescritura del viewer 
 
 Proyecto de **solo lectura**: no genera ni persiste datos. El contrato de datos (schema Postgres + layout R2) lo posee el pipeline.
 
-**Estado: F0–F4 hechas, viento/rayos/export(F7.1-F7.2)/feedback hechos; F5 (mosaico+i18n), F6 (validación E2E) y F7.3 (GIF/WebM) pendientes.** Detalle en `CLAUDE.md`. El plan reconciliado completo (arquitectura, decisiones, contrato, fases) está en `docs/` (MkDocs Material), desplegado automáticamente a Cloudflare Pages.
+**Estado: F0–F4 hechas, viento/rayos/export(F7.1-F7.2)/feedback hechos; F5 (mosaico+i18n), F6 (validación E2E) y F7.3 (GIF/WebM) pendientes.** Detalle en `CLAUDE.md`. El plan reconciliado completo (arquitectura, decisiones, contrato, fases) está en `docs/` (MkDocs Material), desplegado automáticamente, junto al Storybook del sistema de diseño (`/storybook/`), en un Worker de Cloudflare con assets estáticos (D63).
 
 ## Desarrollo
 
@@ -18,6 +18,8 @@ pnpm test         # Vitest (unit + contract tests)
 pnpm build        # build con preset node-server → .output/
 pnpm preview      # node .output/server/index.mjs
 pnpm test:e2e     # Playwright contra el server Node del build, en modo fixture (requiere build previo)
+pnpm storybook    # Storybook del sistema de diseño en :6006 (D62/D63)
+pnpm build-storybook  # → storybook-static/
 ```
 
 Para probar el adaptador `live` en local hace falta un Postgres alcanzable (`NUXT_PG_HOST`/`NUXT_PG_PORT`/`NUXT_PG_DATABASE`/`NUXT_PG_USER`/`NUXT_PG_PASSWORD`) — `pnpm db:setup` lo inicializa con el schema real del pipeline y las mismas fixtures que usa el adaptador `fixture` (ver env vars al inicio de `scripts/seed-local-db.mjs`).

@@ -59,6 +59,8 @@ import { createGeoLayer } from '../utils/map/geo-layer'
 import { buildGridFeatures, buildRadialFeatures, buildRingFeatures, createReferenceLayer } from '../utils/map/reference-layer'
 import type { NormalizedStrike } from '../utils/overlay/lightning-join'
 import type { MapCaptureHandle } from '../utils/export/types'
+import type { MapViewHandle } from '../utils/map/view-handle'
+import { GEOLOCATION_TIMEOUT_MS } from '../utils/map/view-handle'
 
 const props = withDefaults(defineProps<{
   radar: Radar
@@ -95,6 +97,8 @@ const props = withDefaults(defineProps<{
    * null = capa limpia. Lista nueva ⇒ el bucle reinicia en fase 0 */
   lightningStrikes?: NormalizedStrike[] | null
   /** anotaciones del sitio mostrado (F7.2); null = ninguna */
+  /** punto al que centrar la vista; cambiarlo anima el mapa (D62) */
+  centerOn?: { lat: number, lon: number } | null
   annotations?: Annotation[] | null
   /** herramienta de dibujo activa; null = modo anotación apagado */
   annotationTool?: AnnotationKind | null
@@ -149,6 +153,7 @@ const props = withDefaults(defineProps<{
   animPlaying: false,
   windGrid: null,
   lightningStrikes: null,
+  centerOn: null,
   annotations: null,
   annotationTool: null,
   annotationColor: '#f8fafc',
@@ -157,6 +162,8 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   cursor: [sample: CursorSample | null]
+  /** toque/click fuera de una celda: abre la tarjeta del punto (D62) */
+  mapPoint: [sample: CursorSample]
   rasterError: [message: string]
   frameReady: [index: number]
   frameError: [index: number, message: string]
@@ -213,16 +220,26 @@ function applyTheme(): void {
   gridLayer?.changed()
 }
 
-// ── Overlays de referencia (#21): geometría fija por sitio y alcance ─────
+// ── Overlays de referencia (#21) ─────────────────────────────────────────
+// Anillos y radiales son del radar: geometría fija por sitio y alcance. La
+// retícula es del mapa: cubre la vista entera y se rehace cuando se mueve.
 function updateReference() {
   const { lon, lat } = props.radar
   const range = coverageRadiusM()
   ringsSource.clear()
   radialsSource.clear()
-  gridSource.clear()
   if (props.showRings) ringsSource.addFeatures(buildRingFeatures(lon, lat, range, props.ringsStep, props.units))
   if (props.showRadials) radialsSource.addFeatures(buildRadialFeatures(lon, lat, range, props.radialsStep))
-  if (props.showGrid) gridSource.addFeatures(buildGridFeatures(lon, lat, range, props.gridStep))
+  updateGrid()
+}
+
+function updateGrid() {
+  gridSource.clear()
+  const view = map?.getView()
+  const size = map?.getSize()
+  const resolution = view?.getResolution()
+  if (!props.showGrid || !view || !size || !resolution) return
+  gridSource.addFeatures(buildGridFeatures(view.calculateExtent(size), resolution, props.gridStep))
 }
 
 function coverageStyle(): Style {
@@ -601,7 +618,7 @@ onMounted(() => {
       (bordersLayer = createGeoLayer('borders', () => theme.value, props.showBorders)),
       (coastLayer = createGeoLayer('coast', () => theme.value, props.showCoast)),
       // referencia geométrica (#21): sobre viento, bajo labels (18) y fenómenos (20)
-      (gridLayer = createReferenceLayer(gridSource, () => theme.value, true)),
+      (gridLayer = createReferenceLayer(gridSource, () => theme.value, true, true)),
       (radialsLayer = createReferenceLayer(radialsSource, () => theme.value, true)),
       (ringsLayer = createReferenceLayer(ringsSource, () => theme.value, true)),
       // nombres del mapa base por encima de todo excepto fenómenos (20)
@@ -633,17 +650,21 @@ onMounted(() => {
 
   applyTheme()
 
-  map.on('pointermove', (evt) => {
-    if (evt.dragging) {
-      emit('cursor', null)
-      return
-    }
+  map.getView().on('change', updateGrid)
+  map.on('change:size', updateGrid)
+  updateGrid()
+
+  /**
+   * Muestra bajo un píxel del mapa. La usan el `pointermove` (valor bajo el
+   * cursor) y el `singleclick` (tarjeta de «tocar el mapa», D62): en táctil no
+   * hay cursor, así que el toque tiene que dar el mismo dato.
+   */
+  function sampleAtPixel(evt: { pixel: number[], coordinate: number[] }): CursorSample {
     const [lon, lat] = toLonLat(evt.coordinate)
     const activeLayer = animationMode() ? pool?.getActiveLayer() : rasterLayer
     const activeMeta = animationMode() ? props.frames?.[props.activeFrame] : props.raster
     if (!activeLayer || !activeMeta) {
-      emit('cursor', { lon, lat, level: null, value: null, rangeFolded: false })
-      return
+      return { lon, lat, level: null, value: null, rangeFolded: false }
     }
     // getData() lee la superficie YA renderizada, no el pixel crudo del COG:
     // con 'smooth' (D32/D33) el nivel viene interpolado por GPU (radio 1) o
@@ -665,7 +686,15 @@ onMounted(() => {
       activeMeta.value_offset,
       props.smooth && props.productDef?.unit === 'dBZ',
     )
-    emit('cursor', { lon, lat, level: sample?.level ?? null, value: sample?.value ?? null, rangeFolded: sample?.rangeFolded ?? false })
+    return { lon, lat, level: sample?.level ?? null, value: sample?.value ?? null, rangeFolded: sample?.rangeFolded ?? false }
+  }
+
+  map.on('pointermove', (evt) => {
+    if (evt.dragging) {
+      emit('cursor', null)
+      return
+    }
+    emit('cursor', sampleAtPixel(evt))
   })
   const viewport = map.getViewport()
   viewport.addEventListener('pointerleave', () => emit('cursor', null))
@@ -695,7 +724,14 @@ onMounted(() => {
       f => (f.get('f4') === 'cell' ? (f.get('cellId') as string | null) ?? undefined : undefined),
       { layerFilter: l => l === phenomenaLayer, hitTolerance: 6 },
     )
-    if (cellId) emit('selectCell', cellId)
+    if (cellId) {
+      emit('selectCell', cellId)
+      return
+    }
+    // Fuera de una celda: la tarjeta del punto (D62). Con el modo anotar
+    // encendido el click es del `Draw`, así que no se abre nada.
+    if (props.annotationTool) return
+    emit('mapPoint', sampleAtPixel(evt))
   })
 
   updateCoverage()
@@ -713,6 +749,13 @@ onMounted(() => {
   // encima del borde real. ResizeObserver cubre ese caso.
   resizeObserver = new ResizeObserver(() => map?.updateSize())
   resizeObserver.observe(container.value!)
+})
+
+// «Animar esta zona» (D62): centrar sin tocar el zoom — el usuario eligió
+// ese encuadre, lo que pidió es mirar otro punto.
+watch(() => props.centerOn, (point) => {
+  if (!point || !map) return
+  map.getView().animate({ center: fromLonLat([point.lon, point.lat]), duration: 300 })
 })
 
 watch(() => props.radar.site_id, () => {
@@ -862,7 +905,37 @@ const captureHandle: MapCaptureHandle = {
   },
 }
 
-defineExpose(captureHandle)
+
+// ── Vista: zoom y «mi ubicación» (D62) ───────────────────────────────────
+const viewHandle: MapViewHandle = {
+  zoomBy: (delta) => {
+    const view = map?.getView()
+    const zoom = view?.getZoom()
+    if (!view || zoom === undefined) return
+    view.animate({ zoom: zoom + delta, duration: 200 })
+  },
+  centerOnUser: () => new Promise<boolean>((resolve) => {
+    if (!map || typeof navigator === 'undefined' || !navigator.geolocation) {
+      resolve(false)
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        map?.getView().animate({
+          center: fromLonLat([pos.coords.longitude, pos.coords.latitude]),
+          duration: 400,
+        })
+        resolve(true)
+      },
+      // permiso denegado o sin señal: no hay nada que decir, el botón
+      // simplemente no mueve el mapa
+      () => resolve(false),
+      { timeout: GEOLOCATION_TIMEOUT_MS },
+    )
+  }),
+}
+
+defineExpose({ ...captureHandle, ...viewHandle })
 
 onBeforeUnmount(() => {
   teardownAnnotationTools()

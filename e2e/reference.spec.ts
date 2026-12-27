@@ -112,3 +112,43 @@ test('espaciado de anillos: cambia el dibujo y persiste en lamula:reference', as
   expect(JSON.parse(stored!).ringStep).toBe(Number(other))
   expect(await page.evaluate(() => location.search)).not.toContain('ringStep') // prefs fuera de la URL
 })
+
+test('la retícula llega a los cuatro bordes del mapa y sigue a la vista', async ({ page }) => {
+  // El alcance del radar no llena la vista al alejarse: antes la retícula se
+  // quedaba en ese recuadro. Se cuentan píxeles pintados en cada franja.
+  const edges = () => page.evaluate(() => {
+    const out = [0, 0, 0, 0]
+    for (const c of document.querySelectorAll<HTMLCanvasElement>('.ol-layers canvas')) {
+      const ctx = c.width && c.height ? c.getContext('2d') : null
+      if (!ctx) continue
+      const m = 6
+      const strips: [number, number, number, number][] = [
+        [0, 0, m, c.height], [c.width - m, 0, m, c.height],
+        [0, 0, c.width, m], [0, c.height - m, c.width, m],
+      ]
+      strips.forEach((r, i) => {
+        const d = ctx.getImageData(...r).data
+        for (let k = 3; k < d.length; k += 4) if (d[k]! > 0) out[i]!++
+      })
+    }
+    return Math.min(...out)
+  })
+  // La máscara de cobertura también pinta los bordes: se apaga, o el conteo
+  // no probaría nada.
+  await page.addInitScript(() => localStorage.setItem('lamula:prefs', JSON.stringify({
+    v: 5, site: 'AMX', product: 153, opacity: 0.8, base: 'osm', coverage: false, units: 'imperial',
+    clock: 'utc', animationFrames: 12, smooth: false, smoothRadius: 1, showPalette: true,
+  })))
+  await gotoHydrated(page, viewerUrl('base=off'))
+  await expect.poll(() => edges(), { timeout: 10_000 }).toBe(0) // sin retícula, bordes limpios
+  await gotoHydrated(page, viewerUrl('base=off&layers=grid'))
+  await expect.poll(edges, { timeout: 10_000 }).toBeGreaterThan(0)
+
+  await page.mouse.move(700, 350)
+  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 400) // alejar
+  await page.mouse.down()
+  await page.mouse.move(900, 450, { steps: 5 })
+  await page.mouse.up()
+  await settled(page)
+  await expect.poll(edges, { timeout: 10_000 }).toBeGreaterThan(0)
+})

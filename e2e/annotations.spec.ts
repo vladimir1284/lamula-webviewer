@@ -110,7 +110,6 @@ async function enterAnnotationMode(page: Page) {
     timeout: 30_000,
   })
   await page.waitForLoadState('networkidle')
-  await page.getByTestId('layers-menu-toggle').click()
   await page.getByTestId('annotations-open').click()
   await expect(page.getByTestId('annotation-bar')).toBeVisible()
   await page.getByTestId(`annotation-color-${'#facc15'.slice(1)}`).click()
@@ -202,7 +201,8 @@ test('deshacer y borrar todo limpian el mapa y el almacenamiento', async ({ page
   await page.getByTestId('annotation-clear').click()
   // sin anotaciones la clave se borra entera, no queda un objeto vacío
   expect(await stored(page)).toBeNull()
-  expect(await inkCentroid(page, INK)).toBeNull()
+  // el almacenamiento es síncrono; el mapa se repinta en el siguiente frame
+  await expect.poll(() => inkCentroid(page, INK)).toBeNull()
 })
 
 test('el rótulo exige texto antes de marcar el punto', async ({ page }) => {
@@ -233,7 +233,6 @@ test('la anotación entra en la imagen exportada', async ({ page }) => {
   await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.5)
   await leaveAnnotationMode(page)
 
-  await page.getByTestId('layers-menu-toggle').click()
   await page.getByTestId('export-open').click()
   await expect(page.getByTestId('export-download')).toBeEnabled({ timeout: 30_000 })
 

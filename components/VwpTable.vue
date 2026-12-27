@@ -46,13 +46,13 @@ const tableRows = computed(() => {
   <p
     v-if="joined === null"
     data-testid="vwp-no-join"
-    class="rounded bg-slate-800 p-3 text-sm text-slate-400"
+    class="rounded-lm-sm bg-lm-surface-muted p-3 text-sm text-lm-text-muted"
   >
     {{ t('charts.vwp.table.noJoin') }}
   </p>
   <table v-else data-testid="vwp-table" class="w-full border-collapse">
     <thead>
-      <tr class="border-b border-slate-700 text-left text-xs text-slate-400">
+      <tr class="border-b border-lm-border text-left text-xs text-lm-text-muted">
         <th class="py-1 pr-2 text-right">{{ t('charts.vwp.table.altHeader', { unit: heightUnit(units, 'ft') }) }}</th>
         <th class="py-1 pr-2 text-right">{{ t('charts.vwp.table.dirHeader') }}</th>
         <th class="py-1 pr-2 text-right">{{ t('charts.vwp.table.speedHeader', { unit: speedUnit(units) }) }}</th>
@@ -65,7 +65,7 @@ const tableRows = computed(() => {
       <tr
         v-for="row in tableRows"
         :key="row.height_ft"
-        class="border-b border-slate-800 font-mono text-xs"
+        class="border-b border-lm-border font-mono text-xs"
       >
         <td class="py-0.5 pr-2 text-right">{{ heightLabel(row.height_ft) }}</td>
         <td class="py-0.5 pr-2 text-right">{{ row.wind_dir_deg }}°</td>

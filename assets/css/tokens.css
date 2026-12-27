@@ -1,0 +1,76 @@
+/*
+ * Tokens LAMULA «Tinta y cielo» — GENERADO desde design/tokens/lamula.tokens.json.
+ * Los colores van como tripletes RGB para que Tailwind admita opacidad (bg-lm-surface/90).
+ * Tema: claro por defecto; `.dark` en <html> activa el oscuro (ver useTheme).
+ */
+:root {
+  --lm-canvas: 246 247 249;
+  --lm-surface: 255 255 255;
+  --lm-surface-muted: 241 243 247;
+  --lm-border: 221 225 232;
+  --lm-text: 20 26 42;
+  --lm-text-muted: 74 82 104;
+  --lm-icon-subtle: 138 145 163;
+  --lm-primary: 20 26 42;
+  --lm-on-primary: 255 255 255;
+  --lm-accent: 61 58 184;
+  --lm-accent-soft: 238 237 252;
+  --lm-on-accent: 255 255 255;
+  --lm-live: 14 122 78;
+  --lm-live-soft: 227 244 234;
+  --lm-live-dot: 22 163 74;
+  --lm-late: 138 83 0;
+  --lm-late-soft: 255 243 214;
+  --lm-late-border: 241 198 107;
+  --lm-late-dot: 217 142 4;
+  --lm-alert: 180 35 24;
+  --lm-alert-soft: 253 236 234;
+  --lm-alert-dot: 217 45 32;
+  --lm-inverse: 20 26 42;
+  --lm-on-inverse: 255 255 255;
+  --lm-scrim: rgb(20 26 42 / 0.35);
+  --lm-shadow-float: 0 4px 16px rgb(20 26 42 / 0.12);
+  --lm-shadow-sheet: 0 -6px 24px rgb(20 26 42 / 0.12);
+  --lm-focus-halo: rgb(255 255 255 / 0.95);
+  --lm-radius-sm: 8px;
+  --lm-radius-md: 12px;
+  --lm-radius-lg: 14px;
+  --lm-radius-xl: 16px;
+  --lm-radius-panel: 18px;
+  --lm-radius-sheet: 22px;
+  --lm-font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --lm-font-brand: 'Space Grotesk', 'Inter Variable', Inter, system-ui, sans-serif;
+  color-scheme: light;
+}
+
+.dark {
+  --lm-canvas: 16 21 31;
+  --lm-surface: 22 28 43;
+  --lm-surface-muted: 35 42 59;
+  --lm-border: 46 54 72;
+  --lm-text: 236 239 245;
+  --lm-text-muted: 163 171 189;
+  --lm-icon-subtle: 107 115 133;
+  --lm-primary: 236 239 245;
+  --lm-on-primary: 20 26 42;
+  --lm-accent: 165 163 245;
+  --lm-accent-soft: 42 40 96;
+  --lm-on-accent: 20 26 42;
+  --lm-live: 74 222 128;
+  --lm-live-soft: 18 50 31;
+  --lm-live-dot: 34 197 94;
+  --lm-late: 245 195 91;
+  --lm-late-soft: 58 42 10;
+  --lm-late-border: 107 78 18;
+  --lm-late-dot: 245 195 91;
+  --lm-alert: 248 113 113;
+  --lm-alert-soft: 59 20 20;
+  --lm-alert-dot: 248 113 113;
+  --lm-inverse: 236 239 245;
+  --lm-on-inverse: 20 26 42;
+  --lm-scrim: rgb(0 0 0 / 0.55);
+  --lm-shadow-float: 0 4px 16px rgb(0 0 0 / 0.45);
+  --lm-shadow-sheet: 0 -6px 24px rgb(0 0 0 / 0.45);
+  --lm-focus-halo: rgb(16 21 31 / 0.9);
+  color-scheme: dark;
+}

@@ -53,7 +53,7 @@ export function radialSpecs(step: number): Radial[] {
 export interface GridLine {
   kind: 'lat' | 'lon'
   value: number
-  /** extremo donde va la etiqueta (borde oeste / sur del recuadro) */
+  /** extremos sobre el borde de la vista: oeste→este o sur→norte */
   from: [number, number]
   to: [number, number]
   label: string
@@ -71,29 +71,50 @@ export function formatLon(v: number): string {
   return `${fmtDeg(v)}°${v < 0 ? 'W' : v > 0 ? 'E' : ''}`
 }
 
+/** Longitud equivalente en [-180, 180): la vista puede cruzar el antimeridiano. */
+function wrapLon(v: number): number {
+  return ((((v + 180) % 360) + 360) % 360) - 180
+}
+
+/** Pasos a los que se engrosa la retícula al alejarse. */
+const COARSE_GRID_STEPS = [1, 2, 5, 10, 15, 30, 45, 90] as const
+/** Con menos separación las líneas y sus etiquetas ya no se leen. */
+export const MIN_GRID_SPACING_PX = 48
+const M_PER_DEG_3857 = 111_319.49
+
 /**
- * Retícula cada `step` grados dentro del recuadro que circunscribe el alcance
- * del radar (±range en latitud; en longitud escalado por cos(lat)). Las líneas
- * son rectas en Web Mercator (paralelos y meridianos), así que dos puntos bastan.
+ * Paso que se dibuja de verdad: el elegido, o el siguiente que deje las
+ * líneas legibles a esta resolución (m/px de Web Mercator). La retícula cubre
+ * toda la vista, así que sin esto alejar el mapa dibujaría cientos de líneas.
  */
-export function gridLines(lat: number, lon: number, maxRangeM: number, step: number): GridLine[] {
-  if (!(step > 0) || !(maxRangeM > 0)) return []
-  const dLat = maxRangeM / 111_320
-  const dLon = dLat / Math.max(Math.cos((lat * Math.PI) / 180), 0.01)
-  const south = Math.max(lat - dLat, -85)
-  const north = Math.min(lat + dLat, 85)
-  const west = lon - dLon
-  const east = lon + dLon
+export function effectiveGridStep(step: number, resolution: number): number {
+  const fits = (s: number) => (s * M_PER_DEG_3857) / resolution >= MIN_GRID_SPACING_PX
+  if (fits(step)) return step
+  return COARSE_GRID_STEPS.find(s => s > step && fits(s)) ?? 90
+}
+
+/** Recuadro geográfico en grados: [oeste, sur, este, norte]. */
+export type GeoExtent = [number, number, number, number]
+
+/**
+ * Retícula cada `step` grados que cubre `extent` (la vista visible). Las
+ * líneas son rectas en Web Mercator (paralelos y meridianos), así que dos
+ * puntos bastan.
+ */
+export function gridLines(extent: GeoExtent, step: number): GridLine[] {
+  const [west, rawSouth, east, rawNorth] = extent
+  const south = Math.max(rawSouth, -85)
+  const north = Math.min(rawNorth, 85)
+  if (!(step > 0) || !(east > west) || !(north > south)) return []
   const out: GridLine[] = []
-  // `+ 0` normaliza -0; round evita 24.999999 por acumulación
-  const snap = (v: number) => Math.round(v / step) * step + 0
-  for (let v = Math.ceil(south / step) * step; v <= north + 1e-9; v += step) {
-    const value = snap(v)
+  // multiplicar el índice (y no acumular) evita 24.999999; `+ 0` normaliza -0
+  for (let k = Math.ceil(south / step); k * step <= north; k++) {
+    const value = k * step + 0
     out.push({ kind: 'lat', value, from: [west, value], to: [east, value], label: formatLat(value) })
   }
-  for (let v = Math.ceil(west / step) * step; v <= east + 1e-9; v += step) {
-    const value = snap(v)
-    out.push({ kind: 'lon', value, from: [value, south], to: [value, north], label: formatLon(value) })
+  for (let k = Math.ceil(west / step); k * step <= east; k++) {
+    const value = k * step + 0
+    out.push({ kind: 'lon', value, from: [value, south], to: [value, north], label: formatLon(wrapLon(value)) })
   }
   return out
 }

@@ -1,8 +1,17 @@
+/* Tokens D62 primero: las utilidades lm-* leen estas variables. */
+@import './tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  html {
+    font-family: theme('fontFamily.sans');
+    background-color: rgb(var(--lm-canvas));
+    color: rgb(var(--lm-text));
+  }
+
   /*
    * Indicador de foco global (F5 / accesibilidad, WCAG 2.4.7).
    *
@@ -14,13 +23,14 @@
    * `:focus-visible` y no `:focus`: el anillo aparece con teclado y no al
    * hacer clic, que es la heurística del propio navegador.
    *
-   * El doble trazo (outline teal + box-shadow slate casi opaco) existe porque
+   * El doble trazo (outline acento + halo del color de superficie) existe porque
    * los controles flotan SOBRE el mapa: el fondo bajo un botón es imagen
    * arbitraria, así que un solo color no garantiza los 3:1 de 1.4.11. El halo
-   * oscuro le da al teal un fondo conocido pase lo que pase debajo.
+   * (blanco en claro, noche en oscuro — tokens D62) le da al acento un fondo
+   * conocido pase lo que pase debajo.
    */
   :focus-visible {
-    outline: 2px solid #5eead4;
+    outline: 2px solid rgb(var(--lm-accent));
     outline-offset: 2px;
     /*
      * `!important` deliberado, no pereza: doce controles focusables llevan una
@@ -30,7 +40,7 @@
      * que lo necesitan. La sombra decorativa se pierde solo mientras el
      * elemento tiene el foco por teclado.
      */
-    box-shadow: 0 0 0 4px rgb(15 23 42 / 0.9) !important;
+    box-shadow: 0 0 0 4px var(--lm-focus-halo) !important;
   }
 
   /* El viewport del mapa es un contenedor grande: el halo exterior se sale de
@@ -39,6 +49,6 @@
   [data-testid='radar-map']:focus-visible,
   [data-testid='mosaic-map']:focus-visible {
     outline-offset: -3px;
-    box-shadow: inset 0 0 0 5px rgb(15 23 42 / 0.9) !important;
+    box-shadow: inset 0 0 0 5px var(--lm-focus-halo) !important;
   }
 }

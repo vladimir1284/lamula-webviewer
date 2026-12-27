@@ -23,6 +23,23 @@ describe('TimelineMenu', () => {
     expect(wrapper.emitted('setPref')?.at(-1)).toEqual([{ animationFrames: 24 }])
   })
 
+  it('el seguimiento en vivo refleja la prop y emite su cambio (D62)', async () => {
+    // El toggle se mudó acá desde la barra de tiempo: «EN VIVO» junto a un
+    // dato de hace 10 h era lo que D62 vino a quitar de la vista principal.
+    const wrapper = mount(TimelineMenu, { props: { animationFrames: 12, speed: 1, liveRefresh: true } })
+    wrapper.get('dialog').element.setAttribute('open', '')
+    const checkbox = wrapper.get('[data-testid="live-refresh-toggle"] input')
+    expect((checkbox.element as HTMLInputElement).checked).toBe(true)
+    await checkbox.setValue(false)
+    expect(wrapper.emitted('set-live-refresh')?.at(-1)).toEqual([false])
+  })
+
+  it('con hideLive no se ofrece el seguimiento en vivo', () => {
+    const wrapper = mount(TimelineMenu, { props: { animationFrames: 12, hideLive: true } })
+    wrapper.get('dialog').element.setAttribute('open', '')
+    expect(wrapper.find('[data-testid="live-refresh-toggle"]').exists()).toBe(false)
+  })
+
   it('expone open()', () => {
     const wrapper = mount(TimelineMenu, { props: { animationFrames: 12, speed: 1 } })
     expect(typeof (wrapper.vm as { open?: unknown }).open).toBe('function')

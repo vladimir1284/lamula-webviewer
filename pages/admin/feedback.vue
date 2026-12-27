@@ -89,20 +89,20 @@ async function onSendReply(id: string) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-950 text-slate-100 p-6">
+  <div class="min-h-screen bg-lm-canvas text-lm-text p-6">
     <div class="mx-auto max-w-6xl space-y-6">
-      <header class="flex items-center justify-between border-b border-slate-800 pb-4">
+      <header class="flex items-center justify-between border-b border-lm-border pb-4">
         <div>
-          <h1 class="text-xl font-bold text-teal-400">
+          <h1 class="text-xl font-bold text-lm-accent">
             {{ t('admin.feedback.title') }}
           </h1>
-          <p class="text-xs text-slate-400">
+          <p class="text-xs text-lm-text-muted">
             {{ t('admin.feedback.subtitle') }}
           </p>
         </div>
         <button
           type="button"
-          class="rounded border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+          class="rounded-lm-sm border border-lm-border bg-lm-surface px-3 py-1.5 text-xs text-lm-text hover:bg-lm-surface-muted"
           @click="loadFeedback"
         >
           🔄 {{ t('admin.feedback.refresh') }}
@@ -110,39 +110,39 @@ async function onSendReply(id: string) {
       </header>
 
       <!-- Filtros -->
-      <div class="flex gap-4 bg-slate-900 p-4 rounded-lg border border-slate-800 text-xs">
+      <div class="flex gap-4 bg-lm-surface p-4 rounded-lm-md border border-lm-border text-xs">
         <label class="block">
-          <span class="block text-slate-400 mb-1">{{ t('admin.feedback.filters.statusLabel') }}</span>
-          <select v-model="selectedStatus" class="rounded bg-slate-800 border border-slate-700 p-1.5 text-slate-100" @change="loadFeedback">
+          <span class="block text-lm-text-muted mb-1">{{ t('admin.feedback.filters.statusLabel') }}</span>
+          <select v-model="selectedStatus" class="rounded-lm-sm bg-lm-surface-muted border border-lm-border p-1.5 text-lm-text" @change="loadFeedback">
             <option value="">{{ t('admin.feedback.filters.allStatuses') }}</option>
             <option v-for="s in FEEDBACK_STATUSES" :key="s" :value="s">{{ t(`admin.statuses.${s}`) }}</option>
           </select>
         </label>
 
         <label class="block">
-          <span class="block text-slate-400 mb-1">{{ t('admin.feedback.filters.roleLabel') }}</span>
-          <select v-model="selectedRole" class="rounded bg-slate-800 border border-slate-700 p-1.5 text-slate-100" @change="loadFeedback">
+          <span class="block text-lm-text-muted mb-1">{{ t('admin.feedback.filters.roleLabel') }}</span>
+          <select v-model="selectedRole" class="rounded-lm-sm bg-lm-surface-muted border border-lm-border p-1.5 text-lm-text" @change="loadFeedback">
             <option value="">{{ t('admin.feedback.filters.allRoles') }}</option>
             <option v-for="r in FEEDBACK_ROLES" :key="r" :value="r">{{ t(`feedback.roles.${r}`) }}</option>
           </select>
         </label>
 
         <label class="block">
-          <span class="block text-slate-400 mb-1">{{ t('admin.feedback.filters.appLabel') }}</span>
-          <select v-model="selectedApp" class="rounded bg-slate-800 border border-slate-700 p-1.5 text-slate-100" @change="loadFeedback">
+          <span class="block text-lm-text-muted mb-1">{{ t('admin.feedback.filters.appLabel') }}</span>
+          <select v-model="selectedApp" class="rounded-lm-sm bg-lm-surface-muted border border-lm-border p-1.5 text-lm-text" @change="loadFeedback">
             <option value="">{{ t('admin.feedback.filters.allApps') }}</option>
             <option v-for="a in FEEDBACK_APPS" :key="a" :value="a">{{ t(`admin.apps.${a}`) }}</option>
           </select>
         </label>
       </div>
 
-      <p v-if="loading" class="text-xs text-slate-400 py-6 text-center">
+      <p v-if="loading" class="text-xs text-lm-text-muted py-6 text-center">
         {{ t('admin.feedback.loading') }}
       </p>
-      <p v-else-if="error" class="text-xs text-red-400 py-6 text-center">
+      <p v-else-if="error" class="text-xs text-lm-alert py-6 text-center">
         {{ error }}
       </p>
-      <p v-else-if="items.length === 0" class="text-xs text-slate-400 py-6 text-center">
+      <p v-else-if="items.length === 0" class="text-xs text-lm-text-muted py-6 text-center">
         {{ t('admin.feedback.empty') }}
       </p>
 
@@ -151,21 +151,21 @@ async function onSendReply(id: string) {
         <div
           v-for="item in items"
           :key="item.id"
-          class="rounded-xl border border-slate-800 bg-slate-900 p-5 space-y-3"
+          class="rounded-xl border border-lm-border bg-lm-surface p-5 space-y-3"
         >
-          <div class="flex items-start justify-between text-xs border-b border-slate-800/80 pb-3">
+          <div class="flex items-start justify-between text-xs border-b border-lm-border/80 pb-3">
             <div class="space-y-1">
               <div class="flex items-center gap-2">
-                <span class="font-bold text-teal-300 text-sm capitalize">{{ t(`feedback.roles.${item.user.role}`) }}</span>
-                <span v-if="item.user.roleOther" class="text-slate-400">({{ item.user.roleOther }})</span>
-                <span class="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-slate-300 uppercase">{{ t(`feedback.kinds.${item.kind}`) }}</span>
+                <span class="font-bold text-lm-accent text-sm capitalize">{{ t(`feedback.roles.${item.user.role}`) }}</span>
+                <span v-if="item.user.roleOther" class="text-lm-text-muted">({{ item.user.roleOther }})</span>
+                <span class="rounded-lm-sm bg-lm-surface-muted px-2 py-0.5 font-mono text-[10px] text-lm-text uppercase">{{ t(`feedback.kinds.${item.kind}`) }}</span>
                 <span
-                  class="rounded px-2 py-0.5 font-mono text-[10px] uppercase"
-                  :class="item.app === 'process' ? 'bg-indigo-900/60 text-indigo-200' : 'bg-slate-800 text-slate-400'"
+                  class="rounded-lm-sm px-2 py-0.5 font-mono text-[10px] uppercase"
+                  :class="item.app === 'process' ? 'bg-lm-accent-soft text-lm-accent' : 'bg-lm-surface-muted text-lm-text-muted'"
                 >{{ item.app }}</span>
-                <span v-if="item.rating" class="text-amber-400">★ {{ item.rating }}/5</span>
+                <span v-if="item.rating" class="text-lm-late">★ {{ item.rating }}/5</span>
               </div>
-              <div class="text-slate-400 text-[11px]">
+              <div class="text-lm-text-muted text-[11px]">
                 <span v-if="item.user.displayName">{{ item.user.displayName }} · </span>
                 <span v-if="item.user.email">{{ item.user.email }} · </span>
                 <span v-if="item.user.organization">{{ item.user.organization }} · </span>
@@ -174,10 +174,10 @@ async function onSendReply(id: string) {
             </div>
 
             <div class="flex items-center gap-3">
-              <span class="text-slate-400 text-[11px]">{{ item.createdAt.slice(0, 16).replace('T', ' ') }}</span>
+              <span class="text-lm-text-muted text-[11px]">{{ item.createdAt.slice(0, 16).replace('T', ' ') }}</span>
               <select
                 :value="item.status"
-                class="rounded bg-slate-800 border border-slate-700 p-1 text-xs text-slate-200"
+                class="rounded-lm-sm bg-lm-surface-muted border border-lm-border p-1 text-xs text-lm-text"
                 @change="onUpdateStatus(item.id, ($event.target as HTMLSelectElement).value as FeedbackStatus)"
               >
                 <option v-for="s in FEEDBACK_STATUSES" :key="s" :value="s">{{ t(`admin.statuses.${s}`) }}</option>
@@ -186,30 +186,30 @@ async function onSendReply(id: string) {
           </div>
 
           <!-- Mensaje principal -->
-          <p class="text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">
+          <p class="text-sm text-lm-text whitespace-pre-wrap leading-relaxed">
             {{ item.message }}
           </p>
 
           <!-- Contexto capturado -->
-          <details v-if="item.context && Object.keys(item.context).length > 0" class="text-xs text-slate-400">
-            <summary class="cursor-pointer hover:text-slate-300">
+          <details v-if="item.context && Object.keys(item.context).length > 0" class="text-xs text-lm-text-muted">
+            <summary class="cursor-pointer hover:text-lm-text">
               {{ t('admin.feedback.contextSummary') }}
             </summary>
-            <pre class="mt-2 rounded bg-slate-950 p-2 font-mono text-[10px] text-slate-400 overflow-x-auto">{{ JSON.stringify(item.context, null, 2) }}</pre>
+            <pre class="mt-2 rounded-lm-sm bg-lm-canvas p-2 font-mono text-[10px] text-lm-text-muted overflow-x-auto">{{ JSON.stringify(item.context, null, 2) }}</pre>
           </details>
 
           <!-- Respuestas existentes -->
-          <div v-if="item.replies.length > 0" class="border-t border-slate-800 pt-3 space-y-2">
+          <div v-if="item.replies.length > 0" class="border-t border-lm-border pt-3 space-y-2">
             <div
               v-for="r in item.replies"
               :key="r.id"
-              class="rounded bg-slate-950 p-3 text-xs border-l-2 border-teal-500"
+              class="rounded-lm-sm bg-lm-canvas p-3 text-xs border-l-2 border-lm-accent"
             >
-              <div class="flex justify-between font-bold text-teal-400 mb-1">
+              <div class="flex justify-between font-bold text-lm-accent mb-1">
                 <span>{{ r.author }}</span>
-                <span class="text-[10px] text-slate-400">{{ r.createdAt.slice(0, 16).replace('T', ' ') }} {{ r.readAt ? t('admin.feedback.read') : t('admin.feedback.pending') }}</span>
+                <span class="text-[10px] text-lm-text-muted">{{ r.createdAt.slice(0, 16).replace('T', ' ') }} {{ r.readAt ? t('admin.feedback.read') : t('admin.feedback.pending') }}</span>
               </div>
-              <p class="text-slate-300 whitespace-pre-wrap">
+              <p class="text-lm-text whitespace-pre-wrap">
                 {{ r.body }}
               </p>
             </div>
@@ -220,7 +220,7 @@ async function onSendReply(id: string) {
             <button
               v-if="replyingId !== item.id"
               type="button"
-              class="text-xs text-teal-400 font-semibold hover:underline"
+              class="text-xs text-lm-accent font-semibold hover:underline"
               @click="replyingId = item.id; replyText = ''"
             >
               💬 {{ t('admin.feedback.replyButton') }}
@@ -230,13 +230,13 @@ async function onSendReply(id: string) {
               <textarea
                 v-model="replyText"
                 rows="2"
-                class="w-full rounded border border-slate-700 bg-slate-800 p-2 text-xs text-slate-100 placeholder-slate-400 focus:border-teal-400"
+                class="w-full rounded-lm-sm border border-lm-border bg-lm-surface-muted p-2 text-xs text-lm-text placeholder-lm-text-muted focus:border-lm-accent"
                 :placeholder="t('admin.feedback.replyPlaceholder')"
               />
               <div class="flex justify-end gap-2">
                 <button
                   type="button"
-                  class="px-3 py-1 text-xs text-slate-400 hover:text-slate-200"
+                  class="px-3 py-1 text-xs text-lm-text-muted hover:text-lm-text"
                   @click="replyingId = null"
                 >
                   {{ t('admin.feedback.cancel') }}
@@ -244,7 +244,7 @@ async function onSendReply(id: string) {
                 <button
                   type="button"
                   :disabled="!replyText.trim() || submittingReply"
-                  class="rounded bg-teal-600 px-3 py-1 text-xs font-bold text-slate-950 hover:bg-teal-500 disabled:opacity-50"
+                  class="rounded-lm-sm bg-lm-accent px-3 py-1 text-xs font-bold text-lm-on-accent hover:brightness-110 disabled:opacity-50"
                   @click="onSendReply(item.id)"
                 >
                   {{ t('admin.feedback.sendReply') }}

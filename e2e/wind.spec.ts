@@ -75,7 +75,7 @@ test('deep link ?layers=wind: toggle marcado, ciclo GFS visible y partículas pi
 
   // D36: layer-toggle-wind/wind-info se mudaron al menú de capas
   await page.locator('[data-testid=layers-menu-toggle]').click()
-  await expect(page.locator('[data-testid=layer-toggle-wind]')).toBeChecked()
+  await expect(page.locator('[data-testid=layer-toggle-wind]')).toHaveAttribute('aria-pressed', 'true')
   const cycleH = joined.wind.cycle_time.slice(11, 13)
   const fff = String(joined.wind.forecast_hour).padStart(3, '0')
   await expect(page.locator('[data-testid=wind-info]'))

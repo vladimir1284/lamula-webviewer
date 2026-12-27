@@ -35,7 +35,9 @@ export default defineNuxtConfig({
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'theme-color', content: '#0f172a' },
+        // D62: barra del navegador con el color de superficie de cada tema
+        { name: 'theme-color', content: '#FFFFFF', media: '(prefers-color-scheme: light)' },
+        { name: 'theme-color', content: '#161C2B', media: '(prefers-color-scheme: dark)' },
 
         // og:image/twitter:image van en app.vue: necesitan URL absoluta
         // (baseUrl de arranque) y alt traducido.
@@ -50,6 +52,16 @@ export default defineNuxtConfig({
         { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
         { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
         { rel: 'manifest', href: '/site.webmanifest' },
+      ],
+      // D62: pone `.dark` en <html> antes de hidratar (sin parpadeo). Ver
+      // composables/useTheme.ts — el texto del script vive allí junto al
+      // algoritmo que replica; se copia literal para no importar código de
+      // la app en la config.
+      script: [
+        {
+          tagPosition: 'head',
+          innerHTML: `(function(){try{var p=localStorage.getItem('lamula:theme');var d=p==='dark'||(p!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){}})()`,
+        },
       ],
     },
   },
@@ -76,6 +88,17 @@ export default defineNuxtConfig({
       },
     },
   },
+
+  // D62: Inter autoalojada (sin petición a Google Fonts). Los tokens y la
+  // capa base entran por assets/css/tailwind.css.
+  css: ['@fontsource-variable/inter'],
+
+  // Las primitivas del sistema de diseño viven en components/ui/ (D62) y se
+  // usan como <LmSheet>, no como <UiLmSheet>: sin esto Nuxt antepone el
+  // nombre de la carpeta. Todos los componentes del repo son de primer nivel
+  // y tienen nombre único, así que apagar el prefijo no crea colisiones —
+  // y el prefijo `Lm` ya cumple esa función mejor que la ruta.
+  components: [{ path: '~/components', pathPrefix: false }],
 
   modules: [
     '@nuxt/eslint',
@@ -129,6 +152,10 @@ export default defineNuxtConfig({
       alwaysRedirect: false,
     },
   },
+
+  // STAGING_SPA=1 SOLO para el preview de Cloudflare Pages, que no tiene
+  // Nitro detrás (deploy/staging-worker/README.md). Producción es siempre SSR.
+  ssr: process.env.STAGING_SPA !== '1',
 
   // Server Node normal en el Swarm (Cloudflare pasa a ser solo DNS/CDN
   // delante, orange-cloud) — Postgres directo por red interna, sin

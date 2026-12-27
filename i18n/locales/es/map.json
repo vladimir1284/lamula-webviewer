@@ -4,6 +4,57 @@
     "rangeFoldedLegend": "RF — range folded",
     "dayPickerAriaLabel": "Día (UTC)",
     "ariaLabel": "Mapa de radar. Flechas para desplazar, + y − para acercar.",
-    "ariaRoleDescription": "mapa interactivo"
+    "ariaRoleDescription": "mapa interactivo",
+    "intensity": {
+      "veryLight": "Muy ligera",
+      "light": "Ligera",
+      "moderate": "Moderada",
+      "strong": "Fuerte",
+      "veryStrong": "Muy fuerte",
+      "hail": "Posible granizo"
+    },
+    "point": {
+      "title": "Punto del mapa",
+      "rangeFolded": "Ambigüedad de rango",
+      "noData": "Sin dato en este punto",
+      "fromRadar": "{km} km al {dir} del radar",
+      "sweep": "Barrido",
+      "elevation": "Elevación",
+      "vcp": "Modo VCP",
+      "animateHere": "Animar esta zona",
+      "share": "Compartir"
+    },
+    "compass": {
+      "n": "N",
+      "ne": "NE",
+      "e": "E",
+      "se": "SE",
+      "s": "S",
+      "sw": "SO",
+      "w": "O",
+      "nw": "NO"
+    },
+    "nearby": {
+      "title": "Radar más cercano a tu ubicación: {site}",
+      "change": "Cambiar"
+    },
+    "legend": {
+      "hide": "Ocultar la paleta",
+      "show": "Mostrar la paleta"
+    },
+    "toolbar": {
+      "share": "Compartir",
+      "export": "Exportar imagen",
+      "annotations": "Anotar el mapa",
+      "themeDark": "Tema oscuro",
+      "themeLight": "Tema claro",
+      "more": "Más",
+      "prefs": "Unidades, hora y preferencias",
+      "alerts": "Avisos push",
+      "feedback": "Dejar opinión / Sugerencia",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "myLocation": "Mi ubicación"
+    }
   }
 }

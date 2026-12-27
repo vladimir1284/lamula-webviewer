@@ -2,8 +2,8 @@
   "chip": {
     "noPaletteShort": "sin paleta",
     "mosaicLink": "mosaico",
-    "detailsCollapse": "Ocultar paleta y detalles",
-    "detailsExpand": "Mostrar paleta y detalles",
+    "detailsCollapse": "Ocultar detalles",
+    "detailsExpand": "Mostrar detalles",
     "radarLabel": "Radar",
     "productLabel": "Producto",
     "radarsUnavailable": "Base de datos no disponible: {detail}",
@@ -13,6 +13,18 @@
     "vcpHelpAriaLabel": "Qué es este VCP",
     "elevLabel": "Elev",
     "cursorValueLabel": "Valor bajo cursor",
-    "latLonLabel": "Lat/lon"
+    "latLonLabel": "Lat/lon",
+    "picker": {
+      "title": "Cambiar radar",
+      "searchLabel": "Buscar radar",
+      "searchPlaceholder": "Código del radar (ej. HGX)",
+      "recent": "Recientes",
+      "viewing": "Viendo ahora",
+      "mosaics": "Mosaicos",
+      "combined": "{n} radar combinado | {n} radares combinados",
+      "allRadars": "Todos los radares · {n}",
+      "late": "Retrasado · {n} h"
+    },
+    "underCursor": "Bajo el cursor"
   }
 }
