@@ -26,7 +26,7 @@ import { formatHhmm, zoneLabel } from '../utils/time-display'
 import type { Gap } from '../utils/timeline/gaps'
 import type { UnitsPref } from '../utils/units'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const props = withDefaults(defineProps<{
   times: string[]
@@ -78,7 +78,7 @@ const zone = computed(() => props.current ? zoneLabel(props.current, props.clock
 /** Fecha del barrido, en el renglón pequeño. */
 const dateLabel = computed(() => {
   if (!props.current) return ''
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale.value, {
     day: 'numeric',
     month: 'short',
     timeZone: props.clock === 'utc' ? 'UTC' : undefined,
@@ -92,9 +92,6 @@ const windowMinutes = computed(() => {
   if (!first || !last) return 0
   return Math.round((naiveUtcToEpochMs(last) - naiveUtcToEpochMs(first)) / 60_000)
 })
-
-const lastTime = computed(() => props.times.at(-1) ?? null)
-const atLast = computed(() => !!props.current && props.current === lastTime.value)
 
 /** Las cuatro palabras de la leyenda, repartidas a lo ancho de la barra. */
 const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
@@ -146,7 +143,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
       :aria-label="t('timeline.hide')"
       :aria-expanded="true"
       aria-controls="timeline"
-      class="absolute left-1/2 top-0 flex h-6 w-20 -translate-x-1/2 items-center justify-center md:hidden [@media(max-height:420px)]:hidden"
+      class="absolute left-1/2 top-0 flex h-6 w-20 -translate-x-1/2 items-start justify-center pt-0.5 md:hidden [@media(max-height:420px)]:hidden"
       @click="emit('toggle-collapsed')"
     >
       <span class="h-1 w-9 rounded-full bg-lm-border" />
@@ -198,13 +195,15 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
            sitio, así que el bloque se encoge (`md:flex-none`). -->
       <div class="min-w-0 flex-1 md:flex-none">
         <!-- La hora y su zona NO se truncan: «23:09 GM…» es peor que no
-             decir la zona. Lo que cede es la fecha. -->
+             decir la zona. En móvil la zona baja al renglón de la fecha:
+             al lado de la hora no cabe, envolvía a un tercer renglón y
+             empujaba la hora debajo del asa. -->
         <p class="flex flex-wrap items-baseline gap-x-1.5 leading-none">
           <span class="text-lm-time leading-none tabular-nums text-lm-text">{{ timeLabel }}</span>
-          <span class="whitespace-nowrap text-lm-body-sm leading-none text-lm-text-muted">{{ zone }}</span>
+          <span class="hidden whitespace-nowrap text-lm-body-sm leading-none text-lm-text-muted md:inline [@media(max-height:420px)]:inline">{{ zone }}</span>
         </p>
         <p class="truncate text-lm-caption leading-tight text-lm-text-muted md:hidden [@media(max-height:420px)]:hidden">
-          {{ dateLabel }} · {{ atLast ? t('timeline.lastSweep') : t('timeline.pastSweep') }}
+          {{ zone }} · {{ dateLabel }}
         </p>
       </div>
 

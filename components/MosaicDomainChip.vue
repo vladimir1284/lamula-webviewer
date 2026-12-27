@@ -184,7 +184,7 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
         v-if="singleRadarPath"
         :to="singleRadarPath"
         data-testid="mosaic-exit-link"
-        class="inline-flex min-h-lm-touch items-center rounded-full px-2 text-lm-body-sm font-medium text-lm-accent underline-offset-2 hover:underline"
+        class="inline-flex min-h-lm-touch items-center rounded-full border border-lm-border bg-lm-surface px-3 text-lm-body-sm font-medium text-lm-accent underline-offset-2 shadow-lm-float hover:underline md:border-0 md:bg-transparent md:px-2 md:shadow-none"
         :class="{ 'md:!hidden': collapsed }"
       >
         {{ t('mosaic.singleRadarLink') }}
@@ -252,17 +252,20 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       <dl
         v-else-if="raster"
         data-testid="mosaic-raster-meta"
-        class="w-full space-y-2 rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm shadow-lm-float md:border-0 md:border-t md:border-lm-border md:p-0 md:pt-3 md:shadow-none"
+        class="w-full space-y-2 rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm shadow-lm-float md:rounded-none md:border-0 md:p-0 md:shadow-none"
       >
-        <p class="hidden text-lm-caption uppercase tracking-wide text-lm-text-muted md:block">
-          {{ t('chip.underCursor') }}
-        </p>
-        <div class="flex items-baseline justify-between gap-3">
-          <dt class="shrink-0 text-lm-text-muted md:hidden">{{ t('mosaic.cursorValueLabel') }}</dt>
-          <dd data-testid="mosaic-cursor-value" class="font-mono md:text-lm-title">{{ cursorLabel ?? '—' }}</dd>
-          <dd data-testid="mosaic-cursor-latlon" class="truncate font-mono text-lm-caption text-lm-text-muted">
-            {{ cursorLatLonLabel ?? '—' }}
-          </dd>
+        <!-- en escritorio, una ficha más: mismo fondo que las de abajo -->
+        <div class="md:rounded-lm-md md:bg-lm-surface-muted md:px-3 md:py-2">
+          <p class="hidden text-lm-caption uppercase tracking-wide text-lm-text-muted md:block">
+            {{ t('chip.underCursor') }}
+          </p>
+          <div class="flex items-baseline justify-between gap-3">
+            <dt class="shrink-0 text-lm-text-muted md:hidden">{{ t('mosaic.cursorValueLabel') }}</dt>
+            <dd data-testid="mosaic-cursor-value" class="font-mono md:text-lm-title">{{ cursorLabel ?? '—' }}</dd>
+            <dd data-testid="mosaic-cursor-latlon" class="truncate font-mono text-lm-caption text-lm-text-muted">
+              {{ cursorLatLonLabel ?? '—' }}
+            </dd>
+          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2">

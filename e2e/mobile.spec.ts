@@ -481,6 +481,29 @@ test.describe('banda inferior en escritorio', () => {
     expect(Math.round(timeline.y + timeline.height)).toBe(Math.round(legend.y + legend.height))
   })
 
+  test('el panel izquierdo y la barra de la derecha comparten borde superior', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    const top = (id: string) => page.getByTestId(id).evaluate(
+      el => el.closest('div.pointer-events-auto')!.getBoundingClientRect().top,
+    )
+    expect(await top('radar-chip-toggle')).toBe(await top('layers-menu-toggle'))
+  })
+
+  test('las horas intermedias de la pista no se pisan entre sí ni con los extremos', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    const marks = page.getByTestId('timeline-mark')
+    await expect(marks.first()).toBeVisible()
+    const rects = await marks.first().evaluate(el =>
+      [...el.parentElement!.children].map((c) => {
+        const r = c.getBoundingClientRect()
+        return { left: r.left, right: r.right }
+      }).sort((a, b) => a.left - b.left),
+    )
+    for (let i = 1; i < rects.length; i++) {
+      expect(rects[i]!.left).toBeGreaterThan(rects[i - 1]!.right)
+    }
+  })
+
   test('«ocultar paleta y detalles» esconde TAMBIÉN la paleta', async ({ page }) => {
     // El botón decía «paleta» y solo escondía el detalle: la tarjeta de
     // leyenda es hermana del chip, no hija, y nadie le pasaba el estado.

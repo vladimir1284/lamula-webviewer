@@ -9,13 +9,14 @@
 // extremos rotulados y una burbuja que sigue al tirador mientras se arrastra
 // o se reproduce. El objetivo táctil sigue midiendo 44 px de alto aunque la
 // línea mida 4.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { naiveUtcToEpochMs } from '#shared/contract'
 import type { ClockPref } from '../utils/time-display'
 import { formatFull, formatHhmm } from '../utils/time-display'
 import type { Gap } from '../utils/timeline/gaps'
+import { pickTimeMarks } from '../utils/timeline/marks'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const props = withDefaults(defineProps<{
   times: string[]
@@ -78,12 +79,18 @@ const gapBands = computed(() =>
 // SIEMPRE se emite en pointerup, aunque el throttle lo hubiera saltado.
 const trackEl = ref<HTMLElement | null>(null)
 const trackWidth = ref(0)
+const startEl = ref<HTMLElement | null>(null)
+const endEl = ref<HTMLElement | null>(null)
+const startWidth = ref(0)
+const endWidth = ref(0)
 let observer: ResizeObserver | null = null
 
 function measure() {
   const track = trackEl.value
   if (!track) return
   trackWidth.value = track.getBoundingClientRect().width
+  startWidth.value = startEl.value?.getBoundingClientRect().width ?? 0
+  endWidth.value = endEl.value?.getBoundingClientRect().width ?? 0
 }
 
 onMounted(() => {
@@ -226,6 +233,31 @@ function onPointerUp() {
 const lastTime = computed(() => props.times.at(-1) ?? null)
 const startLabel = computed(() => props.times[0] ? formatHhmm(props.times[0], props.clock) : '')
 const atLast = computed(() => !!props.current && props.current === lastTime.value)
+
+/** Horas intermedias: tantas como quepan entre los rótulos de los extremos. */
+const marks = computed(() => {
+  if (!range.value) return []
+  const { start, end } = range.value
+  return pickTimeMarks({
+    startMs: start,
+    endMs: end,
+    widthPx: trackWidth.value,
+    insetPx: TRACK_INSET_PX,
+    leftPx: TRACK_INSET_PX + startWidth.value,
+    rightPx: TRACK_INSET_PX + endWidth.value,
+    offsetMs: props.clock === 'utc' ? 0 : -new Date(start).getTimezoneOffset() * 60_000,
+  }).map((ms) => {
+    const iso = new Date(ms).toISOString().slice(0, 19)
+    return { iso, left: at(pct(iso)), label: formatHhmm(iso, props.clock) }
+  })
+})
+
+// El rótulo derecho cambia de ancho («Ahora» / «Ir a ahora», idioma) sin que
+// cambie el de la pista, así que el ResizeObserver no se entera.
+watch([atLast, locale, startLabel], async () => {
+  await nextTick()
+  measure()
+})
 </script>
 
 <template>
@@ -261,6 +293,15 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
         data-testid="timeline-gap"
         class="pointer-events-none absolute top-1/2 h-1 -translate-y-1/2 bg-[repeating-linear-gradient(45deg,rgb(var(--lm-late-dot))_0_3px,transparent_3px_6px)]"
         :style="{ left: at(band.left), width: span(band.width) }"
+      />
+
+      <!-- rayita de cada hora intermedia, encima de su etiqueta -->
+      <span
+        v-for="mark in marks"
+        :key="mark.iso"
+        aria-hidden="true"
+        class="pointer-events-none absolute top-1/2 mt-1 hidden h-1.5 w-px bg-lm-icon-subtle md:block"
+        :style="{ left: mark.left }"
       />
 
       <!-- objetivos de click invisibles, uno por vol_time -->
@@ -317,8 +358,16 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
          Solo en `md:`: en móvil esta fila costaba 20 px de los 174 de la
          hoja, y lo que dice ya está arriba — la hora grande es el barrido
          mostrado y «Ir a ahora» vive en la fila de controles. -->
-    <div class="hidden items-center justify-between px-3 text-lm-caption leading-none text-lm-text-muted md:flex">
-      <span class="tabular-nums">{{ startLabel }}</span>
+    <div class="relative hidden items-center justify-between px-3 text-lm-caption leading-none text-lm-text-muted md:flex">
+      <span ref="startEl" class="tabular-nums">{{ startLabel }}</span>
+      <span
+        v-for="mark in marks"
+        :key="mark.iso"
+        data-testid="timeline-mark"
+        class="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 tabular-nums"
+        :style="{ left: mark.left }"
+      >{{ mark.label }}</span>
+      <span ref="endEl" class="inline-flex">
       <button
         v-if="!hideLive && lastTime && !atLast"
         type="button"
@@ -330,6 +379,7 @@ const atLast = computed(() => !!props.current && props.current === lastTime.valu
         {{ t('timeline.goToNow') }}
       </button>
       <span v-else class="font-semibold text-lm-accent">{{ t('timeline.now') }}</span>
+      </span>
     </div>
   </div>
 </template>

@@ -103,7 +103,7 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       <span class="text-[16px] text-lm-text">
         <strong class="font-brand font-bold">LAMULA</strong> WebViewer
       </span>
-      <FreshnessBadge v-if="radar" :last-seen-at="radar.last_seen_at" testid="freshness-badge-desktop" class="ml-0 shrink-0" />
+      <FreshnessBadge v-if="radar" :last-seen-at="radar.last_seen_at" testid="freshness-badge-desktop" compact class="shrink-0" />
     </div>
     <!-- Pastilla: icono, qué radar y qué producto, y el chevron que abre la
          hoja de cambio. 56 px de alto, el objetivo táctil del rediseño. -->
@@ -154,14 +154,14 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       <FreshnessBadge
         v-if="radar"
         :last-seen-at="radar.last_seen_at"
-        class="ml-0 md:hidden"
+        class="md:hidden"
         :class="{ 'md:!inline-flex': collapsed }"
       />
       <NuxtLink
         v-if="mosaicPath"
         data-testid="mosaic-enter-link"
         :to="mosaicPath"
-        class="inline-flex min-h-lm-touch items-center rounded-full px-2 text-lm-body-sm font-medium text-lm-accent underline-offset-2 hover:underline"
+        class="inline-flex min-h-lm-touch items-center rounded-full border border-lm-border bg-lm-surface px-3 text-lm-body-sm font-medium text-lm-accent underline-offset-2 shadow-lm-float hover:underline md:border-0 md:bg-transparent md:px-2 md:shadow-none"
         :class="{ 'md:!hidden': collapsed }"
       >
         {{ t('chip.mosaicLink') }}
@@ -232,28 +232,31 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       <dl
         v-else-if="raster"
         data-testid="raster-meta"
-        class="w-full space-y-2 rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm shadow-lm-float md:border-0 md:border-t md:border-lm-border md:p-0 md:pt-3 md:shadow-none"
+        class="w-full space-y-2 rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm shadow-lm-float md:rounded-none md:border-0 md:p-0 md:shadow-none"
       >
         <!-- «Bajo el cursor»: en escritorio es el bloque principal del panel;
              en móvil el mismo dato llega por la tarjeta de tocar el mapa. -->
-        <p class="hidden text-lm-caption uppercase tracking-wide text-lm-text-muted md:block">
-          {{ t('chip.underCursor') }}
-        </p>
-        <div class="flex items-baseline justify-between gap-3">
-          <dt class="shrink-0 text-lm-text-muted md:hidden">{{ t('chip.cursorValueLabel') }}</dt>
-          <dd data-testid="cursor-value" class="font-mono md:text-lm-title">{{ cursorLabel ?? '—' }}</dd>
-          <dd data-testid="cursor-latlon" class="truncate font-mono text-lm-caption text-lm-text-muted">
-            {{ cursorLatLonLabel ?? '—' }}
-          </dd>
+        <!-- en escritorio, una ficha más: mismo fondo que las de abajo -->
+        <div class="md:rounded-lm-md md:bg-lm-surface-muted md:px-3 md:py-2">
+          <p class="hidden text-lm-caption uppercase tracking-wide text-lm-text-muted md:block">
+            {{ t('chip.underCursor') }}
+          </p>
+          <div class="flex items-baseline justify-between gap-3">
+            <dt class="shrink-0 text-lm-text-muted md:hidden">{{ t('chip.cursorValueLabel') }}</dt>
+            <dd data-testid="cursor-value" class="font-mono md:text-lm-title">{{ cursorLabel ?? '—' }}</dd>
+            <dd data-testid="cursor-latlon" class="truncate font-mono text-lm-caption text-lm-text-muted">
+              {{ cursorLatLonLabel ?? '—' }}
+            </dd>
+          </div>
         </div>
 
         <!-- Rejilla de tres: barrido, elevación y modo VCP. Antes eran dos
              columnas en un `justify-between` y a 328 px se montaban una sobre
              otra — se vio en la captura de escritorio, no en un test. -->
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-[1.5fr_1fr_1fr] gap-2">
           <div class="min-w-0 rounded-lm-md bg-lm-surface-muted px-2 py-1.5">
             <dt class="truncate text-lm-caption text-lm-text-muted">{{ t('map.point.sweep') }}</dt>
-            <dd data-testid="raster-vol-time" class="truncate font-mono text-lm-body-sm text-lm-text">
+            <dd data-testid="raster-vol-time" class="font-mono text-lm-body-sm text-lm-text">
               {{ volTimeParts?.time ?? '—' }}
             </dd>
             <dd data-testid="raster-vol-date" class="truncate font-mono text-lm-caption text-lm-text-muted">

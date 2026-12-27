@@ -50,7 +50,7 @@ const moreOpen = ref(false)
 </script>
 
 <template>
-  <div class="pointer-events-auto absolute right-3 top-3 z-30 hidden items-start gap-2 md:flex">
+  <div class="pointer-events-auto absolute right-5 top-5 z-30 hidden items-start gap-2 md:flex">
     <div class="flex h-11 items-center gap-0.5 rounded-lm-xl border border-lm-border bg-lm-surface px-1.5 shadow-lm-float">
       <LmIconButton
         :label="t('map.toolbar.share')"

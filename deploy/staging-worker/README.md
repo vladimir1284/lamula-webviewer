@@ -31,15 +31,15 @@ de viento y rayos salen same-origin, y el CORS deja de existir como problema.
 ## Desplegar
 
 ```bash
-pnpm build                       # genera .output/public
+STAGING_SPA=1 npx nuxt generate  # genera .output/public (con index.html)
 cp deploy/staging-worker/worker.js .output/public/_worker.js
 npx wrangler pages deploy .output/public \
   --project-name=lamula-webviewer-staging --branch=rediseno --commit-dirty=true
 ```
 
-El build de la SPA sale de un `nuxt.config.ts` con `ssr: false` **solo para esa
-pasada**; el repo queda sin el parche. Si esto se repite, conviene una variable
-de entorno en vez de un parche a mano.
+`STAGING_SPA=1` pone `ssr: false` en `nuxt.config.ts`. Sin la variable el build
+es el de producción (SSR), así que tras desplegar hay que volver a correr
+`pnpm build` antes de `pnpm test:e2e` o `pnpm preview`.
 
 ## Sobre `wrangler.jsonc`
 

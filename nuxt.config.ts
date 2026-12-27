@@ -153,6 +153,10 @@ export default defineNuxtConfig({
     },
   },
 
+  // STAGING_SPA=1 SOLO para el preview de Cloudflare Pages, que no tiene
+  // Nitro detrás (deploy/staging-worker/README.md). Producción es siempre SSR.
+  ssr: process.env.STAGING_SPA !== '1',
+
   // Server Node normal en el Swarm (Cloudflare pasa a ser solo DNS/CDN
   // delante, orange-cloud) — Postgres directo por red interna, sin
   // binding ni Pages Functions. Ver docs/arquitectura.md y el plan de
