@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // Selector del plano demo (lamula-jobs, F4): token de acceso → caso preparado o radar/día/rango → estimación → lanzar.
 // Todo pasa por /api/demo/*, que pone el token desde una cookie httpOnly; esta página nunca lo reenvía.
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { isoToPath } from '#shared/url/time-path'
+import { loadPrefs } from '../../composables/useViewerPrefs'
+import { hhmm, localDate, tzShortName, utcDaysForLocalDay } from '../../utils/demo-local-day'
 
 interface Caso { id: string, titulo: string, icao: string, site_id: string, desde: string, hasta: string, n_volumes: number }
 interface Vol { key: string, bytes: number, time: string }
@@ -24,6 +26,20 @@ const site = ref('')
 const vols = ref<Vol[]>([])
 const iFrom = ref(0)
 const iTo = ref(0)
+
+// Horas del selector en el mismo reloj que el visor (pref `clock`, por defecto local), con la zona escrita.
+// El día elegido es de ese reloj: se piden los días UTC que lo tocan y se filtra por fecha local.
+const clock = ref<'utc' | 'local'>('local')
+onMounted(() => { clock.value = loadPrefs()?.clock ?? 'local' })
+const tz = computed(() => clock.value === 'utc' ? 'UTC' : undefined)
+const zone = computed(() => {
+  const at = vols.value.length ? Date.parse(vols.value[0]!.time) : Date.now()
+  return clock.value === 'utc' ? 'UTC' : t('job.selLocalTz', { tz: tzShortName(at) })
+})
+function catalogDays(): string[] {
+  const todayUtc = new Date().toISOString().slice(0, 10)
+  return utcDaysForLocalDay(day.value, tz.value).filter(d => d <= todayUtc)
+}
 
 const picked = computed(() => vols.value.slice(Math.min(iFrom.value, iTo.value), Math.max(iFrom.value, iTo.value) + 1))
 const MIN_POR_VOLUMEN = 80 / 12 // el mismo que catalogo.py: no se inventa otra estimación
@@ -73,13 +89,25 @@ async function enter() {
 async function loadSites() {
   sites.value = null
   vols.value = []
-  const r = await guard(() => $fetch<{ sites: string[] }>('/api/demo/catalog/sites', { query: { day: day.value } }))
-  if (r) { sites.value = r.sites; site.value = r.sites[0] ?? ''; if (site.value) await loadVols() }
+  const r = await guard(() => Promise.all(catalogDays().map(d =>
+    $fetch<{ sites: string[] }>('/api/demo/catalog/sites', { query: { day: d } }))))
+  if (r) {
+    sites.value = [...new Set(r.flatMap(x => x.sites))].sort()
+    site.value = sites.value[0] ?? ''
+    if (site.value) await loadVols()
+  }
 }
 
 async function loadVols() {
-  const r = await guard(() => $fetch<{ volumes: Vol[] }>('/api/demo/catalog/volumes', { query: { site: site.value, day: day.value } }))
-  if (r) { vols.value = r.volumes; iFrom.value = 0; iTo.value = Math.min(11, r.volumes.length - 1) }
+  const r = await guard(() => Promise.all(catalogDays().map(d =>
+    $fetch<{ volumes: Vol[] }>('/api/demo/catalog/volumes', { query: { site: site.value, day: d } }))))
+  if (r) {
+    vols.value = r.flatMap(x => x.volumes)
+      .filter(v => localDate(Date.parse(v.time), tz.value) === day.value)
+      .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
+    iFrom.value = 0
+    iTo.value = Math.min(11, vols.value.length - 1)
+  }
 }
 
 async function launch(icao: string, keys: string[]) {
@@ -133,7 +161,7 @@ async function launch(icao: string, keys: string[]) {
 
       <section class="flex flex-col gap-3">
         <div class="flex items-end gap-2">
-          <label class="flex flex-col text-sm">{{ t('job.selDay') }}
+          <label class="flex flex-col text-sm">{{ t('job.selDay', { zone }) }}
             <input v-model="day" type="date" class="rounded-lm-sm border px-2 py-1" data-testid="demo-day">
           </label>
           <button type="button" :disabled="busy || !day" class="rounded-lm-sm border px-3 py-1" data-testid="demo-load" @click="loadSites">
@@ -150,14 +178,14 @@ async function launch(icao: string, keys: string[]) {
             </select>
           </label>
           <div v-if="vols.length" class="flex gap-2">
-            <label class="flex flex-1 flex-col text-sm">{{ t('job.selFrom') }}
+            <label class="flex flex-1 flex-col text-sm">{{ t('job.selFrom', { zone }) }}
               <select v-model.number="iFrom" class="rounded-lm-sm border px-2 py-1" data-testid="demo-from">
-                <option v-for="(v, i) in vols" :key="v.key" :value="i">{{ v.time.slice(11, 16) }}</option>
+                <option v-for="(v, i) in vols" :key="v.key" :value="i">{{ hhmm(v.time, tz) }}</option>
               </select>
             </label>
-            <label class="flex flex-1 flex-col text-sm">{{ t('job.selTo') }}
+            <label class="flex flex-1 flex-col text-sm">{{ t('job.selTo', { zone }) }}
               <select v-model.number="iTo" class="rounded-lm-sm border px-2 py-1" data-testid="demo-to">
-                <option v-for="(v, i) in vols" :key="v.key" :value="i">{{ v.time.slice(11, 16) }}</option>
+                <option v-for="(v, i) in vols" :key="v.key" :value="i">{{ hhmm(v.time, tz) }}</option>
               </select>
             </label>
           </div>
