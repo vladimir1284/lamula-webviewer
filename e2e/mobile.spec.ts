@@ -67,15 +67,18 @@ test.describe('timebar en móvil', () => {
     expect(attribution.y + attribution.height).toBeLessThanOrEqual(timeline.y)
   })
 
-  test('las pastillas de ventana y velocidad abren el menú', async ({ page }) => {
+  // Por debajo de 400 px la de velocidad no cabe junto a la fecha (D65): el
+  // mismo menú, a un toque, sigue ofreciéndola.
+  test('la pastilla de ventana abre el menú, con la velocidad dentro', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
     await page.getByTestId('timeline-menu').click()
     await expect(page.getByTestId('timeline-menu-dialog')).toBeVisible()
+    await expect(page.getByTestId('timeline-menu-dialog').getByText('2x')).toBeVisible()
   })
 
   test('los controles tienen área táctil suficiente', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
-    for (const id of ['timeline-prev', 'anim-play', 'timeline-next', 'timeline-menu', 'timeline-speed', 'timeline-slider']) {
+    for (const id of ['timeline-prev', 'anim-play', 'timeline-next', 'archive-open', 'timeline-menu', 'timeline-slider']) {
       const b = await box(page.getByTestId(id))
       expect(Math.min(b.width, b.height), `${id} mide ${b.width}×${b.height}`).toBeGreaterThanOrEqual(MIN_TOUCH_PX - 8)
     }
