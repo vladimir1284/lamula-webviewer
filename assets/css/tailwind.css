@@ -69,6 +69,19 @@
   }
 }
 
+/* Con un intervalo del archivo la hoja lleva una fila más (D65). */
+@media (max-width: 767px) {
+  .lm-with-range .ol-viewport .ol-control.ol-attribution {
+    bottom: calc(13rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 767px) and (max-height: 420px) {
+  .lm-with-range .ol-viewport .ol-control.ol-attribution {
+    bottom: calc(10.25rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Tablet: leyenda (360 px) y barra de tiempo no caben en la misma banda — los
    botones del final quedaban fuera de la pantalla. La barra sube un piso. */
 @media (min-width: 768px) and (max-width: 1279px) {

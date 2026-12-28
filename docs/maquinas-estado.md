@@ -16,6 +16,7 @@ Principios:
 | `animationMachine` | `machines/animation.ts` | Playback: buffering, play/pause, reloj, dwell | implementada |
 | `frameMachine` | `machines/frame.ts` | Ciclo de vida de un frame del pool (pending → ready/failed) | implementada |
 | `overlayMachine` | `machines/overlay.ts` | Fenómenos + VWP: índices del día, join temporal, serie de celda, perfiles | implementada |
+| `archivePickerMachine` | `machines/archive-picker.ts` | Selector de intervalo del archivo (D65): carga de lo disponible e ida y vuelta | implementada |
 | `annotationMachine` | `machines/annotation.ts` | Anotaciones del usuario sobre el mapa: modo de dibujo, herramienta, colección por sitio | implementada |
 | `feedbackMachine` | `machines/feedback.ts` | Feedback de usuarios (D39): identidad/nudge, diálogo, envío, hilo de respuestas | implementada |
 | `mosaicViewerMachine` | `machines/mosaic-viewer.ts` | Raíz de `pages/mosaic/[domain]/[product]/[[time]].vue` (D43/D45): hermana reducida de `viewerMachine`, indexada por dominio+slot_time; región `cells` para celdas multi-radar (P5) | implementada |
@@ -68,12 +69,9 @@ stateDiagram-v2
             t_loading --> t_ready: fetchDay → times
             t_loading --> t_empty: fetchDay → []
             t_loading --> t_error: fetchDay falla
-            t_ready --> t_loading: ROUTE_CHANGED ¬sameDay
-            t_empty --> t_loading: ROUTE_CHANGED ¬sameDay
-            t_ready --> t_jumping: SELECT_DAY ¬sameDaySelected
-            t_empty --> t_jumping: SELECT_DAY ¬sameDaySelected
-            t_jumping --> t_ready: fetchDay → times (+ navigate push al último vol_time)
-            t_jumping --> t_empty: fetchDay → [] (sin frame al que saltar, la URL no cambia)
+            t_ready --> t_loading: ROUTE_CHANGED ¬sameSeries
+            t_empty --> t_loading: ROUTE_CHANGED ¬sameSeries
+            t_ready --> t_ready: always, time ajeno al intervalo → navigate replace al más cercano
             t_ready --> t_refreshingTick: after LIVE_REFRESH_INTERVAL, liveRefresh=true
             t_ready --> t_ready: after LIVE_REFRESH_INTERVAL, liveRefresh=false (reenter, sigue polleando)
             t_refreshingTick --> t_ready: fetchDay → times (replace al último SI cambió)
@@ -83,16 +81,18 @@ stateDiagram-v2
     }
 ```
 
-**Contexto:** `radars`, `products`, `site`, `product`, `time` (ISO naive; `null` = vista live), `nowT` (instante SSR), `raster`, `rasterError`, `day` (YYYY-MM-DD que la región `timeline` tiene cargado/objetivo), `times`, `timelineError`, `liveRefresh` (checkbox "en vivo" de la barra de tiempo — default `true`; ver fila `SET_LIVE_REFRESH` abajo), `atStart`/`atEnd` (404 ya confirmado en esa dirección — deshabilita el botón), `opacity`, `base`, `sat`/`satVariant`/`satOpacity` (capa de fondo GOES — NOAA nowcoast WMS, `?sat&satVar&satOp`; shareable como `layers`/`panel`/`cell` pero **nunca** persistida en `lamula:prefs`, a diferencia de `opacity`/`base`), `cursor`, `cogError`, y las preferencias de display `coverage`/`units`/`clock`/`smooth`/`smoothRadius` (`smooth`: suavizado de la capa raster estática, decisión 32; `smoothRadius`: 1/2/4/8, radio de ese suavizado — decisión 33, sin efecto si `smooth` es `false` — los iniciales son placeholders SSR deterministas — `clock:'utc'` aunque el default real de la pref sea `'local'`, porque el server no conoce la zona del navegador; los valores reales entran por `PREFS_LOADED` tras montar).
+**Contexto:** `radars`, `products`, `site`, `product`, `time` (ISO naive; `null` = vista live), `nowT` (instante SSR), `raster`, `rasterError`, `day` (YYYY-MM-DD de la observación mostrada; sin intervalo, el que la región `timeline` tiene cargado), `range` (`{from, to}` del archivo o `null`, `?from&to`) y `detail` (`?detail=1`), `times`, `timelineError`, `liveRefresh` (checkbox "en vivo" de la barra de tiempo — default `true`; ver fila `SET_LIVE_REFRESH` abajo), `atStart`/`atEnd` (404 ya confirmado en esa dirección — deshabilita el botón), `opacity`, `base`, `sat`/`satVariant`/`satOpacity` (capa de fondo GOES — NOAA nowcoast WMS, `?sat&satVar&satOp`; shareable como `layers`/`panel`/`cell` pero **nunca** persistida en `lamula:prefs`, a diferencia de `opacity`/`base`), `cursor`, `cogError`, y las preferencias de display `coverage`/`units`/`clock`/`smooth`/`smoothRadius` (`smooth`: suavizado de la capa raster estática, decisión 32; `smoothRadius`: 1/2/4/8, radio de ese suavizado — decisión 33, sin efecto si `smooth` es `false` — los iniciales son placeholders SSR deterministas — `clock:'utc'` aunque el default real de la pref sea `'local'`, porque el server no conoce la zona del navegador; los valores reales entran por `PREFS_LOADED` tras montar).
 
 | Evento | Región | Efecto |
 |---|---|---|
 | `ROUTE_CHANGED` | `raster` | guard `sameFrame` (site+product+time sin cambios reales) → asigna contexto + `persistPrefs`; si el `time` solicitado existe en `context.times` (fast-path) → asigna contexto y el `raster` directamente desde la timeline sin hacer fetch; si no → `.loading` (reentrar cancela el fetch en vuelo, resetea `atStart`/`atEnd`) + `persistPrefs` |
-| `ROUTE_CHANGED` | `timeline` | guard `sameDay` (site+product+día sin cambios — cubre stepping dentro del día) → nada; si no → `.loading` con el `day` derivado del nuevo `time` |
+| `ROUTE_CHANGED` | `timeline` | guard `sameSeries` (site+product+intervalo sin cambios y, sin intervalo, también el día) → solo asigna `day`, que sigue a la observación mostrada porque un intervalo cruza días y los overlays piden su índice por día; si no → `.loading` con el `day` derivado del nuevo `time` |
 | `STEP(dir)` | `raster` | vecino local en `context.times` → `navigate` replace directo (sin roundtrip); si no hay vecino y esa dirección ya está confirmada (`atStart`/`atEnd`) → no-op; si no → `.steppingNext`/`.steppingPrev` (llama `/api/rasters/{next,prev}`: éxito navega replace, 404 marca `atStart`/`atEnd` y se queda en el frame actual, sin error visible) |
 | `SELECT_TIME(time)` | — | click/drag en la timeline → `navigate` replace directo + apaga `liveRefresh` (tocar la barra a mano es la señal de "quiero ver este instante fijo", el loop no debe pisarlo) |
-| `SELECT_DAY` | `timeline` | guard `sameDaySelected` → nada; si no → `.jumping`: al resolver, si el día tiene datos, salta (push) al último `vol_time`; si no, se queda en `empty` sin tocar la URL (nada a lo que saltar). No toca `liveRefresh` (gesto de navegación distinto de "tocar la barra") |
-| `SET_LIVE_REFRESH(value)` | `timeline` (checkbox) | asigna `liveRefresh`. `true` por defecto y se restaura solo al cambiar de site/product (`assignRoute`, sesión nueva); se apaga también al arrancar una animación (`engageAnimation`, página) además de por `SELECT_TIME`. Mientras el estado `timeline` está en `ready`, un `after: LIVE_REFRESH_INTERVAL` (30 s, cachea con el `max-age` de `/api/rasters/day`) se reprograma solo (`reenter: true`) y, si `liveRefresh` es `true`, entra a `refreshingTick`: repite `fetchDay` del **mismo** día (sin el guard "ya activo" de `SELECT_DAY` — ese es justo el caso de uso) y, si el más reciente difiere del `time` **mostrado** (no del último `times` cacheado — cubre también reactivar el checkbox tras scrubbear hacia atrás sin dato nuevo), salta ahí con `replace`; si ya coincide, no navega. A diferencia del viejo botón manual, **siempre** sigue al más reciente mientras el checkbox esté encendido — no conserva posición intermedia (si el usuario quería fijar un instante, ya apagó el checkbox al tocar la barra). `value=true` además dispara `target: '.refreshingTick'` de una — sombrea el `on` de la raíz para esta región (nota XState v5 de arriba) para no depender del próximo `after` (hasta 30 s de retraso si no) |
+| `SELECT_RANGE(range)` | — | intervalo elegido en el selector (D65): apaga `liveRefresh` + **un** `navigate` push con `{ time: range.from, range, detail: false }`. No asigna `range`: la región `timeline` compara el de la ruta con el del contexto para saber si recargar |
+| `SET_DETAIL(detail, time)` | — | Resumen ↔ Detalle: **un** `navigate` replace con las dos cosas (dos seguidos partirían ambos de la ruta vieja). `time` es la observación visible, que se conserva |
+| `CLEAR_RANGE(now, live)` | — | sale del intervalo: `navigate` push a la vista en vivo (`time: null`), reanuda `liveRefresh` si `live`, y actualiza `nowT` con el reloj del payload |
+| `SET_LIVE_REFRESH(value)` | `timeline` (checkbox) | asigna `liveRefresh`. `true` por defecto y se restaura solo al cambiar de site/product (`assignRoute`, sesión nueva); se apaga también al arrancar una animación (`engageAnimation`, página) además de por `SELECT_TIME`. Mientras el estado `timeline` está en `ready`, un `after: LIVE_REFRESH_INTERVAL` (30 s, cachea con el `max-age` de `/api/rasters/day`) se reprograma solo (`reenter: true`) y, si `liveRefresh` es `true`, entra a `refreshingTick`: repite `fetchDay` del **mismo** día y, si el más reciente difiere del `time` **mostrado** (no del último `times` cacheado — cubre también reactivar el checkbox tras scrubbear hacia atrás sin dato nuevo), salta ahí con `replace`; si ya coincide, no navega. A diferencia del viejo botón manual, **siempre** sigue al más reciente mientras el checkbox esté encendido — no conserva posición intermedia (si el usuario quería fijar un instante, ya apagó el checkbox al tocar la barra). `value=true` además dispara `target: '.refreshingTick'` de una — sombrea el `on` de la raíz para esta región (nota XState v5 de arriba) para no depender del próximo `after` (hasta 30 s de retraso si no) |
 | `MOUNTED` | — | guard (time `null` + raster resuelto) → efecto `navigate` replace al `vol_time` (la URL siempre contiene el frame exacto) |
 | `SELECT_SITE` / `SELECT_PRODUCT` | — | efecto `navigate` push — la máquina **no** refetchea aquí; el refetch llega por `ROUTE_CHANGED` en cada región (URL manda) |
 | `SET_OPACITY` | — | asigna contexto + `persistPrefs` + `syncQuery` (query `?opacity` con replace debounced 300 ms, omitida si es el default 0.8) |
@@ -107,22 +107,22 @@ stateDiagram-v2
 | `PREFS_LOADED(prefs)` | — | asigna `coverage`/`units`/`clock`/`smooth`/`smoothRadius` leídos de localStorage (post-mount). **Nunca** persiste — sería write-on-read |
 | `SET_PREF(patch)` | — | asigna el patch + `persistPrefs(patch)` (diálogo de preferencias; efecto en vivo, sin Guardar/Cancelar) |
 
-**Corrección de URL generalizada:** cuando `fetchClosest` resuelve, si el `vol_time` devuelto difiere del `time` pedido (vista live, o cualquier instante que no coincide con un vol_time real — p.ej. el `SELECT_DAY` pide "fin de día" implícitamente vía `/api/rasters/day` y salta al último real), se hace `replace`/`push` al `vol_time` exacto. La URL nunca muestra un instante distinto del frame realmente exhibido (puerta M3).
+**Corrección de URL generalizada:** cuando `fetchClosest` resuelve, si el `vol_time` devuelto difiere del `time` pedido (vista live, o cualquier instante que no coincide con un vol_time real), se hace `replace`/`push` al `vol_time` exacto. La URL nunca muestra un instante distinto del frame realmente exhibido (puerta M3).
 
-**Assign optimista de `context.time`:** toda acción que navega con un `time` (`STEP`, `SELECT_TIME`, `MOUNTED`, la corrección de mismatch, el éxito de `steppingNext/Prev`/`jumping`) asigna `context.time` en el mismo paso, no solo el efecto `navigate`. `router.replace()`/`push()` resuelve async y el watcher de ruta de la página reacciona un tick después (evento `ROUTE_CHANGED`); sin el assign optimista, un segundo evento disparado de inmediato (doble click, tecla repetida) leería `context.time` desactualizado y calcularía el siguiente salto desde la posición vieja. Reproducido con un e2e de stepping rápido por teclado antes de aplicar el fix — cuando `ROUTE_CHANGED` finalmente llega, `assignRoute` reconfirma el mismo valor (no-op).
+**Assign optimista de `context.time`:** toda acción que navega con un `time` (`STEP`, `SELECT_TIME`, `MOUNTED`, la corrección de mismatch, el éxito de `steppingNext/Prev`) asigna `context.time` en el mismo paso, no solo el efecto `navigate`. `router.replace()`/`push()` resuelve async y el watcher de ruta de la página reacciona un tick después (evento `ROUTE_CHANGED`); sin el assign optimista, un segundo evento disparado de inmediato (doble click, tecla repetida) leería `context.time` desactualizado y calcularía el siguiente salto desde la posición vieja. Reproducido con un e2e de stepping rápido por teclado antes de aplicar el fix — cuando `ROUTE_CHANGED` finalmente llega, `assignRoute` reconfirma el mismo valor (no-op).
 
 **Prefs (`lamula:prefs` en localStorage, nunca el `time` ni el `day`):** toda navegación (`ROUTE_CHANGED`) y todo cambio de opacidad disparan `persistPrefs` con `{site, product, opacity}` (`base` solo la escribe una elección en el selector) — así `/` siempre redirige a la última selección real, no a un valor mudo. Desde v2 el shape suma las preferencias de display `coverage`/`units`/`clock`; desde v3 suma `smooth` (decisión 32); desde v4 suma `smoothRadius` (decisión 33). `persistPrefs` acepta patches parciales (`savePrefs` mergea sobre lo guardado con `PREF_DEFAULTS` de fallback) y un v1/v2/v3 válido migra en memoria al leer (se materializa como v4 en el primer write). `composables/useViewerPrefs.ts` sigue validando versión/shape (corrupto o `v` desconocida → `null`, no rompe la redirección). Las prefs de display viven en el contexto de `viewerMachine` con eventos raíz — sin máquina aparte (no tienen ciclo de vida propio; el criterio D27 no aplica) — y **jamás** en la URL (D28).
 
 **Dependencias inyectadas** (`.provide()` en la página; mocks en tests): actores `fetchClosest` (`$fetch` a `/api/rasters/closest`, 404 → `null`), `fetchDay` (`$fetch` a `/api/rasters/day`) y `fetchStep` (`$fetch` a `/api/rasters/{next,prev}`, 404 → `null` — solo se llama al agotar los vecinos locales de `context.times`, es decir al cruzar el día); acciones `navigate` (router push/replace conservando query, `composables/useViewerRoute.ts`), `persistPrefs` (`savePrefs`) y `syncQuery` (replace debounced de `?opacity&base&sat&satVar&satOp`, ambas en la página).
 
-**Day picker (`components/DayPicker.vue`):** botones de día UTC sobre la ventana de 72h anclada a `radar.last_seen_at` (`utils/time-window.ts::dayWindow72h`, decisión 11) — no wall-clock, así un radar muerto sigue mostrando sus días con datos y las fixtures no se pudren. Click → evento `SELECT_DAY`.
+**Ventana de la barra (`composables/useTimelineWindow.ts`):** no es una máquina, pero decide qué `times` se dibujan y se animan, nunca más de 24. Sin intervalo, las últimas N hasta un ancla; con intervalo, todas si caben, o Resumen (repartidas en el tiempo, siempre con los extremos y la visible) o Detalle (24 consecutivas que siguen al usuario). `neighbor(dir)` da el paso anterior/siguiente dentro del intervalo.
 
 **Timeline strip (`components/TimelineStrip.vue`):** strip proporcional al rango `[times[0], times.at(-1)]` del día cargado; un tick por `vol_time` (click → `SELECT_TIME`), huecos marcados cuando el intervalo excede `max(2×mediana, 10 min)` (`utils/timeline/gaps.ts::computeGaps` — con menos de 3 times no hay señal para una mediana, no se marcan huecos), botones prev/next (→ `STEP`) deshabilitados según `atStart`/`atEnd`. Teclado: `←`/`→` en `window` disparan `STEP`, ignorados con foco en `input`/`select`/`textarea`.
 
 ## `mosaicViewerMachine`
 
 Raíz de `pages/mosaic/[domain]/[product]/[[time]].vue` (D43/P4, D45/P5): mismo
-patrón `type: 'parallel'` de `viewerMachine` (URL manda, `sameFrame`/`sameDay`
+patrón `type: 'parallel'` de `viewerMachine` (URL manda, `sameFrame`/`sameSeries`
 evitan refetch, assign optimista de `time`), pero indexada por
 `domain`+`product`+`slot_time` contra `/api/mosaic/*` en vez de
 `site`+`product`+`vol_time`. Tres regiones: `raster`/`timeline` (diagrama
@@ -175,7 +175,7 @@ strip), `showPalette`.
 | `ROUTE_CHANGED` | `timeline` | igual que `viewerMachine` |
 | `ROUTE_CHANGED` | `cells` | refetch si la capa `cells` viene encendida **en el payload** y `route.time` (o `nowT`) difiere de `cellsKey`. El guard lee `event.route.layers`, no el contexto: en la difusión a regiones paralelas los guards ven el snapshot previo (`assignRoute` corre en la región `raster`, que va primero) |
 | `STEP(dir)` | `raster` | igual que `viewerMachine` |
-| `SELECT_TIME(time)` / `SELECT_DAY` / `SET_LIVE_REFRESH` | — / `timeline` | igual que `viewerMachine` |
+| `SELECT_TIME(time)` / `SELECT_RANGE` / `SET_DETAIL` / `CLEAR_RANGE` / `SET_LIVE_REFRESH` | — / `timeline` | igual que `viewerMachine` |
 | `MOUNTED` | — | guard (time `null` + raster resuelto) → `navigate` replace al `slot_time` |
 | `CELLS_INIT` | `cells` | dispara el primer `fetchCells` — enviado por la página en `onMounted`, nunca en SSR; **guard: solo con la capa `cells` encendida** (D48) |
 | `TOGGLE_LAYER(layer)` | `layers` + la región de la capa | la región `layers` hace el assign de `layers` y el `syncLayersQuery` (`?layers=`, replace inmediato); `cells`/`wind`/`lightning` solo deciden su `→ loading`. El evento se difunde a TODAS las regiones que lo declaran: por eso el assign vive en una región propia (si no, correría una vez por región) y los guards leen el PAYLOAD + contexto previo. Apagar NO tira el dato del contexto: reencender en el mismo slot no refetchea |
@@ -575,6 +575,35 @@ stateDiagram-v2
 **Identidad y persistencia inyectadas.** `loadFeedbackIdentity`/`saveFeedbackIdentity` (`composables/useFeedbackIdentity.ts`) leen/escriben `lamula:feedback` en `localStorage` — clave propia, fuera de `lamula:prefs` (no es una preferencia de display) y **fuera de la URL** (no es estado compartible, mismo criterio que D28 para las prefs).
 
 **No va a la URL.** Ningún evento se maneja en la raíz de la máquina (mismo patrón que `overlayMachine`, decisión 27): la máquina vive orquestada por la página, con ciclo de vida propio que no debe reiniciarse con el del raster o la animación.
+
+## `archivePickerMachine`
+
+Selector de intervalo (D65), montado en `components/ArchivePickerDialog.vue` y compartido por las dos vistas. Pura: la página inyecta `loadTimes`. No navega — lo elegido sale por el evento `apply` del componente y la página lo convierte en `SELECT_RANGE`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> closed
+    closed --> loading: OPEN(range)
+    loading --> picking: loadTimes → instantes
+    loading --> empty: loadTimes → []
+    loading --> error: loadTimes falla
+    error --> loading: RETRY
+    picking --> picking: PICK / EDIT / NUDGE / PRESET
+    loading --> closed: CLOSE
+    picking --> closed: CLOSE
+    empty --> closed: CLOSE
+    error --> closed: CLOSE
+```
+
+**Contexto:** `times` (instantes disponibles), `from`, `to`, `active` (extremo que fijará el próximo toque; `null` = están los dos), `error`.
+
+| Evento | Efecto |
+|---|---|
+| `OPEN(range)` | recarga siempre: el archivo es una ventana que se desliza. Un intervalo previo borrado en parte se recorta a lo que queda; borrado entero, se descarta |
+| `PICK(first, last)` | toque en una hora. Inicio → su primera observación; fin → la última. Un fin anterior al inicio pasa a ser el inicio; con los dos puestos, empieza de nuevo |
+| `EDIT(end)` | el próximo toque cambia solo ese extremo |
+| `NUDGE(end, dir)` | mueve un extremo una observación, sin cruzarlos |
+| `PRESET(hours\|null)` | últimas N horas contadas desde la última observación, no desde el reloj; `null` = todo |
 
 ## Pool de capas WebGL (`utils/map/frame-pool.ts`)
 

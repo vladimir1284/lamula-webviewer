@@ -18,6 +18,7 @@
     "now": "Now",
     "followLive": "Follow live",
     "windowMinutes": "{n} min",
+    "windowHours": "{n} h",
     "hide": "Hide the time bar",
     "show": "Show the time bar"
   }

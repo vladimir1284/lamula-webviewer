@@ -62,8 +62,6 @@ const props = withDefaults(defineProps<{
   radialsStep?: number
   gridStep?: number
   overlayJoinInfo?: string | null
-  availableDays: string[]
-  day: string
   unreadFeedbackCount?: number
 }>(), {
   variant: 'radar',
@@ -111,7 +109,6 @@ const emit = defineEmits<{
   'toggle-layer': [layer: OverlayLayerId]
   'select-wind-level': [event: Event]
   'select-reference-step': [kind: 'rings' | 'radials' | 'grid', value: number]
-  'select-day': [day: string]
   'open-panel': [panel: PanelId]
   'open-prefs': []
   'open-alerts': []
@@ -596,13 +593,6 @@ function openAnnotations() {
           <span>{{ t('layers.palette.toggle') }}</span>
         </label>
       </section>
-
-      <DayPicker
-        v-if="availableDays.length > 0"
-        :days="availableDays"
-        :model-value="day"
-        @update:model-value="emit('select-day', $event)"
-      />
     </div>
   </LmSheet>
 </template>

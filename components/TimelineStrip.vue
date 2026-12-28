@@ -27,7 +27,9 @@ const props = withDefaults(defineProps<{
   playing?: boolean
   /** oculta «Ir a ahora» (instancia de casos: datos históricos fijos) */
   hideLive?: boolean
-}>(), { clock: 'utc', playing: false, hideLive: false })
+  /** ventana de un intervalo del archivo (D65): su final no es «ahora» */
+  archive?: boolean
+}>(), { clock: 'utc', playing: false, hideLive: false, archive: false })
 
 const emit = defineEmits<{
   select: [iso: string]
@@ -232,6 +234,7 @@ function onPointerUp() {
 // ── Extremos y «Ir a ahora» ───────────────────────────────────────────────
 const lastTime = computed(() => props.times.at(-1) ?? null)
 const startLabel = computed(() => props.times[0] ? formatHhmm(props.times[0], props.clock) : '')
+const endLabel = computed(() => lastTime.value ? formatHhmm(lastTime.value, props.clock) : '')
 const atLast = computed(() => !!props.current && props.current === lastTime.value)
 
 /** Horas intermedias: tantas como quepan entre los rótulos de los extremos. */
@@ -254,7 +257,7 @@ const marks = computed(() => {
 
 // El rótulo derecho cambia de ancho («Ahora» / «Ir a ahora», idioma) sin que
 // cambie el de la pista, así que el ResizeObserver no se entera.
-watch([atLast, locale, startLabel], async () => {
+watch([atLast, locale, startLabel, endLabel, () => props.archive], async () => {
   await nextTick()
   measure()
 })
@@ -332,7 +335,7 @@ watch([atLast, locale, startLabel], async () => {
            pista y 44 de reproducción; una fila más eran 20 px de los 178 que
            medía, y en la fila de controles no cabía sin partirla en tres. -->
       <button
-        v-if="!hideLive && lastTime && !atLast"
+        v-if="!hideLive && !archive && lastTime && !atLast"
         type="button"
         data-testid="timeline-go-now-mobile"
         class="absolute right-0 top-1/2 z-10 inline-flex h-6 -translate-y-1/2 items-center gap-1 rounded-full bg-lm-live-soft px-2 text-[10px] font-semibold text-lm-live shadow-lm-float md:hidden"
@@ -368,8 +371,9 @@ watch([atLast, locale, startLabel], async () => {
         :style="{ left: mark.left }"
       >{{ mark.label }}</span>
       <span ref="endEl" class="inline-flex">
+      <span v-if="archive" data-testid="timeline-end" class="tabular-nums">{{ endLabel }}</span>
       <button
-        v-if="!hideLive && lastTime && !atLast"
+        v-else-if="!hideLive && lastTime && !atLast"
         type="button"
         data-testid="timeline-go-now"
         class="inline-flex h-5 items-center gap-1 rounded-full bg-lm-live-soft px-2 text-[10px] font-semibold text-lm-live md:px-2.5 md:text-lm-caption"

@@ -5,6 +5,7 @@ const LOCALE_FILES = [
   'admin.json',
   'alerts.json',
   'app.json',
+  'archive.json',
   'charts.json',
   'chip.json',
   'common.json',

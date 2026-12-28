@@ -62,6 +62,16 @@ export function clockSuffix(clock: ClockPref): string {
   return clock === 'utc' ? 'Z' : ''
 }
 
+/** Día corto ('28 dic') en la zona elegida: barra de tiempo y selector del
+ *  archivo comparten esta función para que no puedan discrepar. */
+export function formatDay(iso: string, clock: ClockPref, locale: string, tz?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: clock === 'utc' ? 'UTC' : tz,
+  }).format(naiveUtcToEpochMs(iso))
+}
+
 /**
  * Etiqueta corta de la zona horaria ('UTC', 'AST', 'GMT-4'…). La hora grande
  * del rediseño (D62) va sin fecha ni segundos, así que la zona tiene que

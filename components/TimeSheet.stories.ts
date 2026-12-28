@@ -13,6 +13,10 @@ const TIMES = [
   '2026-07-11T03:53:49',
 ]
 
+// 24 observaciones de un intervalo de 17 h: el tope que dibuja la barra.
+const RANGE_TIMES = Array.from({ length: 24 }, (_, i) =>
+  new Date(Date.UTC(2026, 6, 10, 2, 4 + i * 44)).toISOString().slice(0, 19))
+
 const meta: Meta<typeof TimeSheet> = {
   title: 'Patrones/Hoja del tiempo',
   component: TimeSheet,
@@ -57,4 +61,28 @@ export const ConHueco: Story = {
 export const SinPaleta: Story = {
   name: 'Producto sin paleta en el catálogo',
   args: { palette: null, withWords: false },
+}
+
+export const IntervaloResumen: Story = {
+  name: 'Intervalo del archivo, en Resumen',
+  args: {
+    times: RANGE_TIMES,
+    current: RANGE_TIMES[0],
+    canPrev: false,
+    canNext: true,
+    range: { from: RANGE_TIMES[0]!, to: RANGE_TIMES.at(-1)! },
+    rangeTotal: 342,
+    thinned: true,
+  },
+}
+
+export const IntervaloCorto: Story = {
+  name: 'Intervalo que cabe entero',
+  args: {
+    current: TIMES[0],
+    canPrev: false,
+    canNext: true,
+    range: { from: TIMES[0]!, to: TIMES.at(-1)! },
+    rangeTotal: TIMES.length,
+  },
 }

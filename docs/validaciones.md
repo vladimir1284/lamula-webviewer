@@ -31,7 +31,7 @@ Parte manual de cada puerta del [plan de implementación](plan-implementacion.md
 1. Copiar la URL de una vista (radar+producto+frame+overlays) y pegarla en otro navegador/incógnito: vista idéntica.
 2. Animar 20 frames de N0B: sin stutter perceptible en el hardware de referencia del equipo.
 3. Elegir un día con huecos de datos (o simularlo con fixtures): los huecos se ven marcados en el timeline, no rompen la animación.
-4. Verificar que el date picker no ofrece fechas fuera de la ventana de 72 h.
+4. Tocar la hora en la barra de tiempo: el selector de intervalo (D65) solo ofrece horas con observaciones, y sus fechas y horas coinciden con las de la barra.
 5. Radar sin datos recientes (si lo hay): el semáforo de frescura lo señala.
 
 ## F4 — Fenómenos + VWP

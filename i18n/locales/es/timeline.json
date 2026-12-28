@@ -18,6 +18,7 @@
     "now": "Ahora",
     "followLive": "Seguir en directo",
     "windowMinutes": "{n} min",
+    "windowHours": "{n} h",
     "hide": "Ocultar la barra de tiempo",
     "show": "Mostrar la barra de tiempo"
   }

@@ -4,6 +4,8 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import TimeSheet from '../../components/TimeSheet.vue'
 import TimelineStrip from '../../components/TimelineStrip.vue'
+import TimelineRangeBar from '../../components/TimelineRangeBar.vue'
+import LmSegmented from '../../components/ui/LmSegmented.vue'
 import MapLegend from '../../components/MapLegend.vue'
 import LmChip from '../../components/ui/LmChip.vue'
 import LmIconButton from '../../components/ui/LmIconButton.vue'
@@ -15,7 +17,7 @@ const TIMES = [
   '2026-07-11T03:53:49',
 ]
 
-const global = { components: { TimelineStrip, MapLegend, LmChip, LmIconButton } }
+const global = { components: { TimelineStrip, TimelineRangeBar, MapLegend, LmChip, LmIconButton, LmSegmented } }
 
 const BASE_PROPS = {
   times: TIMES,
@@ -123,5 +125,26 @@ describe('TimeSheet', () => {
 
     await w.setProps({ withWords: false })
     expect(w.text()).not.toContain('Moderada')
+  })
+
+  it('la hora es el acceso al archivo (D65)', async () => {
+    const w = mountSheet()
+    const open = w.get('[data-testid="archive-open"]')
+    expect(open.text()).toContain('03:53')
+    await open.trigger('click')
+    expect(w.emitted('archive')).toHaveLength(1)
+  })
+
+  it('con intervalo: franja con el tramo, salida y sin «Ahora» en la pista', async () => {
+    const w = mountSheet()
+    expect(w.find('[data-testid="range-bar"]').exists()).toBe(false)
+    await w.setProps({ range: { from: TIMES[0]!, to: TIMES[2]! }, rangeTotal: 342, thinned: true, detail: false })
+    expect(w.get('[data-testid="range-status"]').text()).toBe('3 de 342')
+    expect(w.find('[data-testid="timeline-end"]').exists()).toBe(true)
+    expect(w.text()).not.toContain('Ahora')
+    await w.get('[data-testid="range-view-detail"]').trigger('click')
+    expect(w.emitted('update:detail')).toEqual([[true]])
+    await w.get('[data-testid="range-exit"]').trigger('click')
+    expect(w.emitted('exit-range')).toHaveLength(1)
   })
 })

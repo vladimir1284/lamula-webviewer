@@ -5,6 +5,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { isBaseMapId } from '#shared/basemaps'
 import { DEFAULT_WIND_LEVEL, WIND_LEVELS } from '#shared/contract'
 import { isoToPath, pathToIso } from '#shared/url/time-path'
+import { parseRange, rangeQueryPatch } from '../utils/timeline/archive'
 import type { OverlayLayerId, PanelId } from '../machines/overlay'
 import { OVERLAY_LAYERS, PANELS } from '../machines/overlay'
 import type { NavigatePatch, OverlayQueryParams, ViewerRouteState } from '../machines/viewer'
@@ -29,6 +30,9 @@ export function parseViewerRoute(
     timeIso = pathToIso(time)
     if (timeIso === null) return null
   }
+
+  // intervalo del archivo (D65); inválido degrada a «sin intervalo»
+  const range = parseRange(route.query.from, route.query.to)
 
   const rawOpacity = Number.parseFloat(String(route.query.opacity ?? ''))
   const opacity = Number.isFinite(rawOpacity)
@@ -71,7 +75,10 @@ export function parseViewerRoute(
   return {
     site,
     product: Number(product),
-    time: timeIso,
+    // un intervalo sin instante empieza por el principio, no en directo
+    time: timeIso ?? range?.from ?? null,
+    range,
+    detail: range !== null && route.query.detail === '1',
     opacity,
     base: isBaseMapId(route.query.base) ? route.query.base : 'osm',
     layers,
@@ -116,6 +123,9 @@ export function useViewerNavigate() {
     const current = parseViewerRoute(route)
     if (!current) return
     const next = { ...current, ...patch }
-    router[mode]({ path: localePath(viewerPath(next)), query: route.query })
+    const query = Object.fromEntries(
+      Object.entries({ ...route.query, ...rangeQueryPatch(next.range, next.detail) }).filter(([, v]) => v !== undefined),
+    )
+    router[mode]({ path: localePath(viewerPath(next)), query })
   }
 }

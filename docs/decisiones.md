@@ -512,3 +512,30 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
   lee el actual. El selector de Preferencias se queda.
 - **Los avisos push enlazaban a `/SITE/N0B/…`, un 404**: la ruta solo acepta el código (153). Ahora
   un test pasa el enlace por `parseViewerRoute`. El enlace lleva además el idioma del dispositivo.
+
+### 65 — intervalo del archivo: selector de ida y vuelta (2026-12-28)
+
+- **Sustituye a los botones de día del menú de Capas.** Eran días UTC en una interfaz que muestra
+  hora local, vivían lejos del tiempo y dejaban la barra en una ventana corta al final del día: el
+  resto de las 72 h existía pero no se podía alcanzar. `DayPicker.vue` y `SELECT_DAY` desaparecen.
+- **La puerta es la barra de tiempo**: la hora es un botón con icono de calendario. En Capas no
+  queda nada de fechas. Decisión del usuario.
+- **Rejilla de día × hora, no calendario mensual.** El archivo son tres o cuatro días: un mes
+  entero mostraría 27 casillas muertas y obligaría a un segundo paso para la hora. Las celdas
+  dicen lo que hay (con datos, con huecos de más de 15 min, sin datos).
+- **Misma hora que la barra**, con la misma preferencia y los mismos formateadores. El archivo se
+  agrupa en la zona mostrada; por debajo se sigue pidiendo por días UTC.
+- **Nunca más de 24 observaciones en la barra**, que es también el tope del pool de animación. Con
+  más hay dos vistas: **Resumen** (24 repartidas por TIEMPO, no por posición, siempre con los
+  extremos y la que se está viendo) y **Detalle** (24 consecutivas; anterior/siguiente recorre
+  todas y el tramo sigue al usuario). Cambiar de vista no mueve de observación. La opción de 48
+  desaparece del menú y lo guardado se recorta a 24.
+- **Nada se reproduce solo.** Aplicar un intervalo deja la primera observación quieta; solo el botón
+  de play anima, y cambiar de intervalo o de vista lo detiene.
+- **El intervalo vive en la URL** (`?from&to&detail`): se comparte, sobrevive a recargar y se deshace
+  con un paso atrás. Tope de 96 h, para que un enlace manipulado no pida cientos de días. Las
+  observaciones de un enlace viejo pueden haberse purgado: la barra lo dice y ofrece elegir otro.
+- **Intervalo y directo se excluyen.** Con intervalo no hay refresco; «En vivo» sale de él.
+- **Trampa que costó una regresión**: `watch(() => [a, b], fn)` se dispara con cualquier evento de la
+  máquina, porque el getter devuelve un array nuevo cada vez. Dejó el play sin arrancar. Las fuentes
+  van por separado: `watch([() => a, () => b], fn)`.

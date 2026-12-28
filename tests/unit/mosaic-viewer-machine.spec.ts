@@ -60,6 +60,8 @@ const routeAt = (patch: Partial<MosaicRouteState> = {}): MosaicRouteState => ({
   satVariant: 'ir',
   satOpacity: 0.6,
   windLevel: '10m',
+  range: null,
+  detail: false,
   ...patch,
 })
 
@@ -70,7 +72,7 @@ function boot(opts: {
   initialTimes?: MosaicRasterMeta[]
   initialTimelineError?: string | null
   fetch?: (input: { domain: string, product: number, t: string }) => Promise<MosaicRasterMeta | null>
-  fetchDay?: (input: { domain: string, product: number, day: string }) => Promise<MosaicRasterMeta[]>
+  fetchDay?: (input: { domain: string, product: number, day: string, range?: { from: string, to: string } }) => Promise<MosaicRasterMeta[]>
   fetchStep?: (
     input: { domain: string, product: number, t: string, mode: 'next' | 'prev' }
   ) => Promise<MosaicRasterMeta | null>
@@ -223,15 +225,76 @@ describe('mosaicViewerMachine — timeline', () => {
     actor.send({ type: 'ROUTE_CHANGED', route: routeAt({ opacity: 0.6 }) })
     expect(fetchDay).not.toHaveBeenCalled()
   })
+})
 
-  it('SELECT_DAY distinto salta al último frame del día elegido', async () => {
-    const { actor, navigate } = boot({
+describe('mosaicViewerMachine — intervalo del archivo (D65)', () => {
+  const RANGE = { from: '2026-07-10T23:50:00', to: T0 }
+  const FROM = meta(RANGE.from)
+
+  it('elegir intervalo navega (push) a su primera observación y apaga el directo', () => {
+    const { actor, navigate } = boot({ initialRaster: meta(T0), initialTimes: [meta(T0)] })
+    actor.send({ type: 'SELECT_RANGE', range: RANGE })
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(navigate).toHaveBeenCalledWith({ patch: { time: RANGE.from, range: RANGE, detail: false }, mode: 'push' })
+    expect(actor.getSnapshot().context.liveRefresh).toBe(false)
+  })
+
+  it('la ruta con intervalo carga la serie completa, no el día', async () => {
+    const { actor, fetchDay } = boot({
+      initialRaster: meta(T0),
       initialTimes: [meta(T0)],
-      fetchDay: async () => [meta(T1), meta(T2)],
+      fetchDay: async () => [FROM, meta(T1), meta(T0)],
     })
-    actor.send({ type: 'SELECT_DAY', day: '2026-07-12' })
-    expect(actor.getSnapshot().matches({ timeline: 'jumping' })).toBe(true)
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ patch: { time: T2 }, mode: 'push' }))
+    actor.send({ type: 'ROUTE_CHANGED', route: routeAt({ time: RANGE.from, range: RANGE }) })
+    await vi.waitFor(() => expect(actor.getSnapshot().matches({ timeline: 'ready' })).toBe(true))
+    expect(fetchDay).toHaveBeenCalledWith({ domain: 'GULF', product: 153, day: '2026-07-10', range: RANGE })
+    expect(actor.getSnapshot().context.times).toHaveLength(3)
+  })
+
+  it('cruzar medianoche dentro del intervalo mueve `day` sin recargar', () => {
+    const { actor, fetchDay } = boot({
+      route: { time: RANGE.from, range: RANGE },
+      initialRaster: FROM,
+      initialTimes: [FROM, meta(T0)],
+    })
+    expect(actor.getSnapshot().context.day).toBe('2026-07-10')
+    actor.send({ type: 'ROUTE_CHANGED', route: routeAt({ time: T0, range: RANGE }) })
+    expect(actor.getSnapshot().context.day).toBe('2026-07-11')
+    expect(actor.getSnapshot().context.raster?.slot_time).toBe(T0)
+    expect(fetchDay).not.toHaveBeenCalled()
+  })
+
+  it('una observación ajena al intervalo se corrige a la más cercana de dentro', () => {
+    const { actor, navigate } = boot({
+      route: { time: '2026-07-11T03:12:30', range: RANGE },
+      initialRaster: meta(T2),
+      initialTimes: [FROM, meta(T1), meta(T0)],
+    })
+    expect(actor.getSnapshot().context.time).toBe(T1)
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(navigate).toHaveBeenCalledWith({ patch: { time: T1 }, mode: 'replace' })
+  })
+
+  it('un intervalo ya borrado queda vacío y no navega', async () => {
+    const { actor, navigate } = boot({ initialRaster: meta(T0), initialTimes: [meta(T0)], fetch: async () => meta(RANGE.from), fetchDay: async () => [] })
+    actor.send({ type: 'ROUTE_CHANGED', route: routeAt({ time: RANGE.from, range: RANGE }) })
+    await vi.waitFor(() => expect(actor.getSnapshot().matches({ timeline: 'empty', raster: 'shown' })).toBe(true))
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('Resumen ↔ Detalle conserva la observación visible en UNA navegación', () => {
+    const { actor, navigate } = boot({ route: { time: T1, range: RANGE }, initialRaster: meta(T1), initialTimes: [FROM, meta(T1), meta(T0)] })
+    actor.send({ type: 'SET_DETAIL', detail: true, time: T0 })
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(navigate).toHaveBeenCalledWith({ patch: { time: T0, detail: true }, mode: 'replace' })
+  })
+
+  it('salir vuelve al dato más reciente y reanuda el directo', () => {
+    const { actor, navigate } = boot({ route: { time: T1, range: RANGE }, initialRaster: meta(T1), initialTimes: [meta(T1)] })
+    expect(actor.getSnapshot().context.liveRefresh).toBe(false)
+    actor.send({ type: 'CLEAR_RANGE', now: '2026-07-11T05:00:00', live: true })
+    expect(navigate).toHaveBeenCalledWith({ patch: { time: null, range: null, detail: false }, mode: 'push' })
+    expect(actor.getSnapshot().context).toMatchObject({ liveRefresh: true, nowT: '2026-07-11T05:00:00' })
   })
 })
 

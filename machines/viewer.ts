@@ -7,6 +7,8 @@
 import type { BaseMapId } from '#shared/basemaps'
 import type { Product, Radar, RasterMeta, WindLevel } from '#shared/contract'
 import { assign, enqueueActions, fromPromise, setup } from 'xstate'
+import { nearestTime, sameRange } from '../utils/timeline/archive'
+import type { ArchiveRange } from '../utils/timeline/archive'
 import type { ViewerPrefs } from '../composables/useViewerPrefs'
 import type { CursorSample } from '../utils/map/cursor'
 import type { OverlayLayerId, PanelId } from './overlay'
@@ -36,12 +38,18 @@ export interface ViewerRouteState {
   sat: boolean
   satVariant: 'vis' | 'ir'
   satOpacity: number
+  /** intervalo del archivo (?from=…&to=…, D65); null = día en curso */
+  range: ArchiveRange | null
+  /** con más observaciones de las que caben, ver consecutivas (?detail=1) */
+  detail: boolean
 }
 
 export interface NavigatePatch {
   site?: string
   product?: number
   time?: string | null
+  range?: ArchiveRange | null
+  detail?: boolean
 }
 
 export interface NavigateParams {
@@ -74,7 +82,13 @@ export type ViewerEvent =
   | { type: 'MOUNTED' }
   | { type: 'SELECT_SITE', site: string }
   | { type: 'SELECT_PRODUCT', product: number }
-  | { type: 'SELECT_DAY', day: string }
+  /** intervalo elegido en el selector del archivo (D65) */
+  | { type: 'SELECT_RANGE', range: ArchiveRange }
+  /** Resumen ↔ Detalle; `time` es la observación visible, que se conserva */
+  | { type: 'SET_DETAIL', detail: boolean, time: string | null }
+  /** salir del intervalo hacia el dato más reciente. El reloj entra por
+   * payload: la máquina no lee la hora */
+  | { type: 'CLEAR_RANGE', now: string, live: boolean }
   /** checkbox "en vivo" de la barra de tiempo — true (default) mantiene un
    * loop que repide /api/rasters/day y salta siempre al último frame; se
    * apaga solo al mover el tiempo a mano o arrancar una animación */
@@ -103,6 +117,8 @@ interface ViewerContext {
   site: string
   product: number
   time: string | null
+  range: ArchiveRange | null
+  detail: boolean
   nowT: string
   raster: RasterMeta | null
   rasterError: string | null
@@ -174,6 +190,8 @@ const assignRoute = assign<ViewerContext, ViewerEvent, undefined, ViewerEvent, n
       site: route.site,
       product: route.product,
       time: route.time,
+      range: route.range,
+      detail: route.detail,
       opacity: route.opacity,
       base: route.base,
       layers: route.layers,
@@ -185,7 +203,8 @@ const assignRoute = assign<ViewerContext, ViewerEvent, undefined, ViewerEvent, n
       sat: route.sat,
       satVariant: route.satVariant,
       satOpacity: route.satOpacity,
-      ...(identityChanged ? { liveRefresh: true } : {}),
+      // un intervalo es una ventana fija: nada la sigue
+      ...(route.range ? { liveRefresh: false } : identityChanged ? { liveRefresh: true } : {}),
     }
   },
 )
@@ -217,7 +236,7 @@ export const viewerMachine = setup({
         throw new Error('fetchClosest sin proveer (.provide)')
       },
     ),
-    fetchDay: fromPromise<RasterMeta[], { site: string, product: number, day: string }>(
+    fetchDay: fromPromise<RasterMeta[], { site: string, product: number, day: string, range?: ArchiveRange }>(
       async () => {
         throw new Error('fetchDay sin proveer (.provide)')
       },
@@ -255,11 +274,11 @@ export const viewerMachine = setup({
       && route.time !== null
       && route.time === context.raster?.vol_time,
     /** el día objetivo de la timeline no cambia — evita refetch al hacer stepping dentro del mismo día */
-    sameDay: ({ context }, route: ViewerRouteState) =>
+    sameSeries: ({ context }, route: ViewerRouteState) =>
       route.site === context.site
       && route.product === context.product
-      && dayOf(route.time ?? context.nowT) === context.day,
-    sameDaySelected: ({ context }, day: string) => day === context.day,
+      && sameRange(route.range, context.range)
+      && (route.range !== null || dayOf(route.time ?? context.nowT) === context.day),
   },
   delays: {
     // cadencia del loop "en vivo" — /api/rasters/day cachea 30s (max-age),
@@ -274,13 +293,15 @@ export const viewerMachine = setup({
     site: input.route.site,
     product: input.route.product,
     time: input.route.time,
+    range: input.route.range,
+    detail: input.route.detail,
     nowT: input.nowT,
     raster: input.initialRaster,
     rasterError: input.initialError,
     day: dayOf(input.route.time ?? input.nowT),
     times: input.initialTimes,
     timelineError: input.initialTimelineError,
-    liveRefresh: true,
+    liveRefresh: input.route.range === null,
     atStart: false,
     atEnd: false,
     opacity: input.route.opacity,
@@ -550,6 +571,41 @@ export const viewerMachine = setup({
         },
       ],
     },
+    // Intervalo del archivo (D65). Todo va por la URL: el ROUTE_CHANGED que
+    // vuelve es quien carga. No se asigna `range` acá — la región 'timeline'
+    // compara el de la ruta con el del contexto para saber si recargar.
+    SELECT_RANGE: {
+      actions: [
+        assign({ liveRefresh: false }),
+        {
+          type: 'navigate',
+          params: ({ event }) => ({
+            patch: { time: event.range.from, range: event.range, detail: false },
+            mode: 'push' as const,
+          }),
+        },
+      ],
+    },
+    // un solo navigate con las dos cosas: dos seguidos partirían ambos de la
+    // ruta vieja y el segundo pisaría al primero
+    SET_DETAIL: {
+      actions: {
+        type: 'navigate',
+        params: ({ context, event }) => ({
+          patch: { time: event.time ?? context.time, detail: event.detail },
+          mode: 'replace' as const,
+        }),
+      },
+    },
+    CLEAR_RANGE: {
+      actions: [
+        assign({ liveRefresh: ({ event }) => event.live, nowT: ({ event }) => event.now }),
+        {
+          type: 'navigate',
+          params: { patch: { time: null, range: null, detail: false }, mode: 'push' as const },
+        },
+      ],
+    },
     // vista live servida en SSR: al montar, materializa el vol_time resuelto
     MOUNTED: {
       guard: ({ context }) => context.time === null && context.raster !== null,
@@ -766,17 +822,18 @@ export const viewerMachine = setup({
     timeline: {
       on: {
         ROUTE_CHANGED: [
-          { guard: { type: 'sameDay', params: ({ event }) => event.route } },
+          {
+            guard: { type: 'sameSeries', params: ({ event }) => event.route },
+            // un intervalo cruza días: `day` sigue a la observación mostrada
+            // porque los overlays piden su índice por día
+            actions: assign({ day: ({ context, event }) => dayOf(event.route.time ?? context.nowT) }),
+          },
           {
             target: '.loading',
             actions: assign({
               day: ({ context, event }) => dayOf(event.route.time ?? context.nowT),
             }),
           },
-        ],
-        SELECT_DAY: [
-          { guard: { type: 'sameDaySelected', params: ({ event }) => event.day } },
-          { target: '.jumping', actions: assign({ day: ({ event }) => event.day }) },
         ],
         // al prender el checkbox, saltar YA al dato más reciente en vez de
         // esperar al próximo tick del `after` de 'ready' (hasta
@@ -806,44 +863,12 @@ export const viewerMachine = setup({
         loading: {
           invoke: {
             src: 'fetchDay',
-            input: ({ context }) => ({ site: context.site, product: context.product, day: context.day }),
+            input: ({ context }) => ({ site: context.site, product: context.product, day: context.day, ...(context.range ? { range: context.range } : {}) }),
             onDone: [
               {
                 guard: ({ event }) => event.output.length > 0,
                 target: 'ready',
                 actions: assign({ times: ({ event }) => event.output, timelineError: null }),
-              },
-              { target: 'empty', actions: assign({ times: [], timelineError: null }) },
-            ],
-            onError: {
-              target: 'error',
-              actions: assign({
-                timelineError: ({ event }) =>
-                  event.error instanceof Error ? event.error.message : String(event.error),
-              }),
-            },
-          },
-        },
-        // el usuario eligió un día en el DayPicker: al resolver, salta al
-        // último frame de ese día (si tiene datos; si no, se queda vacío —
-        // sin frame al que saltar, no hay corrección de URL que hacer)
-        jumping: {
-          invoke: {
-            src: 'fetchDay',
-            input: ({ context }) => ({ site: context.site, product: context.product, day: context.day }),
-            onDone: [
-              {
-                guard: ({ event }) => event.output.length > 0,
-                target: 'ready',
-                actions: enqueueActions(({ event, enqueue }) => {
-                  const time = event.output.at(-1)!.vol_time
-                  enqueue.assign({ times: event.output, timelineError: null })
-                  enqueue.assign({ time })
-                  enqueue({
-                    type: 'navigate',
-                    params: { patch: { time }, mode: 'push' },
-                  })
-                }),
               },
               { target: 'empty', actions: assign({ times: [], timelineError: null }) },
             ],
@@ -862,6 +887,21 @@ export const viewerMachine = setup({
         // dispara una vez). Con liveRefresh apagado no navega a
         // 'refreshingTick', solo se reprograma a sí mismo sin hacer nada.
         ready: {
+          // Con intervalo, la observación mostrada tiene que ser una de las
+          // suyas: al cambiar de producto o de radar, la más cercana al
+          // instante pedido puede caer justo fuera.
+          always: {
+            guard: ({ context }) =>
+              context.range !== null
+              && context.time !== null
+              && context.times.length > 0
+              && !context.times.some(r => r.vol_time === context.time),
+            actions: enqueueActions(({ context, enqueue }) => {
+              const time = nearestTime(context.times.map(r => r.vol_time), context.time!)!
+              enqueue.assign({ time })
+              enqueue({ type: 'navigate', params: { patch: { time }, mode: 'replace' } })
+            }),
+          },
           after: {
             LIVE_REFRESH_INTERVAL: [
               { guard: ({ context }) => context.liveRefresh, target: 'refreshingTick' },
@@ -882,7 +922,7 @@ export const viewerMachine = setup({
         refreshingTick: {
           invoke: {
             src: 'fetchDay',
-            input: ({ context }) => ({ site: context.site, product: context.product, day: context.day }),
+            input: ({ context }) => ({ site: context.site, product: context.product, day: context.day, ...(context.range ? { range: context.range } : {}) }),
             onDone: [
               {
                 guard: ({ event }) => event.output.length > 0,
