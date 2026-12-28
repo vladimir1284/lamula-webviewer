@@ -707,7 +707,7 @@ const singleRadarPath = computed(() => {
 </script>
 
 <template>
-  <div class="relative flex h-screen w-screen overflow-hidden bg-lm-canvas text-lm-text" :class="{ 'lm-with-range': ctx.range }">
+  <div class="lm-screen relative flex w-screen overflow-hidden bg-lm-canvas text-lm-text" :class="{ 'lm-with-range': ctx.range }">
     <SeoIntro :heading="seo.heading" :paragraphs="seo.paragraphs" />
     <div class="relative min-w-0 flex-1 overflow-hidden">
       <ClientOnly>

@@ -68,7 +68,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex h-screen flex-col bg-lm-surface text-lm-text">
+  <div class="lm-screen flex flex-col bg-lm-surface text-lm-text">
     <header class="flex items-center gap-2.5 border-b border-lm-border px-4 py-2">
       <AppLogo :size="22" />
       <span class="text-lg font-bold">LAMULA WebViewer</span>

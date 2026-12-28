@@ -46,6 +46,7 @@ async function mockArchive(page: Page) {
 const shownTime = (page: Page) => new URL(page.url()).pathname.split('/').at(-1)
 
 test('de la barra al intervalo: cruza medianoche, no pasa de 24 y nada se reproduce solo', async ({ page }) => {
+  test.slow() // recorrido largo: a solas ya gasta 17-24 s de los 30
   const times = await mockArchive(page)
   await gotoHydrated(page, base + isoToPath(last))
 
@@ -230,7 +231,7 @@ test.describe('móvil', () => {
 
 // Móvil girado: el panel izquierdo abierto tapaba la hora, que es la única
 // puerta al archivo. Tablet: la franja con navegador no se sale.
-for (const [width, height] of [[844, 390], [768, 1024]] as const) {
+for (const [width, height] of [[844, 390], [768, 1024], [1280, 720]] as const) {
   test(`${width}×${height}: se llega al intervalo y la franja cabe`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await mockArchive(page)
@@ -240,6 +241,15 @@ for (const [width, height] of [[844, 390], [768, 1024]] as const) {
     await page.getByTestId('archive-apply').click()
     const box = (await page.getByTestId('range-bar').boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(width)
+    // en escritorio flota sobre la barra de tiempo y no la sobrepasa
+    const sheet = (await page.getByTestId('timeline').boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(sheet.x - 1)
+    expect(box.x + box.width).toBeLessThanOrEqual(sheet.x + sheet.width + 1)
+    const range = (await page.getByTestId('range-label').boundingBox())!
+    const status = (await page.getByTestId('range-status').boundingBox())!
+    expect(status.y).toBeGreaterThan(range.y + range.height / 3)
+    const exit = (await page.getByTestId('range-exit').boundingBox())!
+    expect(exit.x + exit.width).toBeLessThanOrEqual(box.x + box.width)
     const zoom = (await page.getByTestId('zoom-in').boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(zoom.x)
     const nav = (await page.getByTestId('range-nav').boundingBox())!

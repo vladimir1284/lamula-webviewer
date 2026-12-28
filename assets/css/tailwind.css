@@ -53,6 +53,15 @@
   }
 }
 
+/* Alto de pantalla completa. `100vh` en un móvil cuenta también lo que tapa la
+   barra de direcciones: el fondo de la página —la barra de tiempo, o entera si
+   está plegada— quedaba fuera y sin scroll para alcanzarlo. `dvh` es lo que se
+   ve; `vh` queda para navegadores sin él. */
+.lm-screen {
+  height: 100vh;
+  height: 100dvh;
+}
+
 /* Atribución del mapa base en móvil: la hoja del tiempo se pega al fondo y la
    tapaba, y la licencia de OpenStreetMap exige que se vea. Se sube por encima
    de la hoja (unos 145 px; 88 con el móvil girado). Tres clases para ganarle a

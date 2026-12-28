@@ -82,7 +82,7 @@ const views = computed(() => [
     <button
       type="button"
       data-testid="range-label"
-      class="min-h-lm-touch min-w-0 flex-1 text-left text-lm-caption leading-tight md:flex md:min-h-9 md:flex-none md:items-center md:gap-2 md:text-lm-label"
+      class="min-h-lm-touch min-w-0 flex-1 text-left text-lm-caption leading-tight md:min-h-9 md:flex-none md:text-lm-label md:leading-tight"
       @click="emit('open')"
     >
       <span class="font-semibold tabular-nums text-lm-text md:flex md:gap-1">
@@ -101,7 +101,7 @@ const views = computed(() => [
       :current="current"
       :detail="detail"
       :clock="clock"
-      class="order-last w-full sm:order-none sm:w-auto sm:min-w-32 sm:flex-1 md:w-64 md:flex-initial"
+      class="order-last w-full sm:order-none sm:w-auto sm:min-w-32 sm:flex-1"
       @move="emit('move', $event)"
     />
     <button

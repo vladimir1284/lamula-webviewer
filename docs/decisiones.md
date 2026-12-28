@@ -543,6 +543,12 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
   entra en Detalle ahí. Se confirma al soltar, porque cada observación es un ráster de más de un
   mega. Junto a la cuenta, la franja dice cada cuánto hay una observación («cada 15 min»), que es la
   diferencia entre las dos vistas.
+- **En escritorio la franja no sobrepasa la barra de tiempo**: mide lo mismo que ella cuando lleva
+  navegador, con el intervalo en un renglón y el tramo mostrado debajo.
+- **La página mide `100dvh`, no `100vh`** (`.lm-screen`): en un móvil `vh` cuenta lo que tapa la barra
+  de direcciones, así que la barra de tiempo salía cortada y, plegada, quedaba fuera de la pantalla
+  sin forma de recuperarla (fotos del usuario). Ningún emulador lo reproduce: hay que mirarlo en un
+  teléfono.
 - **La insignia de frescura habla de lo que se ve**, no solo del radar: con un intervalo abierto, o si
   la observación mostrada va más de 30 min por detrás de la última, dice «Archivo».
 - **Trampa que costó una regresión**: `watch(() => [a, b], fn)` se dispara con cualquier evento de la

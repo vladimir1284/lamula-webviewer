@@ -135,7 +135,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
     v-else
     id="timeline"
     data-testid="timeline"
-    class="relative rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:flex md:h-[60px] md:w-3/4 md:items-center md:rounded-lm-panel md:border md:px-4 md:py-0 md:shadow-lm-float"
+    class="relative rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:flex md:h-[60px] md:w-3/4 md:items-center md:max-lg:w-[calc(100%-2.5rem)] md:rounded-lm-panel md:border md:px-4 md:py-0 md:shadow-lm-float"
   >
     <!-- Pantalla baja (un móvil girado mide 640×360): la hoja se queda con lo
          imprescindible. Sin esto se comía 273 px de 360 — medido, no estimado
@@ -165,7 +165,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
 
     <!-- Intervalo del archivo (D65). En móvil es una fila más de la hoja; en
          `md:` flota encima para no romper los 60 px que comparte con la
-         leyenda, y su tope de ancho deja libres los botones de zoom. -->
+         leyenda, sin pasar nunca del ancho de la barra. -->
     <TimelineRangeBar
       v-if="range"
       :range="range"
@@ -176,7 +176,8 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
       :thinned="thinned"
       :clock="clock"
       :hide-live="hideLive"
-      class="relative mb-1 mt-1 md:absolute md:bottom-full md:left-0 md:m-0 md:mb-2 md:w-max md:max-w-[calc(100vw-6.25rem)] md:rounded-lm-xl xl:max-w-[calc(100vw-26.25rem)] md:border md:border-lm-border md:bg-lm-surface md:p-1.5 md:shadow-lm-float [@media(max-height:420px)]:mt-1"
+      class="relative mb-1 mt-1 md:absolute md:-left-px md:bottom-full md:m-0 md:mb-2 md:max-w-[calc(100%+2px)] md:rounded-lm-xl md:border md:border-lm-border md:bg-lm-surface md:p-1.5 md:shadow-lm-float [@media(max-height:420px)]:mt-1"
+      :class="thinned ? 'md:w-[calc(100%+2px)]' : 'md:w-max'"
       @open="emit('archive')"
       @exit="emit('exit-range')"
       @move="emit('move-window', $event)"
