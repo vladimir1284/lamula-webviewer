@@ -80,7 +80,7 @@ describe('ArchivePickerDialog', () => {
 })
 
 describe('TimelineRangeBar', () => {
-  const base = { range: { from: TIMES[0]!, to: TIMES.at(-1)! }, total: 310, times: TIMES.slice(0, 24), detail: false, thinned: true }
+  const base = { range: { from: TIMES[0]!, to: TIMES.at(-1)! }, all: TIMES.slice(0, 310), times: TIMES.slice(0, 24), detail: false, thinned: true }
 
   it('dice cuántas de cuántas, y en Detalle qué tramo', async () => {
     const w = mount(TimelineRangeBar, { props: base, global })
@@ -90,7 +90,7 @@ describe('TimelineRangeBar', () => {
   })
 
   it('sin conmutador si cabe entero', () => {
-    const w = mount(TimelineRangeBar, { props: { ...base, thinned: false, total: 9 }, global })
+    const w = mount(TimelineRangeBar, { props: { ...base, thinned: false, all: TIMES.slice(0, 9) }, global })
     expect(w.find('[data-testid="range-view-detail"]').exists()).toBe(false)
     expect(w.get('[data-testid="range-status"]').text()).toBe('9 observaciones')
   })

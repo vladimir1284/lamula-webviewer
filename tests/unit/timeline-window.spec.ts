@@ -88,4 +88,21 @@ describe('useTimelineWindow', () => {
     await nextTick()
     expect(w.view.value).toBe(before)
   })
+
+  it('moveTo lleva el tramo exacto, también con cambios encolados y entrando desde Resumen', async () => {
+    const { s, w, shown, times } = setup(310)
+    w.moveTo({ start: times[100]!, time: times[112]! })
+    s.detail = true
+    s.time = times[112]!
+    await nextTick()
+    expect(shown()).toEqual(times.slice(100, 124))
+    // la URL aún apunta a la vieja: el tramo no se mueve hasta que llega la suya
+    w.moveTo({ start: times[200]!, time: times[212]! })
+    s.time = times[113]!
+    await nextTick()
+    expect(shown()).toEqual(times.slice(100, 124))
+    s.time = times[212]!
+    await nextTick()
+    expect(shown()).toEqual(times.slice(200, 224))
+  })
 })

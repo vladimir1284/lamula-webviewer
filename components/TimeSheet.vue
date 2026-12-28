@@ -55,8 +55,8 @@ const props = withDefaults(defineProps<{
   collapsed?: boolean
   /** intervalo del archivo activo (D65); null = día en curso */
   range?: ArchiveRange | null
-  /** observaciones del intervalo, quepan o no en la barra */
-  rangeTotal?: number
+  /** todas las observaciones del intervalo, quepan o no en la barra */
+  rangeTimes?: string[]
   thinned?: boolean
   detail?: boolean
 }>(), {
@@ -70,7 +70,7 @@ const props = withDefaults(defineProps<{
   withWords: false,
   collapsed: false,
   range: null,
-  rangeTotal: 0,
+  rangeTimes: () => [],
   thinned: false,
   detail: false,
 })
@@ -85,6 +85,8 @@ const emit = defineEmits<{
   'archive': []
   'exit-range': []
   'update:detail': [detail: boolean]
+  /** llevar el tramo de la barra a otra parte del intervalo */
+  'move-window': [target: { start: string, time: string }]
 }>()
 
 /** Hora grande del barrido que se está viendo. */
@@ -163,19 +165,21 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
 
     <!-- Intervalo del archivo (D65). En móvil es una fila más de la hoja; en
          `md:` flota encima para no romper los 60 px que comparte con la
-         leyenda. -->
+         leyenda, y su tope de ancho deja libres los botones de zoom. -->
     <TimelineRangeBar
       v-if="range"
       :range="range"
-      :total="rangeTotal"
+      :all="rangeTimes"
       :times="times"
+      :current="current"
       :detail="detail"
       :thinned="thinned"
       :clock="clock"
       :hide-live="hideLive"
-      class="relative mb-1 mt-1 md:absolute md:bottom-full md:left-0 md:m-0 md:mb-2 md:rounded-lm-xl md:border md:border-lm-border md:bg-lm-surface md:p-1.5 md:shadow-lm-float [@media(max-height:420px)]:mt-1"
+      class="relative mb-1 mt-1 md:absolute md:bottom-full md:left-0 md:m-0 md:mb-2 md:w-max md:max-w-[calc(100vw-6.25rem)] md:rounded-lm-xl xl:max-w-[calc(100vw-26.25rem)] md:border md:border-lm-border md:bg-lm-surface md:p-1.5 md:shadow-lm-float [@media(max-height:420px)]:mt-1"
       @open="emit('archive')"
       @exit="emit('exit-range')"
+      @move="emit('move-window', $event)"
       @update:detail="emit('update:detail', $event)"
     />
 

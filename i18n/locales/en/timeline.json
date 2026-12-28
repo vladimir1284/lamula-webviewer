@@ -6,6 +6,7 @@
     "nextVolume": "Next volume scan",
     "menu": "Menu",
     "live": "Live",
+    "archived": "Archive",
     "liveLabel": "LIVE",
     "liveOn": "Live: following the latest data",
     "liveOff": "Live off",

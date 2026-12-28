@@ -281,6 +281,10 @@ let nearbyTimer: ReturnType<typeof setTimeout> | null = null
 
 // Panel de identidad desplegado en escritorio (D62).
 const detailsOpen = ref(true)
+// Móvil girado: con 390 px de alto el panel abierto tapa la barra de tiempo.
+onMounted(() => {
+  if (window.matchMedia('(min-width: 768px) and (max-height: 480px)').matches) detailsOpen.value = false
+})
 
 const mapPoint = ref<CursorSample | null>(null)
 const mapCenter = ref<{ lat: number, lon: number } | null>(null)
@@ -396,7 +400,7 @@ const { collapsed: timebarCollapsed, toggle: onToggleTimebar, hold: holdTimebar,
 // lista completa del día, solo para gating de step en el extremo (no se renderiza)
 const dayTimes = computed(() => ctx.value.times.map(r => r.vol_time))
 // Lo que dibuja la barra: nunca el día ni el intervalo enteros
-const { view: timelineWindowMeta, thinned: rangeThinned, neighbor: rangeNeighbor } = useTimelineWindow<RasterMeta>({
+const { view: timelineWindowMeta, thinned: rangeThinned, neighbor: rangeNeighbor, moveTo: moveWindow } = useTimelineWindow<RasterMeta>({
   rows: () => ctx.value.times,
   time: () => ctx.value.time,
   range: () => ctx.value.range,
@@ -539,6 +543,13 @@ function onExitRange() {
 }
 function onSetDetail(detail: boolean) {
   send({ type: 'SET_DETAIL', detail, time: displayedVolTime.value })
+}
+/** Navegador del intervalo: desde Resumen, además, entra en Detalle. */
+function onMoveWindow(target: { start: string, time: string }) {
+  stopAnimation()
+  moveWindow(target)
+  if (ctx.value.detail) send({ type: 'SELECT_TIME', time: target.time })
+  else send({ type: 'SET_DETAIL', detail: true, time: target.time })
 }
 /** «Seguir en directo» y un intervalo fijo se excluyen. */
 function onSetLiveRefresh(value: boolean) {
@@ -1116,6 +1127,7 @@ function onSatOpacityInput(event: Event) {
         :raster-fetch-error="rasterFetchError"
         :raster-empty="rasterEmpty"
         :raster="raster"
+        :archived="ctx.range !== null"
         :vol-time-parts="volTimeParts"
         :cog-error="ctx.cogError"
         :cursor-label="cursorLabel"
@@ -1224,7 +1236,7 @@ function onSatOpacityInput(event: Event) {
             :with-words="isReflectivity(productDef)"
             :collapsed="timebarCollapsed"
             :range="ctx.range"
-            :range-total="ctx.times.length"
+            :range-times="dayTimes"
             :thinned="rangeThinned"
             :detail="ctx.detail"
             @toggle-collapsed="onToggleTimebar"
@@ -1239,6 +1251,7 @@ function onSatOpacityInput(event: Event) {
             @archive="archiveDialog?.open()"
             @exit-range="onExitRange"
             @update:detail="onSetDetail"
+            @move-window="onMoveWindow"
           />
         </div>
       </div>

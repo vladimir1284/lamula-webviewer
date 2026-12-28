@@ -535,7 +535,16 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
 - **El intervalo vive en la URL** (`?from&to&detail`): se comparte, sobrevive a recargar y se deshace
   con un paso atrás. Tope de 96 h, para que un enlace manipulado no pida cientos de días. Las
   observaciones de un enlace viejo pueden haberse purgado: la barra lo dice y ofrece elegir otro.
-- **Intervalo y directo se excluyen.** Con intervalo no hay refresco; «En vivo» sale de él.
+- **Intervalo y directo se excluyen.** Con intervalo no hay refresco; «Quitar» sale de él y vuelve al
+  directo. Es una acción neutra: en verde y con el texto «En vivo» se leía como el estado de lo que
+  había en pantalla (visto por el usuario en un teléfono).
+- **Navegador del intervalo** (`TimelineRangeNav.vue`), solo cuando no cabe entero: el intervalo a lo
+  ancho y, encima, el tramo que muestra la barra. En Detalle se arrastra; en Resumen, tocar un punto
+  entra en Detalle ahí. Se confirma al soltar, porque cada observación es un ráster de más de un
+  mega. Junto a la cuenta, la franja dice cada cuánto hay una observación («cada 15 min»), que es la
+  diferencia entre las dos vistas.
+- **La insignia de frescura habla de lo que se ve**, no solo del radar: con un intervalo abierto, o si
+  la observación mostrada va más de 30 min por detrás de la última, dice «Archivo».
 - **Trampa que costó una regresión**: `watch(() => [a, b], fn)` se dispara con cualquier evento de la
   máquina, porque el getter devuelve un array nuevo cada vez. Dejó el play sin arrancar. Las fuentes
   van por separado: `watch([() => a, () => b], fn)`.

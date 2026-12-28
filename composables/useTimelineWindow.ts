@@ -32,6 +32,10 @@ export function useTimelineWindow<T extends { r2_key: string }>(options: Options
   /** Resumen: observación incluida a mano porque el reparto no la traía */
   let pin: string | null = null
   let scope = ''
+  /** Detalle: tramo pedido desde el navegador, a la espera de que la URL traiga
+   *  su observación. Por `time` y no de inmediato: entre medias el estado aún
+   *  apunta a la anterior, que arrastraría el tramo de vuelta. */
+  let pending: { start: string, time: string } | null = null
 
   function liveWindow(list: T[], t: string | null): T[] {
     const max = Math.min(frames(), MAX_BAR_FRAMES)
@@ -48,6 +52,10 @@ export function useTimelineWindow<T extends { r2_key: string }>(options: Options
   }
 
   function detailWindow(list: T[], t: string | null): T[] {
+    if (pending?.time === t) {
+      start = pending.start
+      pending = null
+    }
     const current = list.findIndex(r => timeOf(r) === t)
     const prev = start === null ? -1 : list.findIndex(r => timeOf(r) === start)
     const from = detailStart(list.length, current === -1 ? Math.max(prev, 0) : current, prev === -1 ? null : prev)
@@ -103,5 +111,10 @@ export function useTimelineWindow<T extends { r2_key: string }>(options: Options
     return (dir === 1 ? times.find(x => x > t) : times.findLast(x => x < t)) ?? null
   }
 
-  return { view: computed(() => view.value), thinned, neighbor }
+  /** Llamar ANTES de navegar a `time`; `start` abre el tramo que la contiene. */
+  function moveTo(target: { start: string, time: string }) {
+    pending = target
+  }
+
+  return { view: computed(() => view.value), thinned, neighbor, moveTo }
 }

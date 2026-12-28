@@ -9,7 +9,7 @@
 // FreshnessBadge (`bg-emerald-900`) y lo que ataba un test a una paleta.
 withDefaults(
   defineProps<{
-    state: 'live' | 'late' | 'alert'
+    state: 'live' | 'late' | 'alert' | 'archive'
     /** halo alrededor del punto: solo en 'live', donde comunica «latiendo» */
     pulse?: boolean
   }>(),
@@ -25,6 +25,7 @@ withDefaults(
       'border-lm-live-soft bg-lm-live-soft text-lm-live': state === 'live',
       'border-lm-late-border bg-lm-late-soft text-lm-late': state === 'late',
       'border-lm-alert-soft bg-lm-alert-soft text-lm-alert': state === 'alert',
+      'border-lm-border bg-lm-surface text-lm-text': state === 'archive',
     }"
   >
     <span
@@ -34,6 +35,7 @@ withDefaults(
         'bg-lm-live-dot': state === 'live',
         'bg-lm-late-dot': state === 'late',
         'bg-lm-alert-dot': state === 'alert',
+        'bg-lm-icon-subtle': state === 'archive',
         'ring-4': pulse ?? state === 'live',
         'ring-lm-live-soft': (pulse ?? state === 'live') && state === 'live',
         'ring-lm-late-soft': (pulse ?? false) && state === 'late',

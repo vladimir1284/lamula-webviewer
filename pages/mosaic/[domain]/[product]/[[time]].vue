@@ -298,6 +298,10 @@ watch(
 )
 // Panel de identidad desplegado en escritorio (D62).
 const detailsOpen = ref(true)
+// Móvil girado: con 390 px de alto el panel abierto tapa la barra de tiempo.
+onMounted(() => {
+  if (window.matchMedia('(min-width: 768px) and (max-height: 480px)').matches) detailsOpen.value = false
+})
 
 onMounted(() => {
   send({ type: 'MOUNTED' })
@@ -419,7 +423,7 @@ const { collapsed: timebarCollapsed, toggle: onToggleTimebar, hold: holdTimebar,
 const dayTimes = computed(() => ctx.value.times.map(r => r.slot_time))
 
 // Lo que dibuja la barra: nunca el día ni el intervalo enteros
-const { view: timelineWindowMeta, thinned: rangeThinned, neighbor: rangeNeighbor } = useTimelineWindow<MosaicRasterMeta>({
+const { view: timelineWindowMeta, thinned: rangeThinned, neighbor: rangeNeighbor, moveTo: moveWindow } = useTimelineWindow<MosaicRasterMeta>({
   rows: () => ctx.value.times,
   time: () => ctx.value.time,
   range: () => ctx.value.range,
@@ -542,6 +546,13 @@ function onExitRange() {
 }
 function onSetDetail(detail: boolean) {
   send({ type: 'SET_DETAIL', detail, time: displayedSlotTime.value })
+}
+/** Navegador del intervalo: desde Resumen, además, entra en Detalle. */
+function onMoveWindow(target: { start: string, time: string }) {
+  stopAnimation()
+  moveWindow(target)
+  if (ctx.value.detail) send({ type: 'SELECT_TIME', time: target.time })
+  else send({ type: 'SET_DETAIL', detail: true, time: target.time })
 }
 /** «Seguir en directo» y un intervalo fijo se excluyen. */
 function onSetLiveRefresh(value: boolean) {
@@ -879,7 +890,7 @@ class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:
             :with-words="isReflectivity(productDef)"
             :collapsed="timebarCollapsed"
             :range="ctx.range"
-            :range-total="ctx.times.length"
+            :range-times="dayTimes"
             :thinned="rangeThinned"
             :detail="ctx.detail"
             @toggle-collapsed="onToggleTimebar"
@@ -894,6 +905,7 @@ class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:
             @archive="archiveDialog?.open()"
             @exit-range="onExitRange"
             @update:detail="onSetDetail"
+            @move-window="onMoveWindow"
           />
         </div>
       </div>

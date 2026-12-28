@@ -138,7 +138,7 @@ describe('TimeSheet', () => {
   it('con intervalo: franja con el tramo, salida y sin «Ahora» en la pista', async () => {
     const w = mountSheet()
     expect(w.find('[data-testid="range-bar"]').exists()).toBe(false)
-    await w.setProps({ range: { from: TIMES[0]!, to: TIMES[2]! }, rangeTotal: 342, thinned: true, detail: false })
+    await w.setProps({ range: { from: TIMES[0]!, to: TIMES[2]! }, rangeTimes: Array.from({ length: 342 }, (_, i) => new Date(Date.parse(`${TIMES[0]}Z`) + i * 60_000).toISOString().slice(0, 19)), thinned: true, detail: false })
     expect(w.get('[data-testid="range-status"]').text()).toBe('3 de 342')
     expect(w.find('[data-testid="timeline-end"]').exists()).toBe(true)
     expect(w.text()).not.toContain('Ahora')

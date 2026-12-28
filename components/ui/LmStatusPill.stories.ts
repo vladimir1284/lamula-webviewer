@@ -22,6 +22,7 @@ export const Estados: Story = {
       <LmStatusPill state="live"><span class="font-semibold">En vivo</span><span class="text-lm-text-muted">· hace 2 min</span></LmStatusPill>
       <LmStatusPill state="late">Datos retrasados · hace 10 h</LmStatusPill>
       <LmStatusPill state="alert">Sin datos</LmStatusPill>
+      <LmStatusPill state="archive">Archivo</LmStatusPill>
     </div>`,
   }),
 }

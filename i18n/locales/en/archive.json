@@ -45,7 +45,9 @@
       "detail": "Detail",
       "count": "{shown} of {total}",
       "all": "{n} scan | {n} scans",
-      "live": "Live",
+      "every": "every {every}",
+      "exitLive": "Clear range and go back to live",
+      "nav": "Section of the range shown on the bar",
       "exit": "Clear"
     },
     "gone": "This range is no longer in the archive.",

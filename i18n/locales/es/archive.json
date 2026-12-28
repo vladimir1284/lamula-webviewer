@@ -45,7 +45,9 @@
       "detail": "Detalle",
       "count": "{shown} de {total}",
       "all": "{n} observación | {n} observaciones",
-      "live": "En vivo",
+      "every": "cada {every}",
+      "exitLive": "Quitar intervalo y volver a en vivo",
+      "nav": "Tramo que muestra la barra dentro del intervalo",
       "exit": "Quitar"
     },
     "gone": "Este intervalo ya no está en el archivo.",

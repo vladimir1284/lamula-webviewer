@@ -88,6 +88,28 @@ test('de la barra al intervalo: cruza medianoche, no pasa de 24 y nada se reprod
   await expect(page).not.toHaveURL(/detail=1/)
   expect(shownTime(page)).toBe(inside[at + 1])
 
+  // el navegador: tocar a la mitad entra en Detalle allí; arrastrar lo lleva al final
+  const nav = page.getByTestId('range-nav')
+  const box = (await nav.boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(page).toHaveURL(/detail=1/)
+  const middle = inside.indexOf(shownTime(page)!)
+  expect(Math.abs(middle - inside.length / 2)).toBeLessThan(inside.length * 0.1)
+  const frame = (await page.getByTestId('range-nav-frame').boundingBox())!
+  await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width, frame.y, { steps: 5 })
+  await expect(page.getByTestId('range-nav-bubble')).toBeVisible()
+  expect(inside.indexOf(shownTime(page)!)).toBe(middle)
+  await page.mouse.up()
+  await expect.poll(() => inside.indexOf(shownTime(page)!)).toBeGreaterThanOrEqual(inside.length - 24)
+  await expect(page.getByTestId('timeline-tick')).toHaveCount(24)
+  await expect(page.getByTestId('timeline-next')).toBeEnabled()
+
+  // nada en pantalla dice «En vivo» con un intervalo abierto
+  await expect(page.getByTestId('freshness-badge')).toHaveText('Archivo')
+  await expect(page.getByText('En vivo', { exact: true })).toHaveCount(0)
+
   // un solo paso atrás deshace el intervalo entero
   await page.goBack()
   await expect(page.getByTestId('range-bar')).toHaveCount(0)
@@ -205,3 +227,24 @@ test.describe('móvil', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
   })
 })
+
+// Móvil girado: el panel izquierdo abierto tapaba la hora, que es la única
+// puerta al archivo. Tablet: la franja con navegador no se sale.
+for (const [width, height] of [[844, 390], [768, 1024]] as const) {
+  test(`${width}×${height}: se llega al intervalo y la franja cabe`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await mockArchive(page)
+    await gotoHydrated(page, base + isoToPath(last))
+    await page.getByTestId('archive-open').click()
+    await page.getByTestId('archive-preset-all').click()
+    await page.getByTestId('archive-apply').click()
+    const box = (await page.getByTestId('range-bar').boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    const zoom = (await page.getByTestId('zoom-in').boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(zoom.x)
+    const nav = (await page.getByTestId('range-nav').boundingBox())!
+    expect(nav.width).toBeGreaterThanOrEqual(120)
+    await page.getByTestId('range-exit').click()
+    await expect(page.getByTestId('range-bar')).toHaveCount(0)
+  })
+}
