@@ -2,6 +2,7 @@
 //
 // Las coordenadas son deliberadamente simples (un grado de latitud ≈ 111,2 km)
 // para que los radios de cada caso se lean sin calculadora.
+import { parseViewerRoute } from '~/composables/useViewerRoute'
 import { describe, expect, it } from 'vitest'
 import type { AlertRule, Phenomenon } from '../../shared/contract'
 import { DEFAULT_ALERT_THRESHOLDS } from '../../shared/contract'
@@ -343,7 +344,7 @@ describe('inQuietHours', () => {
 describe('alertDeepLink', () => {
   it('abre el volumen y la celda con el panel de celdas', () => {
     const url = alertDeepLink({ siteId: 'BYX', volTime: VOL, trigger: 'cell_dbz', cellId: 'A0' })
-    expect(url).toBe('/BYX/N0B/20260711T030818?layers=cells&panel=cells&cell=A0')
+    expect(url).toBe('/BYX/153/20260711T030818?layers=cells&panel=cells&cell=A0')
   })
 
   it('tvs y meso encienden también la capa de mesociclones', () => {
@@ -358,7 +359,14 @@ describe('alertDeepLink', () => {
 
   it('rayos abren su capa y ningún panel', () => {
     const url = alertDeepLink({ siteId: 'BYX', volTime: VOL, trigger: 'lightning' })
-    expect(url).toBe('/BYX/N0B/20260711T030818?layers=lightning')
+    expect(url).toBe('/BYX/153/20260711T030818?layers=lightning')
+  })
+
+  it('el producto es uno que la ruta del visor acepta', () => {
+    const url = alertDeepLink({ siteId: 'BYX', volTime: VOL, trigger: 'cell_dbz', cellId: 'A0' })
+    const [, site, product, time] = new URL(url, 'http://x').pathname.split('/')
+    const route = { params: { site, product, time }, query: {} } as unknown as Parameters<typeof parseViewerRoute>[0]
+    expect(parseViewerRoute(route)).toMatchObject({ site: 'BYX', product: 153 })
   })
 
   it('respeta el prefijo de locale', () => {

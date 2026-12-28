@@ -180,8 +180,19 @@ describe('runTick — envío y deduplicación', () => {
     expect(h.sent).toHaveLength(1)
     expect(h.sent[0]!.title).toContain('BYX')
     expect(h.sent[0]!.body).toContain('60')
-    expect(h.sent[0]!.url).toBe('/BYX/N0B/20260711T030818?layers=cells&panel=cells&cell=A0')
+    expect(h.sent[0]!.url).toBe('/BYX/153/20260711T030818?layers=cells&panel=cells&cell=A0')
     expect(h.sent[0]!.tag).toBe('cell_dbz:BYX:A0')
+  })
+
+  it('un dispositivo en inglés recibe el enlace en su idioma', async () => {
+    await h.dal.upsertDevice('h1', {
+      endpoint: device().endpoint,
+      keys: { p256dh: 'p', auth: 'a' },
+      platform: 'web',
+      locale: 'en-US',
+    })
+    await runTick(h.deps)
+    expect(h.sent[0]!.url).toMatch(/^\/en\/BYX\//)
   })
 
   it('dos ticks sobre el mismo volumen envían UNA notificación', async () => {
