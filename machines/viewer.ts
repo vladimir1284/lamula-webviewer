@@ -82,7 +82,8 @@ export type ViewerEvent =
   | { type: 'SELECT_TIME', time: string }
   | { type: 'STEP', dir: 1 | -1 }
   | { type: 'SET_OPACITY', value: number }
-  | { type: 'SELECT_BASE', base: BaseMapId }
+  /** `auto`: lo pone el tema, no el usuario — se aplica pero no se guarda */
+  | { type: 'SELECT_BASE', base: BaseMapId, auto?: boolean }
   | { type: 'CURSOR_MOVE', sample: CursorSample | null }
   | { type: 'COG_ERROR', message: string }
   | { type: 'TOGGLE_LAYER', layer: OverlayLayerId }
@@ -189,7 +190,8 @@ const assignRoute = assign<ViewerContext, ViewerEvent, undefined, ViewerEvent, n
   },
 )
 
-// toda navegación deja las prefs al día (site/product/opacity/base — nunca el time)
+// toda navegación deja las prefs al día (site/product/opacity — nunca
+// el time, ni `base`: esa solo la escribe una elección en el selector)
 const persistRouteParams = {
   type: 'persistPrefs' as const,
   params: ({ event }: { event: ViewerEvent }) => {
@@ -198,7 +200,6 @@ const persistRouteParams = {
       site: route.site,
       product: route.product,
       opacity: route.opacity,
-      base: route.base,
     }
   },
 }
@@ -317,7 +318,6 @@ export const viewerMachine = setup({
             site: context.site,
             product: context.product,
             opacity: event.value,
-            base: context.base,
           }),
         },
         {
@@ -335,28 +335,31 @@ export const viewerMachine = setup({
     // mapa base (catálogo en shared/basemaps.ts): pref personal + shareable,
     // mismo doble efecto que SET_OPACITY (persistPrefs + syncQuery)
     SELECT_BASE: {
-      actions: [
-        assign({ base: ({ event }) => event.base }),
-        {
-          type: 'persistPrefs',
-          params: ({ context, event }) => ({
-            site: context.site,
-            product: context.product,
-            opacity: context.opacity,
-            base: event.base,
-          }),
-        },
-        {
+      actions: enqueueActions(({ context, event, enqueue }) => {
+        enqueue.assign({ base: event.base })
+        if (!event.auto) {
+          enqueue({
+            type: 'persistPrefs',
+            params: {
+              site: context.site,
+              product: context.product,
+              opacity: context.opacity,
+              base: event.base,
+              baseExplicit: true,
+            },
+          })
+        }
+        enqueue({
           type: 'syncQuery',
-          params: ({ context, event }) => ({
+          params: {
             opacity: context.opacity,
             base: event.base,
             sat: context.sat,
             satVariant: context.satVariant,
             satOpacity: context.satOpacity,
-          }),
-        },
-      ],
+          },
+        })
+      }),
     },
     // capa de fondo GOES (D23-adyacente): shareable en la URL como layers/panel/cell,
     // pero NUNCA en localStorage (no es una pref personal) — de ahí que reuse

@@ -4,7 +4,7 @@
 //
 // El diálogo no sabe nada de OpenLayers: recibe el handle de captura que
 // RadarMap expone con defineExpose y se lo pasa a `captureMap`.
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import type { Palette } from '#shared/products'
 import type { BaseMapId } from '#shared/basemaps'
 import { attributionsFor } from '#shared/attributions'
@@ -59,7 +59,15 @@ const error = ref<string | null>(null)
 const notice = ref<string | null>(null)
 const outSize = ref<{ w: number, h: number } | null>(null)
 
-const canCopy = canCopyImages()
+// Tras montar: ni el portapapeles ni `MediaRecorder` existen en el servidor, y
+// resolverlos en setup pintaba en cliente botones que el HTML del SSR no traía
+// (desajuste de hidratación en cada carga).
+const canCopy = ref(false)
+const videoMime = ref<string | null>(null)
+onMounted(() => {
+  canCopy.value = canCopyImages()
+  videoMime.value = pickVideoMime()
+})
 
 let rendered: HTMLCanvasElement | null = null
 
@@ -243,7 +251,6 @@ const SEQUENCE_DELAY_MS = 400
 /** frames del bucle de rayos: 20 sobre 5 s = 4 fps, suficiente para el fade */
 const PHASE_FRAMES = 20
 
-const videoMime = pickVideoMime()
 // la preferencia la pone el usuario; la disponibilidad manda sobre ella. Sin
 // pool de animación no hay secuencia que recorrer, y forzar el ref dejaría la
 // elección pegada en 'phase' cuando el pool aparece después.
@@ -287,7 +294,7 @@ async function generateAnimation() {
     const result = await exportAnimation(handle, {
       tasks,
       format,
-      videoMime: videoMime ?? undefined,
+      videoMime: videoMime.value ?? undefined,
       // 1× siempre: el tope de área de canvas de iOS y el coste de cuantizar
       // hacen que 2× no sea una opción para una secuencia
       capture: { pixelRatio: 1, watermark: logo.value, onTaint: 'skip' },
@@ -473,6 +480,7 @@ defineExpose({
             type="file"
             accept="image/*"
             data-testid="export-avatar-file"
+            :aria-label="t('export.brand.includeAvatar')"
             class="w-36 shrink-0 text-xs text-lm-text-muted file:mr-2 file:rounded-lm-sm file:border-0 file:bg-lm-surface-muted file:px-2 file:py-1 file:text-lm-text"
             @change="pickAvatar"
           >

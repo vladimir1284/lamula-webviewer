@@ -18,7 +18,6 @@ import { useFeedbackActor } from '../../../../composables/useFeedbackActor'
 import { useSeoPage, useSeoProduct } from '../../../../composables/useSeoPage'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
-import { defaultBaseForTheme } from '#shared/basemaps'
 import type { OverlayLayerId } from '../../../../machines/overlay'
 import type {
   LightningBucketFile,
@@ -34,7 +33,7 @@ import { isReflectivity, rasterProductDef } from '#shared/products'
 import { mosaicLayersQueryPatch, mosaicQueryPatch, parseMosaicRoute, useMosaicNavigate } from '../../../../composables/useMosaicRoute'
 import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../../composables/useViewerPrefs'
 import { useTimebar } from '../../../../composables/useTimebarVisibility'
-import { useThemeState } from '../../../../composables/useTheme'
+import { useThemeBase } from '../../../../composables/useThemeBase'
 import { animationMachine } from '../../../../machines/animation'
 import { mosaicViewerMachine } from '../../../../machines/mosaic-viewer'
 import type {
@@ -295,9 +294,6 @@ watch(
 // Panel de identidad desplegado en escritorio (D62).
 const detailsOpen = ref(true)
 
-// Tema resuelto (D62): solo se lee, los efectos los monta app.vue.
-const { resolved: resolvedTheme } = useThemeState()
-
 onMounted(() => {
   send({ type: 'MOUNTED' })
   // prefs de display (D28): localStorage no existe en SSR — el contexto
@@ -313,21 +309,21 @@ onMounted(() => {
       showPalette: prefs?.showPalette ?? PREF_DEFAULTS.showPalette,
     },
   })
-  applyDefaultBase(prefs?.base)
+  applyInitialBase()
   // nunca en SSR (onMounted es client-only) — evita el doble fetch
   // servidor+cliente de las capas que vengan encendidas en la URL
   send({ type: 'OVERLAY_INIT' })
 })
 
-// Mapa base por defecto (D62), igual que en el viewer de un solo radar: la
-// URL manda, debajo lo guardado, y solo si no hay nada el tema decide.
-function applyDefaultBase(saved: BaseMapId | undefined) {
-  if (route.query.base !== undefined) return
-  const base = saved ?? defaultBaseForTheme(resolvedTheme.value)
-  if (base !== ctx.value.base) send({ type: 'SELECT_BASE', base })
-}
-
 const ctx = computed(() => snapshot.value.context)
+
+// Mapa base por defecto (D62): `?base=` manda, debajo la elección guardada y,
+// sin ninguna, el tema — también cuando cambia en caliente.
+const { applyInitialBase } = useThemeBase({
+  current: () => ctx.value.base,
+  inUrl: () => route.query.base !== undefined,
+  select: base => send({ type: 'SELECT_BASE', base }),
+})
 const rasterProducts = computed(() => (products.value ?? []).filter(p => p.kind === 'raster'))
 const productDef = computed(() => rasterProductDef(ctx.value.product))
 const raster = computed(() => (snapshot.value.matches({ raster: 'shown' }) ? ctx.value.raster : null))
@@ -561,8 +557,9 @@ const displayedSlotTime = computed(() =>
 // Identidad del dato tal como la lee quien recibe la imagen fuera de la app:
 // el dominio no es un radar, así que el nombre legible lleva la palabra
 // "mosaico" — si no, un `GULF — Reflectividad` se confundiría con un sitio.
+const productLabel = useProductLabel()
 const exportProductName = computed(() =>
-  productDef.value ? `${productDef.value.name} (${productDef.value.mnemonic})` : String(ctx.value.product),
+  productDef.value ? `${productLabel(productDef.value, '')} (${productDef.value.mnemonic})` : String(ctx.value.product),
 )
 const exportSiteName = computed(() => {
   const label = t('mosaic.badgeLabel')
@@ -678,7 +675,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 const singleRadarPath = computed(() => {
   const first = domainSites.value[0]?.site_id
-  return first ? `/${first}/${ctx.value.product}` : '/'
+  return localePath(first ? `/${first}/${ctx.value.product}` : '/')
 })
 </script>
 
@@ -820,7 +817,7 @@ const singleRadarPath = computed(() => {
 
       <div
 class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:right-5"
-        :class="productDef && !ctx.showPalette ? 'md:left-20' : 'md:left-[400px]'">
+        :class="productDef && !ctx.showPalette ? 'md:left-20' : 'lm-timebar-dock md:left-[400px]'">
         <div class="pointer-events-auto">
           <p v-if="timelineFetchError" data-testid="mosaic-timeline-error" role="alert" class="rounded-lm-md border border-lm-late-border bg-lm-late-soft p-3 text-lm-body-sm text-lm-late shadow-lm-float">
             {{ t('status.timeline.mosaicError', { detail: timelineFetchError }) }}

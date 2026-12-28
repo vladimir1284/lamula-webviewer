@@ -26,6 +26,9 @@ async function gotoHydrated(page: import('@playwright/test').Page, url: string) 
   await page.waitForLoadState('networkidle')
 }
 
+// `/` detecta el idioma del navegador; los títulos de este spec son los de es.
+test.use({ locale: 'es-ES' })
+
 test('el shell renderiza servido por el runtime de Pages', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByTestId('radar-chip-toggle')).toBeVisible()

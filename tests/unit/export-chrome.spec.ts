@@ -80,7 +80,7 @@ describe('chromeLayout', () => {
 
   it('modo none: layout vacío', () => {
     expect(chromeLayout({ ...BASE, mode: 'none' }, 800, 600))
-      .toEqual({ barHeight: 0, lines: [], legend: null, attribution: null, avatar: null, textX: 0 })
+      .toEqual({ barHeight: 0, lines: [], legend: null, attribution: null, avatar: null, textX: 0, textY: 0 })
   })
 
   it('cada parte desactivada desaparece y encoge la franja', () => {
@@ -137,6 +137,13 @@ describe('chromeLayout', () => {
 
   it('sin paleta no hay leyenda aunque la parte esté activa', () => {
     expect(chromeLayout({ ...BASE, palette: null }, 800, 600).legend).toBeNull()
+  })
+
+  it('en un móvil la leyenda baja bajo el texto en vez de pisarlo', () => {
+    const l = chromeLayout(BASE, 360, 740)
+    const textBottom = l.textY + l.lines.reduce((acc, x) => acc + x.size, 0)
+    expect(l.legend!.y).toBeGreaterThan(textBottom)
+    expect(l.barHeight).toBeGreaterThan(chromeLayout(BASE, 800, 740).barHeight)
   })
 
   it('el ancho de la leyenda queda acotado en viewports extremos', () => {

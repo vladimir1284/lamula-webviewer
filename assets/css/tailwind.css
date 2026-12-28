@@ -52,3 +52,33 @@
     box-shadow: inset 0 0 0 5px var(--lm-focus-halo) !important;
   }
 }
+
+/* Atribución del mapa base en móvil: la hoja del tiempo se pega al fondo y la
+   tapaba, y la licencia de OpenStreetMap exige que se vea. Se sube por encima
+   de la hoja (unos 145 px; 88 con el móvil girado). Tres clases para ganarle a
+   `.ol-attribution.ol-uncollapsible` de ol.css. */
+@media (max-width: 767px) {
+  .ol-viewport .ol-control.ol-attribution {
+    bottom: calc(9.75rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 767px) and (max-height: 420px) {
+  .ol-viewport .ol-control.ol-attribution {
+    bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Tablet: leyenda (360 px) y barra de tiempo no caben en la misma banda — los
+   botones del final quedaban fuera de la pantalla. La barra sube un piso. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .lm-timebar-dock {
+    bottom: 5rem !important;
+    left: 1.25rem !important;
+  }
+
+  .lm-timebar-dock #timeline {
+    width: 100%;
+    max-width: 40rem;
+  }
+}

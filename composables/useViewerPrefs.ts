@@ -10,6 +10,9 @@ export interface ViewerPrefs {
   product: number
   opacity: number
   base: BaseMapId
+  /** el usuario eligió `base` a mano — ver `chosenBase`. Ausente en lo
+   * guardado antes de existir el campo, por eso es opcional y sin bump de v */
+  baseExplicit?: boolean
   /** overlay de alcance del radar visible */
   coverage: boolean
   units: 'imperial' | 'si'
@@ -189,6 +192,20 @@ export function loadPrefs(): ViewerPrefs | null {
   }
 }
 
+/**
+ * Mapa base elegido por el usuario, o `undefined` si debe seguir al tema.
+ *
+ * `base` por sí solo no lo dice: hasta que existió `baseExplicit` se escribía
+ * también el default del tema (y `osm` al cambiar cualquier otra preferencia).
+ * En esos datos `osm` y `carto-dark` son ambiguos y se tratan como default;
+ * los otros dos solo pudieron salir del selector.
+ */
+export function chosenBase(prefs: ViewerPrefs | null): BaseMapId | undefined {
+  if (!prefs) return undefined
+  if (prefs.baseExplicit) return prefs.base
+  return prefs.base === 'carto-voyager' || prefs.base === 'carto-positron' ? prefs.base : undefined
+}
+
 export function savePrefs(patch: Partial<Omit<ViewerPrefs, 'v'>>): void {
   if (typeof localStorage === 'undefined') return
   const current = loadPrefs()
@@ -198,6 +215,7 @@ export function savePrefs(patch: Partial<Omit<ViewerPrefs, 'v'>>): void {
     product: current?.product ?? PREF_DEFAULTS.product,
     opacity: current?.opacity ?? PREF_DEFAULTS.opacity,
     base: current?.base ?? PREF_DEFAULTS.base,
+    ...(current?.baseExplicit ? { baseExplicit: true } : {}),
     coverage: current?.coverage ?? PREF_DEFAULTS.coverage,
     units: current?.units ?? PREF_DEFAULTS.units,
     clock: current?.clock ?? PREF_DEFAULTS.clock,

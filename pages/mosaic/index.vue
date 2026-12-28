@@ -5,6 +5,7 @@
 import { onMounted } from 'vue'
 
 const { t } = useI18n()
+const localePath = useLocalePath()
 
 const N0B = 153
 const { data: domains, error: domainsError } = await useFetch('/api/mosaic/domains')
@@ -16,7 +17,7 @@ onMounted(() => {
   const product = rasterProducts.some(p => p.code === N0B) ? N0B : rasterProducts[0]?.code
 
   if (domain && product != null) {
-    navigateTo(`/mosaic/${domain}/${product}`, { replace: true })
+    navigateTo(localePath(`/mosaic/${domain}/${product}`), { replace: true })
   }
 })
 </script>

@@ -149,7 +149,8 @@ function onHandleUp() {
     <div
       class="pointer-events-auto fixed inset-x-0 bottom-0 flex flex-col overflow-hidden rounded-t-lm-sheet bg-lm-surface shadow-lm-sheet md:inset-x-auto md:bottom-5 md:top-5 md:rounded-lm-panel md:border md:border-lm-border md:shadow-lm-float"
       :class="[
-        height === 'full' ? 'top-14' : 'top-[286px]',
+        // girado, 286 px de separación no dejaban ni un renglón de contenido
+        height === 'full' ? 'top-14' : 'top-[286px] [@media(max-height:420px)]:top-3',
         side === 'right' ? 'md:right-5' : 'md:left-5',
       ]"
       :style="{

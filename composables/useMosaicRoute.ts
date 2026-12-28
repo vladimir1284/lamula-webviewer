@@ -105,10 +105,12 @@ export function mosaicPath(sel: { domain: string, product: number, time: string 
 export function useMosaicNavigate() {
   const route = useRoute()
   const router = useRouter()
+  // conserva el prefijo de idioma, igual que useViewerNavigate
+  const localePath = useLocalePath()
   return (patch: MosaicNavigatePatch, mode: 'push' | 'replace') => {
     const current = parseMosaicRoute(route)
     if (!current) return
     const next = { ...current, ...patch }
-    router[mode]({ path: mosaicPath(next), query: route.query })
+    router[mode]({ path: localePath(mosaicPath(next)), query: route.query })
   }
 }

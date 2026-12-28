@@ -136,6 +136,7 @@ const fmt = (v: number | null, digits = 0) => (v === null ? '—' : v.toFixed(di
             <input
               type="checkbox"
               :data-testid="`cell-past-${row.cellId}`"
+              :aria-label="`${t('data.cells.pastTitle')} — ${row.cellId}`"
               :disabled="!row.hasPast"
               :checked="pastCellIds.includes(row.cellId)"
               @click.stop
@@ -146,6 +147,7 @@ const fmt = (v: number | null, digits = 0) => (v === null ? '—' : v.toFixed(di
             <input
               type="checkbox"
               :data-testid="`cell-future-${row.cellId}`"
+              :aria-label="`${t('data.cells.futureTitle')} — ${row.cellId}`"
               :disabled="!row.hasForecast"
               :checked="futureCellIds.includes(row.cellId)"
               @click.stop

@@ -202,8 +202,14 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
           <span class="text-lm-time leading-none tabular-nums text-lm-text">{{ timeLabel }}</span>
           <span class="hidden whitespace-nowrap text-lm-body-sm leading-none text-lm-text-muted md:inline [@media(max-height:420px)]:inline">{{ zone }}</span>
         </p>
-        <p class="truncate text-lm-caption leading-tight text-lm-text-muted md:hidden [@media(max-height:420px)]:hidden">
-          {{ zone }} · {{ dateLabel }}
+        <!-- Zona y fecha envuelven en vez de truncar: a 360 px la fecha
+             quedaba en «10…», y sin ella la hora no dice de qué día es. -->
+        <p
+          data-testid="timeline-date-mobile"
+          class="flex flex-wrap gap-x-1.5 text-lm-caption leading-tight text-lm-text-muted md:hidden [@media(max-height:420px)]:hidden"
+        >
+          <span class="whitespace-nowrap">{{ dateLabel }}</span>
+          <span class="whitespace-nowrap">{{ zone }}</span>
         </p>
       </div>
 
@@ -222,6 +228,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
           v-if="showPlay"
           :interactive="true"
           data-testid="timeline-speed"
+          class="[@media(max-width:359px)]:hidden"
           :label="t('timeline.speed')"
           @click="emit('menu')"
         >

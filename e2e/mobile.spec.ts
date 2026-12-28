@@ -57,6 +57,16 @@ test.describe('timebar en móvil', () => {
     expect(overflow, 'la página no puede desplazarse en horizontal').toBeLessThanOrEqual(0)
   })
 
+  test('fecha, zona y atribución del mapa se ven enteras', async ({ page }) => {
+    await gotoViewer(page, series.times.at(-1)!)
+    const date = page.getByTestId('timeline-date-mobile')
+    expect(await date.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+
+    const attribution = await box(page.locator('.ol-attribution'))
+    const timeline = await box(page.getByTestId('timeline'))
+    expect(attribution.y + attribution.height).toBeLessThanOrEqual(timeline.y)
+  })
+
   test('las pastillas de ventana y velocidad abren el menú', async ({ page }) => {
     await gotoViewer(page, series.times.at(-1)!)
     await page.getByTestId('timeline-menu').click()
@@ -563,13 +573,39 @@ test.describe('la barra de tiempo se pliega sola', () => {
   test.use({ viewport: { width: 1440, height: 900 }, storageState: { cookies: [], origins: [] } })
 
   test('a los 5 s se pliega; abierta a mano, se queda', async ({ page }) => {
-    await gotoViewer(page, series.times.at(-1)!)
-    await expect(page.getByTestId('timeline-show')).toBeVisible({ timeout: 15_000 })
+    // No `gotoViewer`: exige la barra abierta tras `networkidle`, y en una
+    // máquina lenta para entonces ya pasaron los 5 s.
+    await page.goto(viewerUrl(series.times.at(-1)!))
+    await expect(page.getByTestId('timeline-slider')).toBeVisible()
+    await expect(page.getByTestId('timeline-show')).toBeVisible({ timeout: 30_000 })
 
     await page.getByTestId('timeline-show').click()
     await page.mouse.move(700, 300)
     await page.waitForTimeout(6500)
     await expect(page.getByTestId('timeline')).toBeVisible()
     expect(await page.evaluate(() => localStorage.getItem('lamula:timebar'))).toBe('open')
+  })
+})
+
+test.describe('tamaños intermedios', () => {
+  for (const width of [768, 1024, 1200]) {
+    test(`a ${width} px la barra de tiempo cabe entera`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await gotoViewer(page, series.times.at(-1)!)
+      const timeline = await box(page.getByTestId('timeline'))
+      const last = await box(page.getByTestId('timeline-hide'))
+      expect(last.x + last.width).toBeLessThanOrEqual(timeline.x + timeline.width)
+      expect(timeline.x + timeline.width).toBeLessThanOrEqual(width)
+      const legend = await box(page.getByTestId('legend-card'))
+      expect(timeline.y + timeline.height).toBeLessThanOrEqual(legend.y)
+      expect((await box(page.getByTestId('timeline-slider'))).width).toBeGreaterThan(100)
+    })
+  }
+
+  test('con el móvil girado la hoja de capas deja ver su contenido', async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 360 })
+    await gotoViewer(page, series.times.at(-1)!)
+    await page.getByTestId('layers-menu-toggle-mobile').click()
+    await expect(page.getByTestId('base-option-osm')).toBeInViewport()
   })
 })

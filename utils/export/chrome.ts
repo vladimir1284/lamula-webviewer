@@ -69,6 +69,8 @@ const LINE_GAP = 5
 const LEGEND_MIN = 220
 const LEGEND_MAX = 420
 const LEGEND_FRACTION = 0.36
+/** por debajo de este ancho texto y leyenda no caben lado a lado en la franja */
+const BAR_STACK_WIDTH = 560
 /** el avatar acompaña al bloque de texto: ni más alto que él, ni ilegible */
 const AVATAR_MIN = 32
 const AVATAR_MAX = 56
@@ -116,6 +118,8 @@ export interface ChromeLayout {
   avatar: { x: number, y: number, size: number } | null
   /** izquierda del bloque de texto: el avatar lo desplaza */
   textX: number
+  /** borde superior del bloque de texto, en px CSS del canvas final */
+  textY: number
 }
 
 function headLine(spec: ChromeSpec): string {
@@ -166,7 +170,7 @@ function attrExtraHeight(hasAttribution: boolean): number {
  */
 export function chromeLayout(spec: ChromeSpec, widthCss: number, heightCss: number): ChromeLayout {
   if (spec.mode === 'none') {
-    return { barHeight: 0, lines: [], legend: null, attribution: null, avatar: null, textX: 0 }
+    return { barHeight: 0, lines: [], legend: null, attribution: null, avatar: null, textX: 0, textY: 0 }
   }
 
   const lines = textLines(spec)
@@ -187,19 +191,29 @@ export function chromeLayout(spec: ChromeSpec, widthCss: number, heightCss: numb
 
   if (spec.mode === 'bar') {
     const attrH = attribution ? ATTR_SIZE + LINE_GAP : 0
-    const body = Math.max(textH, lh, avatarSize)
+    // Un móvil exporta a 320-430 px: ahí la leyenda se pintaba encima del
+    // nombre del producto, así que baja a su propio renglón.
+    const headH = Math.max(textH, avatarSize)
+    const stacked = showLegend && headH > 0 && widthCss < BAR_STACK_WIDTH
+    const body = stacked ? headH + GAP + lh : Math.max(headH, lh)
+    const headBand = stacked ? headH : body
     const barHeight = body === 0 && attrH === 0 ? 0 : PAD * 2 + body + attrH
     return {
       barHeight,
       lines,
       legend: showLegend
-        ? { x: widthCss - PAD - lw, y: heightCss + PAD + Math.max(0, (body - lh) / 2), width: lw }
+        ? {
+            x: stacked ? PAD : widthCss - PAD - lw,
+            y: heightCss + PAD + (stacked ? headH + GAP : (body - lh) / 2),
+            width: lw,
+          }
         : null,
       attribution,
       avatar: avatarSize > 0
-        ? { x: PAD, y: heightCss + PAD + Math.max(0, (body - avatarSize) / 2), size: avatarSize }
+        ? { x: PAD, y: heightCss + PAD + (headBand - avatarSize) / 2, size: avatarSize }
         : null,
       textX: PAD + avatarGap,
+      textY: heightCss + PAD + (headBand - textH) / 2,
     }
   }
 
@@ -218,6 +232,7 @@ export function chromeLayout(spec: ChromeSpec, widthCss: number, heightCss: numb
       ? { x: contentX, y: PAD + GAP + Math.max(0, (textH - avatarSize) / 2), size: avatarSize }
       : null,
     textX: contentX + avatarGap,
+    textY: PAD + GAP,
   }
 }
 
@@ -307,16 +322,8 @@ export function drawChrome(
     ctx.fillRect(0, px.heightCss, px.widthCss, layout.barHeight)
   }
 
-  let y: number
-  if (spec.mode === 'bar') {
-    const body = Math.max(
-      textH,
-      layout.legend ? legendGeometry(spec.palette!, spec.units, layout.legend.width).height : 0,
-      layout.avatar?.size ?? 0,
-    )
-    y = px.heightCss + PAD + Math.max(0, (body - textH) / 2)
-  }
-  else {
+  let y = layout.textY
+  if (spec.mode === 'overlay') {
     if (layout.lines.length > 0 || layout.avatar) {
       // ancho medido, no adivinado: un nombre de producto largo no se sale
       let w = 0
@@ -329,7 +336,6 @@ export function drawChrome(
       const boxH = Math.max(textH, layout.avatar?.size ?? 0) + GAP * 2
       fillPill(ctx, PAD, PAD, boxW, boxH, 10, colors.pillBg)
     }
-    y = PAD + GAP
   }
 
   if (layout.avatar && spec.avatar) drawAvatar(ctx, spec.avatar, layout.avatar)
