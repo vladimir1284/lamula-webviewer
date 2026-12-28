@@ -14,6 +14,9 @@ export type ResolvedTheme = 'light' | 'dark'
 
 export const THEME_KEY = 'lamula:theme'
 
+/** `--lm-surface` de cada tema (assets/css/tokens.css), igual que en nuxt.config.ts */
+export const THEME_COLORS: Record<ResolvedTheme, string> = { light: '#FFFFFF', dark: '#161C2B' }
+
 export function isThemePref(v: unknown): v is ThemePref {
   return v === 'system' || v === 'light' || v === 'dark'
 }
@@ -52,6 +55,12 @@ export function useTheme() {
   const apply = () => {
     resolved.value = resolveTheme(pref.value, mq?.matches ?? false)
     document.documentElement.classList.toggle('dark', resolved.value === 'dark')
+    // La barra del navegador (y la de la app Android) sale de estos dos meta,
+    // que nacen condicionados al esquema del SISTEMA: con el tema elegido a
+    // mano mostraban el color contrario.
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+      meta.setAttribute('content', THEME_COLORS[resolved.value])
+    }
   }
   const onSystemChange = () => { if (pref.value === 'system') apply() }
 

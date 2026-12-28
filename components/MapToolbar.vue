@@ -6,7 +6,7 @@
 // Solo en `md:`. En móvil estas acciones viven en la hoja de capas, bajo
 // «Más»: una barra de iconos de 40 px no es tocable, y el pulgar no llega a
 // la esquina superior derecha.
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useThemeState } from '../composables/useTheme'
 
 withDefaults(defineProps<{
@@ -34,7 +34,9 @@ const emit = defineEmits<{
   feedback: []
 }>()
 
-const { t } = useI18n()
+const { t, locale, locales, setLocale } = useI18n()
+// Rotulado en el idioma de DESTINO: quien lo busca no lee el actual.
+const otherLocale = computed(() => locales.value.find(l => l.code !== locale.value))
 const { pref: themePref, resolved } = useThemeState()
 
 /**
@@ -47,6 +49,13 @@ function toggleTheme() {
 }
 
 const moreOpen = ref(false)
+
+/** Cierra solo si el foco SALE del menú: `focusout` también burbujea al pasar
+ * de una entrada a otra, y cerrar ahí hacía inalcanzable la segunda con Tab. */
+function onMenuFocusout(event: FocusEvent) {
+  const next = event.relatedTarget as Node | null
+  if (!next || !(event.currentTarget as HTMLElement).contains(next)) moreOpen.value = false
+}
 </script>
 
 <template>
@@ -132,7 +141,7 @@ const moreOpen = ref(false)
           v-if="moreOpen"
           data-testid="toolbar-more-menu"
           class="absolute right-0 top-11 w-56 overflow-hidden rounded-lm-md border border-lm-border bg-lm-surface py-1 shadow-lm-float"
-          @focusout="moreOpen = false"
+          @focusout="onMenuFocusout"
         >
           <button
             type="button"
@@ -141,6 +150,16 @@ const moreOpen = ref(false)
             @click="moreOpen = false; emit('prefs')"
           >
             {{ t('map.toolbar.prefs') }}
+          </button>
+          <button
+            v-if="otherLocale"
+            type="button"
+            data-testid="locale-switch"
+            :lang="otherLocale.code"
+            class="flex min-h-10 w-full items-center px-3 text-left text-lm-body-sm text-lm-text hover:bg-lm-surface-muted"
+            @click="moreOpen = false; setLocale(otherLocale.code)"
+          >
+            {{ otherLocale.name }}
           </button>
           <button
             v-if="showAlerts"

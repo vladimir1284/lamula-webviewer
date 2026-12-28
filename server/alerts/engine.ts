@@ -18,7 +18,7 @@ import type { AlertHit, AlertRule, Phenomenon, Radar } from '#shared/contract'
 import type { AlertHitDraft, ToLonLat } from '#shared/alerts'
 import { alertDeepLink, evaluateRadarDown, evaluateVolume, inQuietHours } from '#shared/alerts'
 import type { AlertsDal, AlertsFeedDal, PushDevice } from '../dal/alerts-types'
-import { notificationText } from './text'
+import { notificationText, resolveLocale } from './text'
 
 /** Nombre de la marca de agua en `viewer.alert_cursor`. */
 export const PHENOMENA_CURSOR = 'phenomena'
@@ -284,7 +284,15 @@ async function dispatch(
     const result = await deps.send(device, {
       title: text.title,
       body: text.body,
-      url: full.url,
+      // El libro mayor guarda la URL canónica; al dispositivo se le manda la de
+      // su idioma, o tocar el aviso lo sacaría de la interfaz en inglés.
+      url: alertDeepLink({
+        siteId,
+        volTime,
+        trigger: hit.trigger,
+        cellId: hit.cellId,
+        localePrefix: resolveLocale(device.locale) === 'en' ? '/en' : '',
+      }),
       // El `tag` colapsa notificaciones del mismo sujeto en el centro de
       // notificaciones: la segunda sustituye a la primera en vez de apilarse.
       tag: `${hit.trigger}:${hit.subjectKey}`,

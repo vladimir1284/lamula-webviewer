@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 // Menú «Más» de móvil (D62): lo que en escritorio vive en la barra superior
 // derecha — preferencias, anotar, exportar y opinión.
 //
@@ -34,7 +36,9 @@ const emit = defineEmits<{
   feedback: []
 }>()
 
-const { t } = useI18n()
+const { t, locale, locales, setLocale } = useI18n()
+// Rotulado en el idioma de DESTINO: quien lo busca no lee el actual.
+const otherLocale = computed(() => locales.value.find(l => l.code !== locale.value))
 
 function choose(fn: () => void) {
   emit('close')
@@ -59,6 +63,16 @@ function choose(fn: () => void) {
         @click="choose(() => emit('prefs'))"
       >
         {{ t('map.toolbar.prefs') }}
+      </button>
+      <button
+        v-if="otherLocale"
+        type="button"
+        data-testid="locale-switch-mobile"
+        :lang="otherLocale.code"
+        class="flex min-h-lm-touch items-center rounded-lm-md border border-lm-border bg-lm-surface-muted px-3 text-left text-lm-body text-lm-text"
+        @click="choose(() => setLocale(otherLocale!.code))"
+      >
+        {{ otherLocale.name }}
       </button>
       <button
         v-if="showAnnotations"

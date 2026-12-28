@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useActor } from '@xstate/vue'
 import { fromPromise } from 'xstate'
 import type { BaseMapId } from '#shared/basemaps'
-import { defaultBaseForTheme } from '#shared/basemaps'
 import type {
   LightningBucketFile,
   LightningBucketMeta,
@@ -22,7 +21,7 @@ import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../composables/useVie
 import { rememberSite } from '../../../composables/useRecentSites'
 import { NEARBY_NOTICE_MS, takeNearbyFlag } from '../../../composables/useNearbyNotice'
 import { useTimebar } from '../../../composables/useTimebarVisibility'
-import { useThemeState } from '../../../composables/useTheme'
+import { useThemeBase } from '../../../composables/useThemeBase'
 import type { ReferenceSpacing } from '../../../composables/useReferenceSpacing'
 import { loadSpacing, saveSpacing } from '../../../composables/useReferenceSpacing'
 import { REFERENCE_DEFAULTS } from '../../../utils/map/reference-geometry'
@@ -121,6 +120,7 @@ const { data: initialTimes, error: initialTimesError } = await useFetch<RasterMe
 
 const navigate = useViewerNavigate()
 const router = useRouter()
+const localePath = useLocalePath()
 
 // query modifiers (opacity/base/satélite) con replace debounced — solo si
 // difieren del default, para no ensuciar la URL con el estado inicial
@@ -212,9 +212,6 @@ const { snapshot, send } = useActor(machine, {
   },
 })
 
-// Tema resuelto (D62): solo se lee, los efectos los monta app.vue.
-const { resolved: resolvedTheme } = useThemeState()
-
 // URL manda: todo cambio de ruta (selects, stepping, back/forward) entra a
 // la máquina como evento; ella decide si refetchear (guard sameFrame).
 watch(
@@ -242,7 +239,7 @@ onMounted(() => {
       showPalette: prefs?.showPalette ?? PREF_DEFAULTS.showPalette,
     },
   })
-  applyDefaultBase(prefs?.base)
+  applyInitialBase()
   recentSites.value = rememberSite(ctx.value.site)
 
 
@@ -255,18 +252,15 @@ onMounted(() => {
 onBeforeUnmount(() => { if (nearbyTimer) clearTimeout(nearbyTimer) })
 
 
-// Mapa base por defecto (D62). Solo cuando la URL NO trae `?base=`: ese
-// parámetro es estado compartible y manda siempre (también el `?base=off` de
-// los goldens). Por debajo, lo guardado en `lamula:prefs` gana al tema —
-// hasta aquí ese campo se escribía y nunca se leía, así que el usuario que
-// elegía un mapa base lo perdía al volver a entrar.
-function applyDefaultBase(saved: BaseMapId | undefined) {
-  if (route.query.base !== undefined) return
-  const base = saved ?? defaultBaseForTheme(resolvedTheme.value)
-  if (base !== ctx.value.base) send({ type: 'SELECT_BASE', base })
-}
-
 const ctx = computed(() => snapshot.value.context)
+
+// Mapa base por defecto (D62): `?base=` manda, debajo la elección guardada y,
+// sin ninguna, el tema — también cuando cambia en caliente.
+const { applyInitialBase } = useThemeBase({
+  current: () => ctx.value.base,
+  inUrl: () => route.query.base !== undefined,
+  select: base => send({ type: 'SELECT_BASE', base, auto: true }),
+})
 
 // Historial de radares para la hoja de cambio (D62). Se recuerda al montar y
 // cada vez que la URL cambia de sitio — no en cada navegación: volver al
@@ -337,7 +331,7 @@ const mosaicDomainForSite = computed(() =>
   (mosaicDomains.value ?? []).find(d => d.site_ids.includes(ctx.value.site)) ?? null,
 )
 const mosaicPath = computed(() =>
-  mosaicDomainForSite.value ? `/mosaic/${mosaicDomainForSite.value.domain_id}/${ctx.value.product}` : null,
+  mosaicDomainForSite.value ? localePath(`/mosaic/${mosaicDomainForSite.value.domain_id}/${ctx.value.product}`) : null,
 )
 const rasterProducts = computed(() => ctx.value.products.filter(p => p.kind === 'raster'))
 const productDef = computed(() => rasterProductDef(ctx.value.product))
@@ -915,8 +909,9 @@ const volTimeParts = computed(() =>
 
 // identidad del producto tal como la lee alguien que recibe la imagen fuera
 // de la app: nombre legible + mnemónico (F7)
+const productLabel = useProductLabel()
 const exportProductName = computed(() =>
-  productDef.value ? `${productDef.value.name} (${productDef.value.mnemonic})` : String(ctx.value.product),
+  productDef.value ? `${productLabel(productDef.value, '')} (${productDef.value.mnemonic})` : String(ctx.value.product),
 )
 
 // GOES no tiene vol_time propio (WMS en vivo): usa el mismo vol_time del
@@ -1141,7 +1136,7 @@ function onSatOpacityInput(event: Event) {
            pulgar, así que se excluyen. -->
       <div
         class="pointer-events-none absolute bottom-0 left-0 right-0 z-10 md:bottom-2 md:right-5"
-        :class="productDef && !ctx.showPalette ? 'md:left-20' : 'md:left-[400px]'"
+        :class="productDef && !ctx.showPalette ? 'md:left-20' : 'lm-timebar-dock md:left-[400px]'"
       >
         <NearbyNotice
           v-if="nearbySite"

@@ -69,7 +69,7 @@ try { casos.value = await $fetch<Caso[]>('/api/demo/cases') }
 catch { /* sin lista, la página sigue sirviendo para observaciones propias */ }
 
 function casoHref(c: Caso): string {
-  return `${casosUrl}/${c.site_id}/153/${isoToPath(c.desde.slice(0, 19))}`
+  return casosUrl + localePath(`/${c.site_id}/153/${isoToPath(c.desde.slice(0, 19))}`)
 }
 
 async function enter() {

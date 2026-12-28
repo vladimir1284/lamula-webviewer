@@ -495,3 +495,20 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
   un `ReferenceError` y **pasaba por el motivo equivocado**. Importar `h3` explícitamente tampoco
   vale (es dependencia transitiva y pnpm la oculta). El reparto bueno es el que ya usaba
   `server/utils/cors.ts`: política pura y testeable, borde fino.
+
+### 62 (enmienda, 2026-12-27) — idioma y tema no se pierden al navegar
+
+- **Toda ruta interna pasa por `localePath`.** `viewerPath`/`mosaicPath` son puros y no llevan
+  prefijo; navegar con ellos tal cual sacaba al usuario de `/en` en cada cambio de observación, y
+  hasta al cargar `/en/AMX/153` sin instante. Los puentes `useViewerNavigate`/`useMosaicNavigate`
+  ponen el prefijo.
+- **El mapa base sigue al tema en caliente, no solo al cargar** (`composables/useThemeBase.ts`).
+  Antes el default del tema se guardaba en `lamula:prefs` como si fuera una elección: quien entraba
+  una vez en oscuro se quedaba con mapa oscuro bajo interfaz clara. `baseExplicit` distingue las dos
+  cosas. En lo guardado antes de existir la marca, `osm` y `carto-dark` son ambiguos y se tratan
+  como default: quien los eligió a mano contra su tema tiene que volver a elegirlos una vez.
+- **`theme-color` sigue al tema elegido**, no solo al del sistema (`useTheme`).
+- **Entrada de idioma en los dos menús «Más»**, rotulada en el idioma de destino: quien la busca no
+  lee el actual. El selector de Preferencias se queda.
+- **Los avisos push enlazaban a `/SITE/N0B/…`, un 404**: la ruta solo acepta el código (153). Ahora
+  un test pasa el enlace por `parseViewerRoute`. El enlace lleva además el idioma del dispositivo.

@@ -103,14 +103,19 @@ export function viewerPath(sel: { site: string, product: number, time: string | 
   return `/${sel.site}/${sel.product}${timeSeg}`
 }
 
-/** Efecto de navegación para viewerMachine: aplica el patch conservando el resto */
+/**
+ * Efecto de navegación para viewerMachine: aplica el patch conservando el
+ * resto. `localePath` conserva el idioma: `viewerPath` no lleva prefijo, y sin
+ * él cada salto de volumen sacaba al usuario de `/en`.
+ */
 export function useViewerNavigate() {
   const route = useRoute()
   const router = useRouter()
+  const localePath = useLocalePath()
   return (patch: NavigatePatch, mode: 'push' | 'replace') => {
     const current = parseViewerRoute(route)
     if (!current) return
     const next = { ...current, ...patch }
-    router[mode]({ path: viewerPath(next), query: route.query })
+    router[mode]({ path: localePath(viewerPath(next)), query: route.query })
   }
 }

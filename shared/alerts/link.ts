@@ -6,8 +6,10 @@ import { isoToPath } from '../url/time-path'
 import type { AlertTrigger } from '../contract'
 
 /** Producto raster por defecto del enlace. Reflectividad base: es el que
- *  cualquiera reconoce, y la celda que disparó la alerta se ve en él. */
-export const ALERT_LINK_PRODUCT = 'N0B'
+ *  cualquiera reconoce, y la celda que disparó la alerta se ve en él. Es el
+ *  CÓDIGO (N0B = 153), no el mnemónico: la ruta `[site]/[product]` solo acepta
+ *  dígitos y con `N0B` tocar la notificación daba un 404. */
+export const ALERT_LINK_PRODUCT = 153
 
 export interface AlertLinkInput {
   siteId: string

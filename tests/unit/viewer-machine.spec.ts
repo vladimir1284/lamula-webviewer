@@ -452,7 +452,6 @@ describe('viewerMachine — eventos de UI', () => {
       site: 'AMX',
       product: 153,
       opacity: 0.4,
-      base: 'osm',
     })
     expect(syncQuery).toHaveBeenCalledWith({
       opacity: 0.4,
@@ -461,6 +460,15 @@ describe('viewerMachine — eventos de UI', () => {
       satVariant: 'ir',
       satOpacity: 0.6,
     })
+  })
+
+  it('SELECT_BASE auto (lo pone el tema) se aplica sin guardarse como elección', () => {
+    const { actor, persistPrefs, syncQuery } = boot({ initialRaster: meta(T0) })
+    persistPrefs.mockClear()
+    actor.send({ type: 'SELECT_BASE', base: 'carto-dark', auto: true })
+    expect(actor.getSnapshot().context.base).toBe('carto-dark')
+    expect(syncQuery).toHaveBeenCalledWith(expect.objectContaining({ base: 'carto-dark' }))
+    expect(persistPrefs).not.toHaveBeenCalled()
   })
 
   it('SELECT_BASE actualiza contexto, persiste prefs y sincroniza la query', () => {
@@ -472,6 +480,7 @@ describe('viewerMachine — eventos de UI', () => {
       product: 153,
       opacity: 0.8,
       base: 'carto-voyager',
+      baseExplicit: true,
     })
     expect(syncQuery).toHaveBeenCalledWith({
       opacity: 0.8,
@@ -589,7 +598,7 @@ describe('viewerMachine — overlays (D23)', () => {
 })
 
 describe('viewerMachine — prefs vía ROUTE_CHANGED', () => {
-  it('toda navegación persiste site/product/opacity/base (nunca las prefs de display)', () => {
+  it('toda navegación persiste site/product/opacity (ni base ni las prefs de display)', () => {
     const { actor, persistPrefs } = boot({ initialRaster: meta(T0) })
     actor.send({
       type: 'ROUTE_CHANGED',
@@ -599,7 +608,6 @@ describe('viewerMachine — prefs vía ROUTE_CHANGED', () => {
       site: 'AMX',
       product: 154,
       opacity: 0.5,
-      base: 'off',
     })
   })
 })
