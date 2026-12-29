@@ -16,6 +16,8 @@ export interface MapViewHandle {
    * Resuelve `false` si no hay API, si el usuario dice que no o si expira.
    */
   centerOnUser: () => Promise<boolean>
+  /** Centro de lo que se ve ahora, o null si el mapa no está montado. */
+  center: () => { lat: number, lon: number } | null
 }
 
 /** Tiempo máximo esperando al GPS antes de rendirse. */

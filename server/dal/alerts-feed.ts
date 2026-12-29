@@ -4,15 +4,15 @@
 // se escribe, `public.*` (radars/phenomena/lightning_buckets) JAMÁS — decisión
 // 17, reforzada por permisos de rol. Por eso usa el cliente de LECTURA, no el
 // de escritura.
-import type { Phenomenon, PhenomenonRow } from '#shared/contract'
-import type { AlertsFeedDal, PhenomenonFeedRow } from './alerts-types'
+import type { LightningBucketRow, Phenomenon, PhenomenonRow } from '#shared/contract'
+import type { AlertsFeedDal, LatestCellDal, PhenomenonFeedRow } from './alerts-types'
 import { toPhenomenon } from './mappers'
 import type { PgLike } from './types'
 
 const FEED_COLS = 'site_id, product_code, vol_time, kind, cell_id, lat, lon, '
   + 'azimuth_deg, range_km, attrs, created_at'
 
-export class AlertsFeedLiveDal implements AlertsFeedDal {
+export class AlertsFeedLiveDal implements AlertsFeedDal, LatestCellDal {
   constructor(private readonly db: PgLike) {}
 
   async listPhenomenaSince(
@@ -51,5 +51,29 @@ export class AlertsFeedLiveDal implements AlertsFeedDal {
       'SELECT created_at FROM phenomena ORDER BY created_at DESC LIMIT 1',
     )
     return rows[0]?.created_at ?? null
+  }
+
+  async listLightningSince(siteIds: string[], bucketStart: string): Promise<LightningBucketRow[]> {
+    if (siteIds.length === 0) return []
+    const marks = siteIds.map((_, i) => `$${i + 2}`).join(', ')
+    return this.db.query<LightningBucketRow>(
+      `SELECT site_id, bucket_start, bucket_s, strike_count, r2_key, size_bytes, source
+         FROM lightning_buckets
+        WHERE bucket_start >= $1 AND site_id IN (${marks})
+          AND strike_count > 0 AND r2_key IS NOT NULL
+        ORDER BY bucket_start DESC`,
+      [bucketStart, ...siteIds],
+    )
+  }
+
+  async latestCell(siteId: string): Promise<{ cellId: string | null, volTime: string } | null> {
+    const rows = await this.db.query<{ cell_id: string | null, vol_time: string }>(
+      `SELECT cell_id, vol_time FROM phenomena
+        WHERE site_id = $1 AND kind = 'storm_cell'
+        ORDER BY vol_time DESC
+        LIMIT 1`,
+      [siteId],
+    )
+    return rows[0] ? { cellId: rows[0].cell_id, volTime: rows[0].vol_time } : null
   }
 }

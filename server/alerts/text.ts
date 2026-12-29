@@ -11,8 +11,8 @@
 // que las cadenas de este namespace no deben usarlo (misma regla que D59).
 import esCatalog from '../../i18n/locales/es/alerts.json'
 import enCatalog from '../../i18n/locales/en/alerts.json'
-import type { AlertHitDraft } from '#shared/alerts'
-import type { AlertTrigger } from '#shared/contract'
+import { type AlertHitDraft, alertDeepLink } from '#shared/alerts'
+import type { AlertTrigger, PushPayload } from '#shared/contract'
 
 type Catalog = typeof esCatalog
 
@@ -40,6 +40,9 @@ export function humanAge(minutes: number, cat: Catalog): string {
   return interpolate(a.days, { n: Math.round(minutes / 1440) })
 }
 
+export const catalogFor = (locale: string | null | undefined): Catalog =>
+  CATALOGS[resolveLocale(locale)]!
+
 export interface NotificationText {
   title: string
   body: string
@@ -61,7 +64,7 @@ export function notificationText(
   siteId: string,
   locale: string | null | undefined,
 ): NotificationText {
-  const cat = CATALOGS[resolveLocale(locale)]!
+  const cat = catalogFor(locale)
   const n = cat.alerts.notify
   const f = hit.facts
 
@@ -118,5 +121,29 @@ export function notificationText(
           age: humanAge(num(f.ageMin) ?? 0, cat),
         }),
       }
+  }
+}
+
+/** Lo que se envía al dispositivo. Único camino para avisos y simulaciones. */
+export function alertPayload(
+  hit: AlertHitDraft,
+  siteId: string,
+  volTime: string,
+  locale: string | null | undefined,
+): PushPayload & { tag: string } {
+  return {
+    ...notificationText(hit, siteId, locale),
+    // El libro mayor guarda la URL canónica; al dispositivo se le manda la de
+    // su idioma, o tocar el aviso lo sacaría de la interfaz en inglés.
+    url: alertDeepLink({
+      siteId,
+      volTime,
+      trigger: hit.trigger,
+      cellId: hit.cellId,
+      localePrefix: resolveLocale(locale) === 'en' ? '/en' : '',
+    }),
+    // El `tag` colapsa notificaciones del mismo sujeto en el centro de
+    // notificaciones: la segunda sustituye a la primera en vez de apilarse.
+    tag: `${hit.trigger}:${hit.subjectKey}`,
   }
 }

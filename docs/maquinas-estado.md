@@ -17,6 +17,7 @@ Principios:
 | `frameMachine` | `machines/frame.ts` | Ciclo de vida de un frame del pool (pending → ready/failed) | implementada |
 | `overlayMachine` | `machines/overlay.ts` | Fenómenos + VWP: índices del día, join temporal, serie de celda, perfiles | implementada |
 | `archivePickerMachine` | `machines/archive-picker.ts` | Selector de intervalo del archivo (D65): carga de lo disponible e ida y vuelta | implementada |
+| `alertRulesMachine` | `machines/alert-rules.ts` | Reglas de aviso del dispositivo (D64): lista, formulario, pausa y borrado | implementada |
 | `annotationMachine` | `machines/annotation.ts` | Anotaciones del usuario sobre el mapa: modo de dibujo, herramienta, colección por sitio | implementada |
 | `feedbackMachine` | `machines/feedback.ts` | Feedback de usuarios (D39): identidad/nudge, diálogo, envío, hilo de respuestas | implementada |
 | `mosaicViewerMachine` | `machines/mosaic-viewer.ts` | Raíz de `pages/mosaic/[domain]/[product]/[[time]].vue` (D43/D45): hermana reducida de `viewerMachine`, indexada por dominio+slot_time; región `cells` para celdas multi-radar (P5) | implementada |
@@ -604,6 +605,43 @@ stateDiagram-v2
 | `EDIT(end)` | el próximo toque cambia solo ese extremo |
 | `NUDGE(end, dir)` | mueve un extremo una observación, sin cruzarlos |
 | `PRESET(hours\|null)` | últimas N horas contadas desde la última observación, no desde el reloj; `null` = todo |
+
+## `alertRulesMachine`
+
+Reglas de aviso del dispositivo (D64, A2), montada en `components/AlertsDialog.vue`. Pura: el componente inyecta `loadRules`, `saveRule` y `deleteRule`. El permiso y la suscripción **no** están aquí: son estado del navegador y viven en `usePushSubscription`. Cuando la suscripción deja de estar activa, el diálogo manda `RESET`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> idle
+    idle --> loading: LOAD
+    loading --> editing: sin reglas y con firstDraft
+    loading --> list: loadRules
+    loading --> loadFailed: falla
+    loadFailed --> loading: LOAD
+    list --> loading: LOAD
+    list --> editing: NEW / EDIT
+    editing --> editing: CHANGE
+    editing --> list: CANCEL
+    editing --> saving: SAVE
+    saving --> loading: guardada
+    saving --> editing: falla (conserva el borrador)
+    list --> toggling: TOGGLE
+    toggling --> loading: guardada
+    toggling --> list: falla
+    list --> confirmingDelete: ASK_DELETE
+    confirmingDelete --> list: CANCEL
+    confirmingDelete --> deleting: CONFIRM_DELETE
+    deleting --> loading: borrada
+    deleting --> list: falla
+```
+
+`RESET` vuelve a `idle` desde cualquier estado y vacía la lista.
+
+**Contexto:** `rules`, `draft` (un `AlertRuleInput` con la ubicación aún por elegir), `targetId` (`null` = regla nueva), `firstDraft`, `failed` (la última escritura falló).
+
+- Tras cada escritura se recarga la lista del servidor en vez de parchearla en local.
+- La validación del borrador es pura y vive en `utils/alerts/rule-form.ts` (`draftIssue`); el botón de guardar depende de ella. `normalize` quita al guardar lo que no aplica a la zona elegida. Pausar **no** normaliza: solo cambia `enabled`.
+- No va a la URL: contiene una ubicación, y un enlace compartido la publicaría.
 
 ## Pool de capas WebGL (`utils/map/frame-pool.ts`)
 

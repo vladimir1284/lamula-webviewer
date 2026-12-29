@@ -469,6 +469,36 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
   legal en TypeScript, pero convierte a la clase en una trampa para quien la llame directamente
   en un test — que es justo su razón de existir. Se descubrió al escribir estos tests.
 
+### 64 (continuación) — reglas en la interfaz (A2)
+
+- **El tornado se salta las horas de silencio, y se puede desmarcar por regla.** Es el aviso que
+  se quiere aunque despierte, pero no en una zona que se vigila por trabajo y donde uno no vive.
+  Va en `triggers.tvs.ignoreQuiet` (JSONB, default `true`): sin migración, y las reglas que ya
+  existían toman el default. `isSilenced` es la única puerta, compartida por motor y simulación.
+- **Una regla de punto se guarda sin radar.** Atarla al más cercano la dejaría ciega cuando ese
+  radar se cae. La excepción es `radar_down`, que vigila solo el radar que la sirve: si no, avisaría
+  de la caída de cualquiera del catálogo.
+- **Sin cobertura no se guarda; lejos, se avisa.** Más allá de 460 km no hay detección de celdas;
+  más allá de 230 km se advierte que mesociclones y tornados pueden no detectarse.
+- **La ubicación se redondea a 3 decimales** (unos 100 m) antes de salir del navegador: sobra para
+  un radio en kilómetros y no guarda la puerta exacta de una casa.
+- **Desactivar los avisos pide confirmación** porque borra las reglas; pausar es la alternativa.
+
+### 64 (continuación) — rayos (A1.3b)
+
+- **Sin marca de agua: cada tick relee una ventana de 20 minutos.** Los cubos de todos los sitios
+  comparten `created_at`, así que una marca tomada a mitad del lote se saltaría el resto. Releer es
+  además el reintento cuando R2 falla. No repite avisos: lo impiden el intervalo mínimo y la UNIQUE.
+  El JSON es inmutable y se guarda en memoria.
+- **El sujeto es el sitio, no el cubo.** Con el cubo, cada 5 minutos habría un sujeto nuevo y el
+  intervalo mínimo no frenaría nada: un aviso cada 5 minutos durante toda la tormenta.
+- **Un solo sitio por regla** (el más cercano al punto). Los cubos de radares vecinos repiten las
+  mismas descargas, y su dato viene del satélite: no depende de que ese radar esté emitiendo.
+- **Llega con unos 7 minutos de retraso** respecto al inicio del cubo (medido en producción: mediana
+  420 s). No sirve para ponerse a cubierto de un rayo inminente.
+- **El tope diario ya no frena al tornado.** Con rayos encendidos el tope se agota con facilidad, y
+  una firma de tornado habría quedado muda como aviso número 21.
+
 ### 64 (continuación) — la API de reglas (A1.4)
 
 - **La identidad del dispositivo va en una CABECERA, no en la URL.** Sin cuentas (misma postura
@@ -514,6 +544,25 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
   a los 90 días, porque una regla de punto guarda una ubicación.
 - **Tests contra un Postgres real** (`pnpm test:integration`, job `integration` del CI). El arnés de
   SQLite no tiene conexiones ni advisory locks, así que el fallo del lock le era invisible.
+
+### 64 (continuación) — avisos de prueba desde el panel (2026-12-29)
+
+- **Solo a testers, y lo impone el servidor.** `/api/admin/alerts/test` enviaba a TODOS si se
+  omitía el destinatario. Ahora exige una lista explícita (máximo 10) y responde 403 si alguno no
+  está marcado como tester en `/admin/alerts`. Todo o nada, con tope de 60 envíos por hora.
+- **Todo título de prueba empieza por «PRUEBA» / «TEST»** (`asTest`), sin opción de quitarlo: un
+  falso aviso de tornado que no lo diga es un peligro real.
+- **Dos modos.** *Entrega* manda texto libre y prueba el transporte. *Simulación* inventa solo la
+  fila de entrada y pasa por `evaluateVolume`, los umbrales, el texto y el enlace reales
+  (`server/alerts/simulate.ts`, `alertPayload`). Una prueba con atajos ya dio verde una vez con el
+  motor roto: el bug del `topic`.
+- **Una simulación no gasta tope diario ni deduplicación** y se registra en `viewer.alert_tests`,
+  aparte del libro mayor.
+- **La simulación enlaza a la última celda real del radar**, si hay alguna: la tormenta es
+  inventada, pero el enlace abre algo que existe en el mapa.
+- **El panel no expone ni el endpoint ni las coordenadas de las reglas.** Lo primero es una
+  credencial; lo segundo, probablemente, la casa de alguien. El dispositivo se identifica con los 8
+  primeros caracteres de su hash, visibles en el diálogo de avisos.
 
 ### 62 (enmienda, 2026-12-27) — idioma y tema no se pierden al navegar
 

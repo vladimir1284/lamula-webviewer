@@ -75,6 +75,63 @@ describe('AlertsDal: paridad live vs memoria', () => {
     }
   })
 
+  it('la marca de tester se guarda, se hereda y no sobrevive a la baja', async () => {
+    for (const dal of dals) {
+      await dal.upsertDevice('viejo', input(), 'Mozilla/5.0')
+      expect(await dal.listAdminDevices()).toMatchObject([
+        { endpointHash: 'viejo', isTester: false, label: null, userAgent: 'Mozilla/5.0', failCount: 0, lastOkAt: null },
+      ])
+      // El endpoint es una credencial: no puede salir hacia el panel.
+      expect(JSON.stringify(await dal.listAdminDevices())).not.toContain('fcm.googleapis.com')
+
+      expect(await dal.setTester('viejo', true, 'Pixel de Ana')).toBe(true)
+      expect(await dal.setTester('jamas', true, null)).toBe(false)
+
+      await dal.upsertDevice('nuevo', input())
+      await dal.inheritRules('viejo', 'nuevo')
+      expect(await dal.listAdminDevices()).toMatchObject([
+        { endpointHash: 'nuevo', isTester: true, label: 'Pixel de Ana' },
+      ])
+
+      await dal.removeDevice('nuevo')
+      await dal.upsertDevice('nuevo', input())
+      expect(await dal.listAdminDevices()).toMatchObject([{ isTester: false, label: null }])
+    }
+  })
+
+  it('heredar de quien no es tester no quita la marca propia', async () => {
+    for (const dal of dals) {
+      await dal.upsertDevice('viejo', input())
+      await dal.upsertDevice('nuevo', input())
+      await dal.setTester('nuevo', true, 'Mesa')
+      await dal.inheritRules('viejo', 'nuevo')
+      expect(await dal.listAdminDevices()).toMatchObject([{ isTester: true, label: 'Mesa' }])
+    }
+  })
+
+  it('las pruebas salen en el historial sin tocar el libro mayor', async () => {
+    for (const dal of dals) {
+      await dal.upsertDevice('hash1', input())
+      const { id } = await dal.createRule('hash1', zAlertRuleInput.parse({ name: 'Casa', scope: 'site', siteId: 'BYX' }))
+      const event = await dal.claimEvent(id, {
+        trigger: 'cell_dbz', subjectKey: 'BYX:A0', siteId: 'BYX', volTime: '2026-12-29T01:00:00', url: '/', facts: {},
+      }, '2026-12-29T01:00:00.000Z')
+      await dal.recordDelivery(event!.id, 'hash1', { httpStatus: 201, error: null })
+      await dal.recordTest({
+        endpointHash: 'hash1', mode: 'simulation', title: 'PRUEBA · x', httpStatus: null, error: 'boom', sentAt: '2026-12-29T02:00:00.000Z',
+      })
+
+      expect(await dal.listRecentDeliveries(10)).toMatchObject([
+        { mode: 'simulation', title: 'PRUEBA · x', error: 'boom', sentAt: '2026-12-29T02:00:00.000Z' },
+        { mode: 'rule', title: 'Casa', httpStatus: 201, sentAt: '2026-12-29T01:00:00.000Z' },
+      ])
+      expect(await dal.listRecentDeliveries(1)).toHaveLength(1)
+      expect(await dal.countEventsSince(id, '2026-01-01T00:00:00.000Z')).toBe(1)
+      expect(await dal.countTestsSince('2026-12-29T01:30:00.000Z')).toBe(1)
+      expect(await dal.countTestsSince('2026-12-29T02:30:00.000Z')).toBe(0)
+    }
+  })
+
   it('la purga solo borra caducados viejos', async () => {
     for (const dal of dals) {
       for (const h of ['vivo', 'reciente', 'antiguo']) await dal.upsertDevice(h, input())

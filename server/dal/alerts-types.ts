@@ -1,10 +1,13 @@
 import type {
+  AdminDelivery,
+  AdminDevice,
   AlertHit,
   AlertRule,
   AlertRuleInput,
   Phenomenon,
   PushPlatform,
   PushSubscriptionInput,
+  LightningBucketRow,
 } from '#shared/contract'
 
 /** Un dispositivo suscrito, tal como lo necesita el emisor de notificaciones. */
@@ -39,7 +42,7 @@ export interface AlertsDal {
   markDeviceGone(endpointHash: string, goneAt: string): Promise<void>
   /**
    * El mismo navegador vuelve con otro endpoint: sus reglas pasan al nuevo y
-   * el dispositivo viejo se borra. Devuelve cuántas reglas se movieron.
+   * el dispositivo viejo se borra. También hereda la marca de tester. Devuelve cuántas reglas se movieron.
    */
   inheritRules(fromHash: string, toHash: string): Promise<number>
   /** Borra los caducados que nadie reclamó. Devuelve cuántos. */
@@ -70,6 +73,18 @@ export interface AlertsDal {
    */
   listEnabledRules(): Promise<AlertRule[]>
 
+  // --- Panel de administración ---
+  /** Dispositivos vivos con su estado de entrega. Nunca incluye el endpoint. */
+  listAdminDevices(): Promise<AdminDevice[]>
+  /** False si el dispositivo no existe. */
+  setTester(endpointHash: string, isTester: boolean, label: string | null): Promise<boolean>
+  /** Todas las reglas de dispositivos vivos, también las pausadas. */
+  listAllRules(): Promise<AlertRule[]>
+  recordTest(test: TestRecord): Promise<void>
+  countTestsSince(sinceIso: string): Promise<number>
+  /** Avisos reales y pruebas mezclados, del más reciente al más antiguo. */
+  listRecentDeliveries(limit: number): Promise<AdminDelivery[]>
+
   // --- Libro mayor (fase A1) ---
   /**
    * Reclama el derecho a notificar: inserta en `alert_events` y devuelve el id
@@ -97,6 +112,15 @@ export interface AlertsDal {
   setCursor(name: string, value: string, updatedAt: string): Promise<void>
 }
 
+export interface TestRecord {
+  endpointHash: string
+  mode: 'delivery' | 'simulation'
+  title: string
+  httpStatus: number | null
+  error: string | null
+  sentAt: string
+}
+
 /**
  * Lectura de SOLO LECTURA sobre el schema del pipeline que necesita el
  * evaluador. Vive aparte de `AlertsDal` porque usa otra conexión (el rol de
@@ -116,6 +140,14 @@ export interface AlertsFeedDal {
    * filas o las repetiría.
    */
   latestPhenomenonCreatedAt(): Promise<string | null>
+  /** Cubos de rayos CON descargas de esos sitios desde `bucketStart`, del más reciente al más viejo. */
+  listLightningSince(siteIds: string[], bucketStart: string): Promise<LightningBucketRow[]>
+}
+
+/** Lo que necesita el panel del feed; aparte porque el evaluador no lo usa. */
+export interface LatestCellDal {
+  /** Última celda de tormenta de un sitio, para enlazar una simulación. */
+  latestCell(siteId: string): Promise<{ cellId: string | null, volTime: string } | null>
 }
 
 export interface PhenomenonFeedRow extends Phenomenon {

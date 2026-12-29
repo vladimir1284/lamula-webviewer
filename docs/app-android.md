@@ -165,34 +165,16 @@ await fetch('/api/alerts/subscribe', {
 Chrome pedirá permiso para enviar notificaciones; acéptalo. Si todo va bien responde
 `{endpointHash: "..."}` y el dispositivo queda guardado en `viewer.push_devices`.
 
-Ahora se dispara la notificación. Hace falta sesión de administración, que se abre con la misma
-contraseña del panel `/admin` —hoy es el valor del secret `nexrad_viewer_admin_token`, porque
-`resolveAdminSecrets` cae a `NUXT_ADMIN_TOKEN` cuando no hay `NUXT_ADMIN_PASSWORD`—. Desde la
-misma consola:
+Ahora se dispara la notificación desde el panel, `/admin/alerts`. La contraseña es la misma del
+resto de `/admin` —hoy es el valor del secret `nexrad_viewer_admin_token`, porque
+`resolveAdminSecrets` cae a `NUXT_ADMIN_TOKEN` cuando no hay `NUXT_ADMIN_PASSWORD`—:
 
-```js
-await fetch('/api/admin/login', {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ password: 'LA-CONTRASEÑA' }),
-}).then(r => r.json())
+1. Localiza el dispositivo por su código (los 8 primeros caracteres del `endpointHash`, que también
+   aparecen en el diálogo de avisos), marca **Tester**, ponle un nombre y guarda.
+2. En **Prueba de entrega**, elígelo y envía. Solo se puede enviar a testers.
 
-await fetch('/api/admin/alerts/test', {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: '{}',
-}).then(r => r.json())
-```
-
-La cookie de sesión es `httpOnly` y la pone la respuesta del login; una petición al mismo origen
-la manda sola. El cuerpo `'{}'` no es opcional: todos los campos del endpoint tienen valor por
-defecto, pero el cuerpo tiene que ser un objeto JSON válido.
-
-Responde con cuántos envíos salieron y cuántos dispositivos había:
-
-```json
-{"sent":1,"total":1,"results":[{"ok":true,"statusCode":201,"gone":false}]}
-```
+El panel responde cuántos se entregaron, y cada envío queda en **Últimos envíos** con el código HTTP
+del push service o el error.
 
 Y la notificación aparece en el escritorio. Al hacer clic debe abrir el viewer; si ya estaba
 abierto en una pestaña, reutiliza esa pestaña en vez de abrir otra.
@@ -322,17 +304,15 @@ lo pide aparte— y suscríbete igual que en el paso 3.
     Resetear o cambiar el permiso del sitio invalida el `endpoint` que ya estaba guardado. El
     siguiente envío recibe un 404 o un 410 y `server/utils/push.ts` caduca la fila (las reglas se conservan), que es el
     comportamiento correcto. El efecto práctico es desconcertante: el teléfono deja de recibir
-    y `/api/admin/alerts/test` responde `{"sent":1,"total":1}` tan contento, porque ese 1 es
-    **otro** dispositivo —el escritorio del paso 3— y la notificación está llegando a otra
-    pantalla. Siempre que toques el permiso, vuelve a suscribir, y dispara contra un dispositivo
-    concreto pasando su `endpointHash` en el cuerpo en vez de a todos.
+    y una prueba enviada a otro dispositivo sigue saliendo bien. Siempre que toques el permiso,
+    vuelve a suscribir antes de probar.
 
     Consecuencia para A2: `usePushSubscription` tiene que re-suscribir en **cada** arranque, no
     solo la primera vez. `POST /api/alerts/subscribe` es idempotente por `endpoint_hash`, así
     que re-suscribir siempre sale gratis.
 
 Luego **cierra la app del todo** (deslízala fuera de la lista de aplicaciones recientes), apaga la
-pantalla, y dispara `POST /api/admin/alerts/test` desde el escritorio.
+pantalla, y envía una prueba desde `/admin/alerts` en el escritorio.
 
 La puerta se da por pasada si se cumplen las tres cosas:
 
@@ -393,8 +373,7 @@ silencio.
 ## Lo que A0 deja pendiente a propósito
 
 - **No hay interfaz para crear reglas.** Activar y desactivar los avisos ya se puede desde el
-  panel de capas; la gestión de reglas es lo que queda de A2.
-- **No hay política de privacidad publicada.** Google Play la exige, y el formulario de *Data
-  Safety* hay que rellenarlo declarando que guardamos una ubicación y un identificador de
-  dispositivo. Es la fase A3.
-- **El disparador de rayos no evalúa todavía.** Los otros cinco corren solos cada 30 segundos.
+  panel de capas, y las reglas se crean, editan, pausan y borran en el mismo diálogo.
+- **Política de privacidad (fase A3).** Está en `/privacy` y `/en/privacy`; falta su revisión legal.
+  Las respuestas propuestas para *Data Safety* están en [Google Play: privacidad](privacidad-play.md).
+- **El disparador de rayos** llegó después (A1.3b). Los seis corren solos cada 30 segundos.

@@ -134,7 +134,15 @@ export const DEFAULT_ALERT_THRESHOLDS = {
  * umbrales quedan declarados UNA vez.
  */
 export const zAlertTriggerConfig = z.object({
-  tvs: z.object({ enabled: z.boolean().default(true) }).prefault({}),
+  tvs: z.object({
+    enabled: z.boolean().default(true),
+    /**
+     * El tornado se salta las horas de silencio salvo que se pida lo contrario:
+     * es el aviso que se quiere aunque despierte, pero no en una zona que se
+     * sigue por trabajo y donde uno no vive.
+     */
+    ignoreQuiet: z.boolean().default(true),
+  }).prefault({}),
   meso: z.object({
     enabled: z.boolean().default(false),
     minRank: z.number().int().min(1).max(10).default(DEFAULT_ALERT_THRESHOLDS.mesoMinRank),
@@ -171,6 +179,12 @@ export const zQuietHours = z.object({
 })
 export type QuietHours = z.infer<typeof zQuietHours>
 
+/**
+ * 3 decimales, unos 100 m: la política de privacidad lo promete, así que se
+ * aplica también en el servidor y no solo en el formulario.
+ */
+const coarse = (n: number): number => Math.round(n * 1000) / 1000
+
 /** Lo que el cliente manda al crear o editar una regla. */
 export const zAlertRuleInput = z.object({
   name: z.string().min(1).max(80),
@@ -178,8 +192,8 @@ export const zAlertRuleInput = z.object({
   scope: zAlertScope,
   /** Obligatorio con `scope: 'site'`; con `point` acota a ese radar si se da. */
   siteId: z.string().regex(/^[A-Z0-9]{3}$/).optional().nullable(),
-  lat: z.number().min(-90).max(90).optional().nullable(),
-  lon: z.number().min(-180).max(180).optional().nullable(),
+  lat: z.number().min(-90).max(90).transform(coarse).optional().nullable(),
+  lon: z.number().min(-180).max(180).transform(coarse).optional().nullable(),
   radiusKm: z.number().min(1).max(460).default(DEFAULT_ALERT_THRESHOLDS.radiusKm),
   triggers: zAlertTriggerConfig.prefault({}),
   quietHours: zQuietHours.optional().nullable(),

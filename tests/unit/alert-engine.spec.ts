@@ -1,12 +1,12 @@
 // El tick del evaluador, entero y sin Postgres: el DAL en memoria, el feed
 // falso, el reloj y el emisor inyectados. Lo que se prueba aquí es la
 // COMPUERTA y el orden, no los disparadores (eso es alert-triggers.spec.ts).
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AlertsMemoryDal } from '../../server/dal/alerts-memory'
 import type { AlertsFeedDal, PhenomenonFeedRow, PushDevice } from '../../server/dal/alerts-types'
 import type { EngineDeps, SendResult } from '../../server/alerts/engine'
 import { PHENOMENA_CURSOR, runTick } from '../../server/alerts/engine'
-import type { AlertRuleInput, Phenomenon, Radar } from '../../shared/contract'
+import type { AlertRuleInput, LightningBucketRow, LightningStrike, Phenomenon, Radar } from '../../shared/contract'
 
 const VOL = '2026-07-11T03:08:18'
 const NOW = new Date('2026-07-11T03:09:00Z')
@@ -60,7 +60,7 @@ const ruleInput = (over: Partial<AlertRuleInput> = {}): AlertRuleInput => ({
   minIntervalS: 1800,
   dailyCap: 20,
   triggers: {
-    tvs: { enabled: false },
+    tvs: { enabled: false, ignoreQuiet: true },
     meso: { enabled: false, minRank: 5 },
     cellDbz: { enabled: true, minDbz: 55 },
     forecastEntry: { enabled: false, minDbz: 50 },
@@ -83,6 +83,12 @@ class FakeFeed implements AlertsFeedDal {
 
   async latestPhenomenonCreatedAt(): Promise<string | null> {
     return this.latest
+  }
+
+  buckets: LightningBucketRow[] = []
+  async listLightningSince(siteIds: string[], since: string): Promise<LightningBucketRow[]> {
+    return this.buckets.filter(b => siteIds.includes(b.site_id) && b.bucket_start >= since)
+      .sort((a, b) => b.bucket_start.localeCompare(a.bucket_start))
   }
 }
 
@@ -107,6 +113,7 @@ function harness(over: Partial<EngineDeps> = {}, sendResult: SendResult = { ok: 
       dal,
       feed,
       listRadars: async () => [radar()],
+      loadStrikes: async () => [],
       send: async (_d, payload) => {
         sent.push(payload)
         return sendResult
@@ -263,6 +270,29 @@ describe('runTick — compuerta', () => {
     expect(after.notified).toBe(1)
   })
 
+  it('el tornado se salta el silencio salvo que la regla diga lo contrario', async () => {
+    const run = async (ignoreQuiet: boolean) => {
+      const h = await prime({
+        quietHours: { fromMinute: 22 * 60, toMinute: 7 * 60, tz: 'UTC' },
+        triggers: { ...ruleInput().triggers, tvs: { enabled: true, ignoreQuiet }, meso: { enabled: true, minRank: 5 } },
+      })
+      h.feed.rows = [
+        cellRow(),
+        cellRow({ kind: 'meso', cell_id: '7', attrs: { tvs: true, strength_rank: 9 } }),
+        cellRow({ kind: 'meso', cell_id: '8', attrs: { strength_rank: 9 } }),
+      ]
+      return { report: await runTick(h.deps), sent: h.sent }
+    }
+
+    const wakes = await run(true)
+    expect(wakes.sent.map(x => x.title)).toEqual(['Firma de tornado — BYX'])
+    expect(wakes.report.skipped.quiet).toBe(2)
+
+    const silent = await run(false)
+    expect(silent.sent).toHaveLength(0)
+    expect(silent.report.skipped.quiet).toBe(3)
+  })
+
   it('el intervalo mínimo corta un segundo aviso del mismo sujeto', async () => {
     const h = await prime({ minIntervalS: 1800 })
     await runTick(h.deps)
@@ -363,6 +393,96 @@ describe('runTick — robustez', () => {
   })
 })
 
+describe('runTick — rayos', () => {
+  const bucket = (start: string, over: Partial<LightningBucketRow> = {}): LightningBucketRow => ({
+    site_id: 'BYX', bucket_start: start, bucket_s: 300, strike_count: 3, r2_key: `BYX/${start}.json`,
+    size_bytes: 10, source: 'glm', ...over,
+  })
+  const near = async (): Promise<LightningStrike[]> => [[CENTER.lon, CENTER.lat, 1]]
+  const lightningRule = (over: Partial<AlertRuleInput> = {}): Partial<AlertRuleInput> => ({
+    siteId: null,
+    triggers: { ...ruleInput().triggers, cellDbz: { enabled: false, minDbz: 55 }, lightning: { enabled: true, minStrikes: 1 } },
+    ...over,
+  })
+
+  it('avisa una vez por intervalo aunque cada cubo traiga descargas', async () => {
+    const h = harness({ loadStrikes: near })
+    await withRule(h, lightningRule())
+    h.feed.buckets = [bucket('2026-07-11T02:55:00'), bucket('2026-07-11T03:00:00')]
+
+    await runTick(h.deps)
+    h.now = new Date('2026-07-11T03:14:00Z')
+    h.feed.buckets.push(bucket('2026-07-11T03:05:00'))
+    await runTick(h.deps)
+    expect(h.sent).toHaveLength(1)
+    // El cubo más reciente, enlazado a su final.
+    expect(h.sent[0]!.url).toContain('/20260711T030500?layers=lightning')
+
+    // Pasado el intervalo, un cubo nuevo sí avisa.
+    h.now = new Date('2026-07-11T03:45:00Z')
+    h.feed.buckets.push(bucket('2026-07-11T03:35:00'))
+    await runTick(h.deps)
+    expect(h.sent).toHaveLength(2)
+  })
+
+  it('sin intervalo mínimo, releer la ventana no repite el mismo cubo', async () => {
+    const h = harness({ loadStrikes: near })
+    await withRule(h, lightningRule({ minIntervalS: 0 }))
+    h.feed.buckets = [bucket('2026-07-11T03:00:00')]
+    await runTick(h.deps)
+    expect((await runTick(h.deps)).skipped.duplicate).toBe(1)
+    expect(h.sent).toHaveLength(1)
+  })
+
+  it('si R2 falla, el tick siguiente lo reintenta, y los demás cubos no se pierden', async () => {
+    let broken = true
+    const h = harness({
+      loadStrikes: async (key) => {
+        if (broken && key.includes('03:00')) throw new Error('404')
+        return key.includes('03:00') ? near() : []
+      },
+    })
+    await withRule(h, lightningRule())
+    h.feed.buckets = [bucket('2026-07-11T02:55:00'), bucket('2026-07-11T03:00:00')]
+    expect((await runTick(h.deps)).errors).toBe(1)
+    expect(h.sent).toHaveLength(0)
+    broken = false
+    await runTick(h.deps)
+    expect(h.sent).toHaveLength(1)
+  })
+
+  it('un cubo más viejo que la ventana no avisa', async () => {
+    const h = harness({ loadStrikes: near })
+    await withRule(h, lightningRule())
+    h.feed.buckets = [bucket('2026-07-11T02:30:00')]
+    await runTick(h.deps)
+    expect(h.sent).toHaveLength(0)
+  })
+
+  it('no lee nada si ninguna regla pide rayos', async () => {
+    const loadStrikes = vi.fn(near)
+    const h = harness({ loadStrikes })
+    await withRule(h)
+    h.feed.buckets = [bucket('2026-07-11T03:00:00')]
+    await runTick(h.deps)
+    expect(loadStrikes).not.toHaveBeenCalled()
+  })
+
+  it('el tope diario frena los rayos pero nunca un tornado', async () => {
+    const h = harness({ loadStrikes: near })
+    const rule = lightningRule({ dailyCap: 1, minIntervalS: 0 })
+    rule.triggers = { ...rule.triggers!, tvs: { enabled: true, ignoreQuiet: true } }
+    await withRule(h, rule)
+    await h.dal.setCursor(PHENOMENA_CURSOR, '2026-07-11T03:00:00', NOW.toISOString())
+    h.feed.buckets = [bucket('2026-07-11T02:55:00'), bucket('2026-07-11T03:00:00')]
+    expect((await runTick(h.deps)).skipped.cap).toBe(1)
+
+    h.feed.rows = [cellRow({ kind: 'meso', cell_id: '7', attrs: { tvs: true, strength_rank: 9 } })]
+    await runTick(h.deps)
+    expect(h.sent.at(-1)!.title).toContain('tornado')
+  })
+})
+
 describe('runTick — radar caído', () => {
   it('avisa una sola vez mientras el last_seen_at no cambie', async () => {
     const h = harness({
@@ -385,6 +505,29 @@ describe('runTick — radar caído', () => {
     const second = await runTick(h.deps)
     expect(second.skipped.duplicate).toBe(1)
     expect(h.sent).toHaveLength(1)
+  })
+
+  it('una regla de punto solo vigila el radar que la cubre, no todo el catálogo', async () => {
+    const down = '2026-07-11T02:00:00'
+    const h = harness({
+      listRadars: async () => [
+        radar({ last_seen_at: down }),
+        radar({ site_id: 'ICT', lat: 37.654, lon: -97.443, last_seen_at: down }),
+      ],
+    })
+    await withRule(h, {
+      siteId: null,
+      triggers: {
+        ...ruleInput().triggers,
+        cellDbz: { enabled: false, minDbz: 55 },
+        radarDown: { enabled: true, minMinutes: 30 },
+      },
+    })
+    await h.dal.setCursor(PHENOMENA_CURSOR, '2026-07-11T03:00:00', NOW.toISOString())
+
+    await runTick(h.deps)
+
+    expect(h.sent.map(x => x.title)).toEqual([expect.stringContaining('BYX')])
   })
 
   it('un radar fresco no dispara', async () => {

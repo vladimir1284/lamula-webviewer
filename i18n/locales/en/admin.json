@@ -43,6 +43,93 @@
     "apps": {
       "webviewer": "WebViewer",
       "process": "Process"
+    },
+    "nav": {
+      "feedback": "Feedback",
+      "alerts": "Alerts"
+    },
+    "alerts": {
+      "pageTitle": "Push alerts — LAMULA Admin",
+      "title": "Push alerts",
+      "subtitle": "Engine status and test sends to testers.",
+      "refresh": "Refresh",
+      "loading": "Loading…",
+      "loadError": "Error loading alerts",
+      "engine": {
+        "ok": "Engine running",
+        "stale": "Engine stopped",
+        "lastTick": "Last tick: {time}",
+        "never": "Never completed a tick",
+        "errors": "{n} errors in the last tick",
+        "cannotSend": "The server has no VAPID keys: it cannot send."
+      },
+      "devices": {
+        "title": "Devices",
+        "empty": "No subscribed devices.",
+        "tester": "Tester",
+        "label": "Name",
+        "labelPlaceholder": "Ana's Pixel",
+        "save": "Save",
+        "lastOk": "Last delivery: {time}",
+        "neverOk": "No deliveries",
+        "fails": "{n} failures in a row",
+        "noRules": "No rules: it receives no alerts.",
+        "paused": "paused"
+      },
+      "delivery": {
+        "title": "Delivery test",
+        "help": "Free text to the chosen testers. Checks the transport only.",
+        "recipients": "Recipients",
+        "noTesters": "Mark a device as tester first.",
+        "titleLabel": "Title",
+        "bodyLabel": "Text",
+        "urlLabel": "Path on tap",
+        "defaultTitle": "Alert delivery",
+        "defaultBody": "If you can see this, delivery works.",
+        "send": "Send test",
+        "confirm": "Send the test to {n} devices?",
+        "sent": "Delivered {sent} of {total}."
+      },
+      "simulation": {
+        "title": "Simulate a storm",
+        "help": "Goes through the rule's real thresholds, text and link. Empty = exactly what the rule asks for.",
+        "rule": "Rule",
+        "trigger": "Trigger",
+        "dbz": "dBZ",
+        "rank": "Rank",
+        "distance": "Distance (km)",
+        "send": "Simulate",
+        "confirm": "Send a simulated alert to {device}?",
+        "fired": "Sent: {title}",
+        "failed": "It fired, but delivery failed: {error}",
+        "blocked": "Did not fire: {reason}"
+      },
+      "blocks": {
+        "rule_disabled": "the rule is paused.",
+        "trigger_disabled": "the rule does not have that trigger on.",
+        "quiet_hours": "the rule is in quiet hours.",
+        "no_radar": "no radar covers that point.",
+        "not_matched": "the storm does not meet the threshold or distance."
+      },
+      "triggers": {
+        "tvs": "Tornado (TVS)",
+        "meso": "Mesocyclone",
+        "cell_dbz": "Intense cell",
+        "forecast_entry": "Approaching cell",
+        "lightning": "Lightning",
+        "radar_down": "Radar without data"
+      },
+      "history": {
+        "title": "Recent sends",
+        "empty": "No sends yet.",
+        "modes": {
+          "rule": "Real alert",
+          "delivery": "Delivery test",
+          "simulation": "Simulation"
+        },
+        "noResponse": "no response"
+      },
+      "sendError": "Could not send"
     }
   }
 }

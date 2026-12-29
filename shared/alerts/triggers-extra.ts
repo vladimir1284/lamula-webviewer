@@ -11,9 +11,10 @@ import { distanceKm } from './geo'
 /**
  * Descargas dentro del radio de la regla.
  *
- * Un cubo = un impacto, no una alerta por rayo: `subjectKey` es el cubo, así
- * que la UNIQUE de `alert_events` corta de raíz las 400 notificaciones de una
- * línea de turbonada. El conteo va en los hechos, para el texto.
+ * Un cubo = un impacto, no una alerta por rayo: el conteo va en los hechos,
+ * para el texto. `subjectKey` es el sitio y NO el cubo: con el cubo cada 5
+ * minutos habría un sujeto nuevo y el intervalo mínimo no frenaría nada. El
+ * cubo ya va en `vol_time`, que es lo que la UNIQUE necesita.
  *
  * Solo aplica a `scope: 'point'`: «rayos en el radar entero» sería un aviso
  * permanente en temporada, sin información.
@@ -21,7 +22,6 @@ import { distanceKm } from './geo'
 export function evaluateLightning(
   rule: AlertRule,
   siteId: string,
-  bucketStart: string,
   strikes: LightningStrike[],
 ): AlertHitDraft[] {
   if (!rule.enabled || !rule.triggers.lightning.enabled) return []
@@ -47,7 +47,7 @@ export function evaluateLightning(
 
   return [{
     trigger: 'lightning',
-    subjectKey: `${siteId}:${bucketStart}`,
+    subjectKey: siteId,
     cellId: null,
     facts: {
       strikes: count,

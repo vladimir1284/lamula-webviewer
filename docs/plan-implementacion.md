@@ -156,8 +156,9 @@ así que la función de alertas llega también al navegador de escritorio. Detal
 | **A1.3 — el tick** | Cursor por ingesta, compuerta (silencio, intervalo mínimo, tope diario), deduplicación por la base, envío, texto es/en, `pg_try_advisory_lock` | hecho **salvo rayos** (ver abajo) |
 | **A1.4 — API de reglas** | CRUD de `viewer.alert_rules` por dispositivo, identidad por cabecera `x-push-endpoint` | hecho |
 | **A1.5 — motor fiable** | Lock en una sola conexión, latido, reglas que sobreviven a un 410, tests contra Postgres real | hecho |
-| **A2 — UI** | `alertsMachine`, hoja de alertas, puntos guardados (estado **fuera** de la URL, excepción a D23 como `lamula:annotations`) | alta y baja hechas; falta la gestión de reglas |
-| **A3 — Play** | Huella de firma, ficha, política de privacidad, Data Safety, job de CI que construye el AAB | pendiente |
+| **A1.6 — panel de pruebas** | `/admin/alerts`: estado del motor, testers, prueba de entrega y simulación de reglas | hecho |
+| **A2 — UI** | `alertRulesMachine`, diálogo de avisos con alta, baja y gestión de reglas (estado **fuera** de la URL, excepción a D23 como `lamula:annotations`) | hecha; falta la validación en el teléfono |
+| **A3 — Play** | Huella de firma, ficha, política de privacidad, Data Safety, job de CI que construye el AAB | `/privacy` y borrador de Data Safety hechos; faltan la revisión legal y la consola |
 | **A4 — extras** | Atajos del manifest, `app: 'android'` en feedback, compartir nativo del PNG/GIF, offline del último volumen, seguimiento de celda, resumen diario | pendiente |
 
 > **Puerta A0 (dura, decide si el plan sigue):** con la app **cerrada** llega una notificación
@@ -179,7 +180,8 @@ así que la función de alertas llega también al navegador de escritorio. Detal
 posiciones no están en Postgres —`lightning_buckets` solo guarda `strike_count` y el `r2_key`—,
 así que hace falta otro cursor sobre cubos de 300 s, una consulta cross-sitio y cross-día que
 `listLightningBuckets(site, day)` no da, y un `fetch` del JSON de R2 por cubo con sus propios
-modos de fallo. Es trabajo nuevo, no cableado de piezas existentes, y va en A1.3b.
+modos de fallo. Se hizo después, en A1.3b (ver
+[decisiones](decisiones.md), 64).
 
 ## Hitos
 

@@ -819,7 +819,11 @@ const singleRadarPath = computed(() => {
         @set-pref="onSetPref"
       />
 
-      <AlertsDialog ref="alertsDialog" />
+      <AlertsDialog
+        ref="alertsDialog"
+        :radars="radars ?? []"
+        :map-center="() => radarMap?.center() ?? null"
+      />
 
       <!-- mismo diálogo que el viewer de un solo radar (D61): `site` es el
            domain_id y `siteName` dice que es un mosaico -->

@@ -14,11 +14,11 @@
 //   2. La marca de agua va sobre `created_at` (orden de INGESTA), nunca sobre
 //      `vol_time`. Un volumen que entra tarde con hora vieja se saltaría con
 //      una marca por `vol_time`.
-import type { AlertHit, AlertRule, Phenomenon, Radar } from '#shared/contract'
+import type { AlertHit, AlertRule, LightningStrike, Phenomenon, Radar } from '#shared/contract'
 import type { AlertHitDraft, ToLonLat } from '#shared/alerts'
-import { alertDeepLink, evaluateRadarDown, evaluateVolume, inQuietHours } from '#shared/alerts'
+import { alertDeepLink, evaluateLightning, evaluateRadarDown, evaluateVolume, isSilenced, servingRadar } from '#shared/alerts'
 import type { AlertsDal, AlertsFeedDal, PushDevice } from '../dal/alerts-types'
-import { notificationText, resolveLocale } from './text'
+import { alertPayload } from './text'
 
 /** Nombre de la marca de agua en `viewer.alert_cursor`. */
 export const PHENOMENA_CURSOR = 'phenomena'
@@ -26,6 +26,13 @@ export const PHENOMENA_CURSOR = 'phenomena'
 /** Tope de filas por tick. Un cursor muy viejo se pone al día en varios
  *  ticks en vez de cargar 72 h de golpe. */
 export const PHENOMENA_BATCH = 500
+
+/**
+ * Cuánto hacia atrás se miran los cubos de rayos. Un cubo llega unos 7 minutos
+ * después de empezar; el resto es margen para reintentar su JSON. Más viejo ya
+ * no es un aviso, es historia.
+ */
+export const LIGHTNING_WINDOW_MS = 20 * 60 * 1000
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -41,6 +48,8 @@ export interface EngineDeps {
   dal: AlertsDal
   feed: AlertsFeedDal
   listRadars: () => Promise<Radar[]>
+  /** Descargas de un cubo (JSON inmutable en R2). Lanza si no se pudo leer. */
+  loadStrikes: (r2Key: string) => Promise<LightningStrike[]>
   send: (device: PushDevice, payload: { title: string, body: string, url: string, tag: string }) => Promise<SendResult>
   /** Reloj inyectado: los tests no esperan. */
   now: () => Date
@@ -88,6 +97,7 @@ export async function runTick(deps: EngineDeps): Promise<TickReport> {
   })
 
   await runPhenomenaPass(deps, rules, report)
+  await runLightningPass(deps, rules, report)
   await runRadarDownPass(deps, rules, report)
 
   return report
@@ -163,6 +173,60 @@ async function runPhenomenaPass(
 }
 
 /**
+ * Rayos cerca del punto de una regla.
+ *
+ * Sin marca de agua: cada tick relee una ventana corta. Los cubos de todos los
+ * sitios comparten `created_at`, así que una marca tomada a mitad del lote se
+ * saltaría el resto; y releer es también el reintento si R2 falló. Repetir no
+ * duplica avisos: lo impiden el intervalo mínimo y la UNIQUE.
+ */
+async function runLightningPass(
+  deps: EngineDeps,
+  rules: AlertRule[],
+  report: TickReport,
+): Promise<void> {
+  const wanted = rules.filter(r => r.triggers.lightning.enabled && r.scope === 'point')
+  if (wanted.length === 0) return
+
+  try {
+    const radars = await deps.listRadars()
+    // Un solo sitio por regla: los cubos de radares vecinos repiten descargas.
+    const bySite = new Map<string, AlertRule[]>()
+    for (const rule of wanted) {
+      const site = servingRadar(rule, radars)?.site_id
+      if (site) bySite.set(site, [...(bySite.get(site) ?? []), rule])
+    }
+    const since = new Date(deps.now().getTime() - LIGHTNING_WINDOW_MS).toISOString().slice(0, 19)
+    const buckets = await deps.feed.listLightningSince([...bySite.keys()], since)
+
+    const strikes = await Promise.allSettled(buckets.map(b => deps.loadStrikes(b.r2_key!)))
+    // Del más reciente al más viejo: el primero que avisa cierra el intervalo, y
+    // tiene que ser el que cuenta lo que pasa ahora.
+    for (const [i, bucket] of buckets.entries()) {
+      const loaded = strikes[i]!
+      if (loaded.status === 'rejected') {
+        deps.log?.(`[alert-engine] no se pudo leer ${bucket.r2_key}:`, loaded.reason)
+        report.errors++
+        continue
+      }
+      // El visor pinta las descargas ANTERIORES a la hora del enlace: hace
+      // falta el final del cubo, no su inicio.
+      const end = new Date(Date.parse(`${bucket.bucket_start}Z`) + bucket.bucket_s * 1000)
+        .toISOString().slice(0, 19)
+      for (const rule of bySite.get(bucket.site_id) ?? []) {
+        for (const hit of evaluateLightning(rule, bucket.site_id, loaded.value)) {
+          await dispatch(deps, rule, hit, bucket.site_id, end, report)
+        }
+      }
+    }
+  }
+  catch (err) {
+    deps.log?.('[alert-engine] fallo en el pase de rayos:', err)
+    report.errors++
+  }
+}
+
+/**
  * Radares sin datos frescos.
  *
  * Sin cursor a propósito: el `subjectKey` lleva el `last_seen_at`, así que la
@@ -183,8 +247,12 @@ async function runRadarDownPass(
   })
 
   const now = deps.now()
+  // Una regla de punto vigila solo el radar que la sirve: sin esto avisaría de
+  // la caída de cualquier radar del catálogo, a miles de kilómetros.
+  const served = new Map(wanted.map(rule => [rule.id, servingRadar(rule, radars)?.site_id]))
   for (const radar of radars) {
     for (const rule of wanted) {
+      if (served.get(rule.id) !== radar.site_id) continue
       const hits = evaluateRadarDown(rule, radar.site_id, radar.last_seen_at, now)
       for (const hit of hits) {
         // `vol_time` del libro mayor: para este disparador no hay volumen, así
@@ -239,7 +307,7 @@ async function dispatch(
   const now = deps.now()
 
   try {
-    if (inQuietHours(rule.quietHours, now)) {
+    if (isSilenced(rule, hit.trigger, now)) {
       report.skipped.quiet++
       return
     }
@@ -251,7 +319,9 @@ async function dispatch(
     }
 
     const since = new Date(now.getTime() - DAY_MS).toISOString()
-    if (await deps.dal.countEventsSince(rule.id, since) >= rule.dailyCap) {
+    // El tope frena el ruido, y un tornado no lo es: sin esta salvedad, veinte
+    // avisos de rayos lo dejarían mudo.
+    if (hit.trigger !== 'tvs' && await deps.dal.countEventsSince(rule.id, since) >= rule.dailyCap) {
       report.skipped.cap++
       return
     }
@@ -280,23 +350,7 @@ async function dispatch(
       return
     }
 
-    const text = notificationText(hit, siteId, device.locale)
-    const result = await deps.send(device, {
-      title: text.title,
-      body: text.body,
-      // El libro mayor guarda la URL canónica; al dispositivo se le manda la de
-      // su idioma, o tocar el aviso lo sacaría de la interfaz en inglés.
-      url: alertDeepLink({
-        siteId,
-        volTime,
-        trigger: hit.trigger,
-        cellId: hit.cellId,
-        localePrefix: resolveLocale(device.locale) === 'en' ? '/en' : '',
-      }),
-      // El `tag` colapsa notificaciones del mismo sujeto en el centro de
-      // notificaciones: la segunda sustituye a la primera en vez de apilarse.
-      tag: `${hit.trigger}:${hit.subjectKey}`,
-    })
+    const result = await deps.send(device, alertPayload(hit, siteId, volTime, device.locale))
 
     await deps.dal.recordDelivery(claimed.id, device.endpointHash, {
       httpStatus: result.statusCode,

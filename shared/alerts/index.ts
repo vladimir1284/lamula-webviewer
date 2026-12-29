@@ -1,3 +1,4 @@
+export * from './coverage'
 export * from './geo'
 export * from './link'
 export * from './quiet'

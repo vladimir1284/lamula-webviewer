@@ -25,6 +25,7 @@ import { PUSH_GONE_RETENTION_DAYS, resolveVapid, sendPushTo } from '../utils/pus
 import { writeHeartbeat } from '../alerts/heartbeat'
 import { withAdvisoryLock } from '../alerts/lock'
 import { siteProjector } from '../alerts/projector'
+import { strikesLoader } from '../alerts/strikes'
 
 /** Cada cuánto corre el tick. Un volumen NEXRAD tarda entre ~2 y ~6 minutos
  *  según el VCP, así que 30 s es holgado y el coste es una consulta indexada. */
@@ -103,6 +104,8 @@ export default defineNitroPlugin(() => {
       : { ok: false, statusCode: result.statusCode, error: result.error, gone: result.gone }
   }
 
+  const loadStrikes = strikesLoader(config.public.r2BaseUrl)
+
   let running = false
 
   let lastPurge = 0
@@ -127,6 +130,7 @@ export default defineNitroPlugin(() => {
           dal,
           feed,
           listRadars: () => read.listRadars(),
+          loadStrikes,
           send,
           now: () => new Date(),
           projector: siteProjector,

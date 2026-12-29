@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createI18n } from 'vue-i18n'
 import { computed, ref } from 'vue'
+import { RouterLinkStub, config } from '@vue/test-utils'
 import { vi } from 'vitest'
 
 // Los catálogos están partidos por namespace (un fichero por dominio), así
@@ -79,3 +80,6 @@ vi.stubGlobal('useI18n', () => ({
   locales: computed(() => LOCALES),
   setLocale: setLocaleSpy,
 }))
+
+vi.stubGlobal('useLocalePath', () => (path: string) => path)
+config.global.stubs.NuxtLink = RouterLinkStub
