@@ -88,7 +88,7 @@ function summary(rule: AlertRule): string {
   const where = rule.scope === 'site'
     ? t('alerts.rules.whereSite', { site: rule.siteId })
     : t('alerts.rules.wherePoint', { km: rule.radiusKm })
-  const what = (['tvs', 'cellDbz', 'forecastEntry', 'meso', 'radarDown'] as const)
+  const what = (['tvs', 'cellDbz', 'forecastEntry', 'lightning', 'meso', 'radarDown'] as const)
     .filter(k => rule.triggers[k].enabled)
     .map(k => t(`alerts.rules.triggers.${k}`))
   return [where, ...what].join(' · ')

@@ -74,13 +74,15 @@
         "cellDbz": "Intense cell",
         "forecastEntry": "Approaching cell",
         "meso": "Mesocyclone",
-        "radarDown": "Radar without data"
+        "radarDown": "Radar without data",
+        "lightning": "Lightning nearby"
       },
       "thresholds": {
         "cellDbz": "from (dBZ)",
         "forecastEntry": "from (dBZ)",
         "meso": "rank from",
-        "radarDown": "after (min)"
+        "radarDown": "after (min)",
+        "lightning": "from (strikes)"
       },
       "issues": {
         "name": "Give the rule a name.",

@@ -74,13 +74,15 @@
         "cellDbz": "Celda intensa",
         "forecastEntry": "Celda acercándose",
         "meso": "Mesociclón",
-        "radarDown": "Radar sin datos"
+        "radarDown": "Radar sin datos",
+        "lightning": "Rayos cerca"
       },
       "thresholds": {
         "cellDbz": "desde (dBZ)",
         "forecastEntry": "desde (dBZ)",
         "meso": "rango desde",
-        "radarDown": "tras (min)"
+        "radarDown": "tras (min)",
+        "lightning": "desde (rayos)"
       },
       "issues": {
         "name": "Ponle un nombre a la regla.",

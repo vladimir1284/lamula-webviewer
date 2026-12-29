@@ -97,6 +97,4 @@ Las columnas dan los avisos **por regla en ese día**.
 | Intervalo mínimo por celda | 30 min | mantener | pendiente |
 | Tope diario por regla | 20 | mantener | pendiente |
 
-Una pregunta aparte: el tope de 20 cuenta **todos** los avisos de la regla, también los de tornado.
-En una regla ruidosa, un tornado que llegue como aviso número 21 no se envía. ¿Debe el tornado
-saltarse el tope, como ya se salta las horas de silencio?
+El tope de 20 no se aplica a la firma de tornado, que siempre se envía.

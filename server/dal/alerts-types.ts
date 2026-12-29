@@ -7,6 +7,7 @@ import type {
   Phenomenon,
   PushPlatform,
   PushSubscriptionInput,
+  LightningBucketRow,
 } from '#shared/contract'
 
 /** Un dispositivo suscrito, tal como lo necesita el emisor de notificaciones. */
@@ -139,6 +140,8 @@ export interface AlertsFeedDal {
    * filas o las repetiría.
    */
   latestPhenomenonCreatedAt(): Promise<string | null>
+  /** Cubos de rayos CON descargas de esos sitios desde `bucketStart`, del más reciente al más viejo. */
+  listLightningSince(siteIds: string[], bucketStart: string): Promise<LightningBucketRow[]>
 }
 
 /** Lo que necesita el panel del feed; aparte porque el evaluador no lo usa. */

@@ -45,7 +45,7 @@ export function draftIssue(draft: RuleDraft, radars: readonly Radar[]): DraftIss
     if (!Number.isFinite(draft.radiusKm) || draft.radiusKm < 1 || draft.radiusKm > 460) return 'radius'
   }
   const t = normalize(draft).triggers
-  const some = [t.tvs, t.meso, t.cellDbz, t.forecastEntry, t.radarDown].some(x => x.enabled)
+  const some = [t.tvs, t.meso, t.cellDbz, t.forecastEntry, t.lightning, t.radarDown].some(x => x.enabled)
   return some ? null : 'triggers'
 }
 
@@ -62,8 +62,9 @@ export function normalize(draft: RuleDraft): RuleDraft {
     siteId: site ? draft.siteId : null,
     triggers: {
       ...draft.triggers,
-      // «Celda acercándose» se mide contra un punto.
+      // «Celda acercándose» y los rayos se miden contra un punto.
       forecastEntry: { ...draft.triggers.forecastEntry, enabled: !site && draft.triggers.forecastEntry.enabled },
+      lightning: { ...draft.triggers.lightning, enabled: !site && draft.triggers.lightning.enabled },
     },
   }
 }

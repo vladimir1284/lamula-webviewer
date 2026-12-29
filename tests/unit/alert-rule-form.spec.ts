@@ -31,6 +31,9 @@ describe('formulario de reglas', () => {
     expect(draftIssue({ ...placed, radiusKm: 0 }, RADARS)).toBe('radius')
     const off = { ...placed.triggers, tvs: { enabled: false, ignoreQuiet: true }, cellDbz: { enabled: false, minDbz: 55 } }
     expect(draftIssue({ ...placed, triggers: off }, RADARS)).toBe('triggers')
+    const onlyLightning = { ...off, lightning: { enabled: true, minStrikes: 1 } }
+    expect(draftIssue({ ...placed, triggers: onlyLightning }, RADARS)).toBeNull()
+    expect(draftIssue({ ...placed, scope: 'site', siteId: 'BYX', triggers: onlyLightning }, RADARS)).toBe('triggers')
     // «Acercándose» no cuenta en un radar completo: no se evalúa.
     const onlyForecast = { ...off, forecastEntry: { enabled: true, minDbz: 50 } }
     expect(draftIssue({ ...placed, triggers: onlyForecast }, RADARS)).toBeNull()
