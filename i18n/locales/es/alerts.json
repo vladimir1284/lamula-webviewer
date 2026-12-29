@@ -88,7 +88,8 @@
         "uncovered": "Ningún radar cubre ese punto: la regla no avisaría nunca.",
         "site": "Elige un radar.",
         "radius": "El radio va de 1 a 460 km.",
-        "triggers": "Activa al menos un tipo de aviso."
+        "triggers": "Activa al menos un tipo de aviso.",
+        "noRadars": "No se pudo cargar la lista de radares. Recarga la página."
       },
       "form": {
         "name": "Nombre",

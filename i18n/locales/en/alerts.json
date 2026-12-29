@@ -88,7 +88,8 @@
         "uncovered": "No radar covers that point: the rule would never alert.",
         "site": "Choose a radar.",
         "radius": "The radius goes from 1 to 460 km.",
-        "triggers": "Turn on at least one alert type."
+        "triggers": "Turn on at least one alert type.",
+        "noRadars": "The radar list could not be loaded. Reload the page."
       },
       "form": {
         "name": "Name",

@@ -27,20 +27,21 @@ const props = withDefaults(defineProps<{
 const { t, locale } = useI18n()
 const { status, busy, error, endpoint, endpointHash, subscribe, unsubscribe } = usePushSubscription()
 
-const headers = () => ({ 'x-push-endpoint': endpoint.value ?? '' })
+// Con límite: una petición colgada dejaría el diálogo ocupado sin salida.
+const api = () => ({ timeout: 15_000, headers: { 'x-push-endpoint': endpoint.value ?? '' } })
 const { snapshot, send } = useMachine(alertRulesMachine.provide({
   actors: {
     loadRules: fromPromise(async () =>
-      (await $fetch<{ rules: AlertRule[] }>('/api/alerts/rules', { headers: headers() })).rules),
+      (await $fetch<{ rules: AlertRule[] }>('/api/alerts/rules', api())).rules),
     saveRule: fromPromise<unknown, SaveInput>(async ({ input }) => {
       await $fetch(input.id ? `/api/alerts/rules/${input.id}` : '/api/alerts/rules', {
+        ...api(),
         method: input.id ? 'PUT' : 'POST',
-        headers: headers(),
         body: input.draft,
       })
     }),
     deleteRule: fromPromise<unknown, { id: string }>(async ({ input }) => {
-      await $fetch(`/api/alerts/rules/${input.id}`, { method: 'DELETE', headers: headers() })
+      await $fetch(`/api/alerts/rules/${input.id}`, { ...api(), method: 'DELETE' })
     }),
   },
 }))

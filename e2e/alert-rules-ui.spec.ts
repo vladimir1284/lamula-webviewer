@@ -4,6 +4,10 @@
 import { type Page, expect, test } from '@playwright/test'
 import { series, siteIds } from '../tests/helpers/derive'
 
+// Mapa WebGL por software más el recorrido completo: 24 s medidos en esta caja,
+// demasiado cerca de los 30 s por defecto.
+test.describe.configure({ timeout: 90_000 })
+
 // Los `addInitScript` corren en cada carga: `permission` sobrevive a un reload.
 async function fakePush(page: Page, permission: 'granted' | 'denied', id: string) {
   await page.addInitScript(({ permission, endpoint }) => {
@@ -69,6 +73,13 @@ for (const [name, viewport] of [
       await expect(page.getByTestId('rule-save')).toBeDisabled()
       await page.getByTestId('rule-map-center').click()
       await expect(page.getByTestId('rule-point')).toContainText(series.site)
+      // Un campo vaciado vuelve a su valor, y uno pasado de rango se acota.
+      await page.getByTestId('rule-radius').fill('')
+      await page.getByTestId('rule-radius').blur()
+      await expect(page.getByTestId('rule-radius')).toHaveValue('30')
+      await page.getByTestId('rule-radius').fill('9999')
+      await page.getByTestId('rule-radius').blur()
+      await expect(page.getByTestId('rule-radius')).toHaveValue('460')
       const overflow = await page.getByTestId('alerts-dialog').evaluate(el => el.scrollWidth - el.clientWidth)
       expect(overflow).toBeLessThanOrEqual(0)
       await page.getByTestId('rule-save').click()

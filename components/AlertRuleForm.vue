@@ -76,13 +76,15 @@ function setTrigger<K extends keyof AlertTriggerConfig>(key: K, patch: Partial<A
   })
 }
 
-/** Un campo numérico a medio escribir no puede llegar como NaN a la regla. */
-function onNumber(event: Event, min: number, max: number, apply: (n: number) => void) {
+/** Un campo vacío o fuera de rango no puede llegar así a la regla. */
+function onNumber(event: Event, current: number, min: number, max: number, apply: (n: number) => void) {
   const input = event.target as HTMLInputElement
   const n = input.valueAsNumber
-  if (Number.isFinite(n)) apply(Math.min(max, Math.max(min, n)))
-  // Si el valor acotado es el que ya había, Vue no repinta el campo.
-  else input.value = input.defaultValue
+  const next = Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : current
+  // A mano: si el resultado es el que ya había, Vue no repinta el campo y se
+  // vería un número distinto del que se guarda.
+  input.value = String(next)
+  apply(next)
 }
 
 const TRIGGERS = computed(() => [
@@ -179,7 +181,7 @@ const button = `${field} hover:border-lm-accent disabled:opacity-50`
           :value="draft.radiusKm"
           data-testid="rule-radius"
           :class="[field, 'w-24']"
-          @change="onNumber($event, 1, 460, n => emit('change', { radiusKm: n }))"
+          @change="onNumber($event, draft.radiusKm, 1, 460, n => emit('change', { radiusKm: n }))"
         >
       </label>
     </fieldset>
@@ -205,7 +207,7 @@ const button = `${field} hover:border-lm-accent disabled:opacity-50`
             :value="thresholdValue(x.key, x.threshold.field)"
             :data-testid="`rule-threshold-${x.key}`"
             :class="[field, 'w-16']"
-            @change="onNumber($event, x.threshold.min, x.threshold.max, n => setTrigger(x.key, { [x.threshold!.field]: Math.round(n) }))"
+            @change="onNumber($event, thresholdValue(x.key, x.threshold.field), x.threshold.min, x.threshold.max, n => setTrigger(x.key, { [x.threshold!.field]: n }))"
           >
         </label>
       </div>

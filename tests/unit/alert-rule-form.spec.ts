@@ -22,6 +22,7 @@ describe('formulario de reglas', () => {
     expect(draftIssue({ ...placed, name: '  ' }, RADARS)).toBe('name')
     expect(draftIssue({ ...placed, scope: 'site' }, RADARS)).toBe('site')
     expect(draftIssue({ ...placed, lat: -45, lon: 100 }, RADARS)).toBe('uncovered')
+    expect(draftIssue(placed, [])).toBe('noRadars')
     expect(draftIssue({ ...placed, radiusKm: 0 }, RADARS)).toBe('radius')
     const off = { ...placed.triggers, tvs: { enabled: false, ignoreQuiet: true }, cellDbz: { enabled: false, minDbz: 55 } }
     expect(draftIssue({ ...placed, triggers: off }, RADARS)).toBe('triggers')

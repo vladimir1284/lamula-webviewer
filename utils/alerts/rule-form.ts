@@ -28,7 +28,7 @@ export function draftOf(rule: AlertRule): RuleDraft {
   return draft
 }
 
-export const DRAFT_ISSUES = ['name', 'location', 'uncovered', 'site', 'radius', 'triggers'] as const
+export const DRAFT_ISSUES = ['name', 'location', 'noRadars', 'uncovered', 'site', 'radius', 'triggers'] as const
 export type DraftIssue = (typeof DRAFT_ISSUES)[number]
 
 /** Lo que impide guardar, o null. */
@@ -39,6 +39,8 @@ export function draftIssue(draft: RuleDraft, radars: readonly Radar[]): DraftIss
   }
   else {
     if (draft.lat == null || draft.lon == null) return 'location'
+    // Sin catálogo no se puede prometer que algún radar cubra el punto.
+    if (radars.length === 0) return 'noRadars'
     if (coverageOf(draft, radars)?.level === 'none') return 'uncovered'
     if (!Number.isFinite(draft.radiusKm) || draft.radiusKm < 1 || draft.radiusKm > 460) return 'radius'
   }
