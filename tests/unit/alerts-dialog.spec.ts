@@ -5,13 +5,16 @@
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import AlertRuleForm from '~/components/AlertRuleForm.vue'
 import AlertsDialog from '~/components/AlertsDialog.vue'
+import LmSegmented from '~/components/ui/LmSegmented.vue'
 import type { PushStatus } from '~/composables/usePushSubscription'
 
 const state = {
   status: ref<PushStatus>('off'),
   busy: ref(false),
   error: ref<string | null>(null),
+  endpoint: ref<string | null>('https://push.example/x'),
   endpointHash: ref<string | null>('3faeaa74' + '0'.repeat(56)),
   subscribe: vi.fn(async () => true),
   unsubscribe: vi.fn(async () => true),
@@ -25,7 +28,7 @@ function mountOpen(status: PushStatus, opts: { busy?: boolean, error?: string | 
   state.status.value = status
   state.busy.value = opts.busy ?? false
   state.error.value = opts.error ?? null
-  const wrapper = mount(AlertsDialog)
+  const wrapper = mount(AlertsDialog, { global: { components: { AlertRuleForm, LmSegmented } } })
   wrapper.get('dialog').element.setAttribute('open', '')
   return wrapper
 }
@@ -63,8 +66,11 @@ describe('alertsDialog', () => {
     expect(state.unsubscribe).not.toHaveBeenCalled()
   })
 
-  it('encendido da de baja', async () => {
-    await mountOpen('on').get('[data-testid=alerts-toggle]').trigger('click')
+  it('encendido da de baja, tras avisar de que se borran las reglas', async () => {
+    const w = mountOpen('on')
+    await w.get('[data-testid=alerts-toggle]').trigger('click')
+    expect(state.unsubscribe).not.toHaveBeenCalled()
+    await w.get('[data-testid=alerts-off]').trigger('click')
     expect(state.unsubscribe).toHaveBeenCalledTimes(1)
     expect(state.subscribe).not.toHaveBeenCalled()
   })

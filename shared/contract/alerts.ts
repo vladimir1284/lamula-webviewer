@@ -134,7 +134,15 @@ export const DEFAULT_ALERT_THRESHOLDS = {
  * umbrales quedan declarados UNA vez.
  */
 export const zAlertTriggerConfig = z.object({
-  tvs: z.object({ enabled: z.boolean().default(true) }).prefault({}),
+  tvs: z.object({
+    enabled: z.boolean().default(true),
+    /**
+     * El tornado se salta las horas de silencio salvo que se pida lo contrario:
+     * es el aviso que se quiere aunque despierte, pero no en una zona que se
+     * sigue por trabajo y donde uno no vive.
+     */
+    ignoreQuiet: z.boolean().default(true),
+  }).prefault({}),
   meso: z.object({
     enabled: z.boolean().default(false),
     minRank: z.number().int().min(1).max(10).default(DEFAULT_ALERT_THRESHOLDS.mesoMinRank),

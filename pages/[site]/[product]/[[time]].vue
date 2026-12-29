@@ -992,7 +992,12 @@ function onSatOpacityInput(event: Event) {
         @set-pref="send({ type: 'SET_PREF', patch: $event })"
       />
 
-      <AlertsDialog ref="alertsDialog" />
+      <AlertsDialog
+        ref="alertsDialog"
+        :radars="radars ?? []"
+        :site-id="ctx.site"
+        :map-center="() => radarMap?.center() ?? null"
+      />
 
       <ExportDialog
         ref="exportDialog"

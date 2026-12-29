@@ -41,7 +41,7 @@
       "disable": "Turn alerts off",
       "working": "One moment…",
       "error": "That did not go through. Try again.",
-      "note": "Alerts reach this device even when the app is closed. Rules are still configured on the server.",
+      "note": "Alerts arrive even with the app closed. They are an aid: they do not replace official warnings from your weather service or emergency management.",
       "blockedHelp": "You blocked notifications for this site. Allow them in your browser settings: the button cannot ask again.",
       "lapsedHelp": "The subscription was lost, usually after changing the notification permission. Turn it on again.",
       "status": {
@@ -52,7 +52,67 @@
         "lapsed": "Alerts switched themselves off.",
         "on": "Alerts are on for this device."
       },
-      "deviceCode": "This device's code:"
+      "deviceCode": "This device's code:",
+      "disableWarning": "This device's rules will be deleted too. To stop alerts for a while, pause the rules instead."
+    },
+    "rules": {
+      "defaultName": "My area",
+      "empty": "You have no rules yet: you will not receive any alerts. Create the first one.",
+      "new": "New rule",
+      "edit": "Edit",
+      "pause": "Pause",
+      "resume": "Resume",
+      "paused": "Paused",
+      "delete": "Delete",
+      "confirmDelete": "Delete this rule?",
+      "loadError": "Your rules could not be loaded.",
+      "retry": "Retry",
+      "whereSite": "Whole {site} radar",
+      "wherePoint": "Within {km} km",
+      "triggers": {
+        "tvs": "Tornado signature",
+        "cellDbz": "Intense cell",
+        "forecastEntry": "Approaching cell",
+        "meso": "Mesocyclone",
+        "radarDown": "Radar without data"
+      },
+      "thresholds": {
+        "cellDbz": "from (dBZ)",
+        "forecastEntry": "from (dBZ)",
+        "meso": "rank from",
+        "radarDown": "after (min)"
+      },
+      "issues": {
+        "name": "Give the rule a name.",
+        "location": "Choose a location.",
+        "uncovered": "No radar covers that point: the rule would never alert.",
+        "site": "Choose a radar.",
+        "radius": "The radius goes from 1 to 460 km.",
+        "triggers": "Turn on at least one alert type.",
+        "noRadars": "The radar list could not be loaded. Reload the page."
+      },
+      "form": {
+        "name": "Name",
+        "scope": "Area",
+        "scopePoint": "Around a point",
+        "scopeSite": "Whole radar",
+        "site": "Radar",
+        "location": "Location",
+        "myLocation": "Use my location",
+        "locating": "Locating…",
+        "mapCenter": "Map center",
+        "locateFailed": "Your location could not be obtained. Move the map and use its center.",
+        "nearest": "{site} radar {km} km away",
+        "far": "It is far from the nearest radar: tornadoes and mesocyclones may go undetected.",
+        "radius": "Radius (km)",
+        "triggers": "Alert me about",
+        "quiet": "Quiet hours",
+        "quietFrom": "Quiet hours start",
+        "quietTo": "Quiet hours end",
+        "tvsIgnoresQuiet": "Alert me about tornadoes during quiet hours too",
+        "cancel": "Cancel",
+        "save": "Save"
+      }
     }
   }
 }

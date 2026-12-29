@@ -10,11 +10,9 @@
 import proj4 from 'proj4'
 import type { AlertHitDraft } from '#shared/alerts'
 import type { AlertRule, AlertTriggerConfig, Phenomenon, Radar, SimulationBlock, SimulationInput } from '#shared/contract'
-import { distanceKm, evaluateRadarDown, evaluateVolume, inQuietHours } from '#shared/alerts'
+import { evaluateRadarDown, evaluateVolume, isSilenced, servingRadar } from '#shared/alerts'
 import { siteProjector } from './projector'
 
-/** Alcance de los productos de nivel III, en km. */
-const RADAR_RANGE_KM = 460
 const KM_PER_DEG_LAT = 111.2
 
 const TRIGGER_CONFIG: Record<SimulationInput['trigger'], keyof AlertTriggerConfig> = {
@@ -36,18 +34,6 @@ export type Simulated =
   | { fired: false, reason: SimulationBlock }
   | { fired: true, hit: AlertHitDraft, siteId: string, volTime: string }
 
-/** El radar de la regla, o el más cercano a su punto que lo tenga en alcance. */
-function radarFor(rule: AlertRule, radars: Radar[]): Radar | null {
-  if (rule.siteId) return radars.find(r => r.site_id === rule.siteId) ?? null
-  if (rule.lat == null || rule.lon == null) return null
-  const center = { lat: rule.lat, lon: rule.lon }
-  const [nearest] = radars
-    .map(radar => ({ radar, km: distanceKm(center, radar) }))
-    .filter(r => r.km <= RADAR_RANGE_KM)
-    .sort((a, b) => a.km - b.km)
-  return nearest?.radar ?? null
-}
-
 export async function simulate(
   rule: AlertRule,
   input: SimulationInput,
@@ -57,9 +43,9 @@ export async function simulate(
   if (!rule.triggers[TRIGGER_CONFIG[input.trigger]].enabled) {
     return { fired: false, reason: 'trigger_disabled' }
   }
-  if (inQuietHours(rule.quietHours, deps.now)) return { fired: false, reason: 'quiet_hours' }
+  if (isSilenced(rule, input.trigger, deps.now)) return { fired: false, reason: 'quiet_hours' }
 
-  const radar = radarFor(rule, deps.radars)
+  const radar = servingRadar(rule, deps.radars)
   if (!radar) return { fired: false, reason: 'no_radar' }
   const siteId = radar.site_id
 

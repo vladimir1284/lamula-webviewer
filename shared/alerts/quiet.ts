@@ -1,6 +1,6 @@
 // Horas de silencio. Puro y con el reloj inyectado: sin esto los tests
 // dependerían de la hora a la que se ejecutan.
-import type { QuietHours } from '../contract'
+import type { AlertRule, AlertTrigger, QuietHours } from '../contract'
 
 /**
  * Minutos transcurridos del día en una zona IANA. Se usa `Intl` y no una
@@ -53,4 +53,14 @@ export function inQuietHours(quiet: QuietHours | null | undefined, instant: Date
   return fromMinute < toMinute
     ? now >= fromMinute && now <= toMinute
     : now >= fromMinute || now <= toMinute
+}
+
+/** ¿Calla la regla este disparador ahora mismo? */
+export function isSilenced(
+  rule: Pick<AlertRule, 'quietHours' | 'triggers'>,
+  trigger: AlertTrigger,
+  instant: Date,
+): boolean {
+  if (trigger === 'tvs' && rule.triggers.tvs.ignoreQuiet) return false
+  return inQuietHours(rule.quietHours, instant)
 }

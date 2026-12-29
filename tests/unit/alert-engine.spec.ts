@@ -60,7 +60,7 @@ const ruleInput = (over: Partial<AlertRuleInput> = {}): AlertRuleInput => ({
   minIntervalS: 1800,
   dailyCap: 20,
   triggers: {
-    tvs: { enabled: false },
+    tvs: { enabled: false, ignoreQuiet: true },
     meso: { enabled: false, minRank: 5 },
     cellDbz: { enabled: true, minDbz: 55 },
     forecastEntry: { enabled: false, minDbz: 50 },
@@ -263,6 +263,29 @@ describe('runTick — compuerta', () => {
     expect(after.notified).toBe(1)
   })
 
+  it('el tornado se salta el silencio salvo que la regla diga lo contrario', async () => {
+    const run = async (ignoreQuiet: boolean) => {
+      const h = await prime({
+        quietHours: { fromMinute: 22 * 60, toMinute: 7 * 60, tz: 'UTC' },
+        triggers: { ...ruleInput().triggers, tvs: { enabled: true, ignoreQuiet }, meso: { enabled: true, minRank: 5 } },
+      })
+      h.feed.rows = [
+        cellRow(),
+        cellRow({ kind: 'meso', cell_id: '7', attrs: { tvs: true, strength_rank: 9 } }),
+        cellRow({ kind: 'meso', cell_id: '8', attrs: { strength_rank: 9 } }),
+      ]
+      return { report: await runTick(h.deps), sent: h.sent }
+    }
+
+    const wakes = await run(true)
+    expect(wakes.sent.map(x => x.title)).toEqual(['Firma de tornado — BYX'])
+    expect(wakes.report.skipped.quiet).toBe(2)
+
+    const silent = await run(false)
+    expect(silent.sent).toHaveLength(0)
+    expect(silent.report.skipped.quiet).toBe(3)
+  })
+
   it('el intervalo mínimo corta un segundo aviso del mismo sujeto', async () => {
     const h = await prime({ minIntervalS: 1800 })
     await runTick(h.deps)
@@ -385,6 +408,29 @@ describe('runTick — radar caído', () => {
     const second = await runTick(h.deps)
     expect(second.skipped.duplicate).toBe(1)
     expect(h.sent).toHaveLength(1)
+  })
+
+  it('una regla de punto solo vigila el radar que la cubre, no todo el catálogo', async () => {
+    const down = '2026-07-11T02:00:00'
+    const h = harness({
+      listRadars: async () => [
+        radar({ last_seen_at: down }),
+        radar({ site_id: 'ICT', lat: 37.654, lon: -97.443, last_seen_at: down }),
+      ],
+    })
+    await withRule(h, {
+      siteId: null,
+      triggers: {
+        ...ruleInput().triggers,
+        cellDbz: { enabled: false, minDbz: 55 },
+        radarDown: { enabled: true, minMinutes: 30 },
+      },
+    })
+    await h.dal.setCursor(PHENOMENA_CURSOR, '2026-07-11T03:00:00', NOW.toISOString())
+
+    await runTick(h.deps)
+
+    expect(h.sent.map(x => x.title)).toEqual([expect.stringContaining('BYX')])
   })
 
   it('un radar fresco no dispara', async () => {

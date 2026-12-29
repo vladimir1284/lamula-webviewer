@@ -469,6 +469,21 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
   legal en TypeScript, pero convierte a la clase en una trampa para quien la llame directamente
   en un test — que es justo su razón de existir. Se descubrió al escribir estos tests.
 
+### 64 (continuación) — reglas en la interfaz (A2)
+
+- **El tornado se salta las horas de silencio, y se puede desmarcar por regla.** Es el aviso que
+  se quiere aunque despierte, pero no en una zona que se vigila por trabajo y donde uno no vive.
+  Va en `triggers.tvs.ignoreQuiet` (JSONB, default `true`): sin migración, y las reglas que ya
+  existían toman el default. `isSilenced` es la única puerta, compartida por motor y simulación.
+- **Una regla de punto se guarda sin radar.** Atarla al más cercano la dejaría ciega cuando ese
+  radar se cae. La excepción es `radar_down`, que vigila solo el radar que la sirve: si no, avisaría
+  de la caída de cualquiera del catálogo.
+- **Sin cobertura no se guarda; lejos, se avisa.** Más allá de 460 km no hay detección de celdas;
+  más allá de 230 km se advierte que mesociclones y tornados pueden no detectarse.
+- **La ubicación se redondea a 3 decimales** (unos 100 m) antes de salir del navegador: sobra para
+  un radio en kilómetros y no guarda la puerta exacta de una casa.
+- **Desactivar los avisos pide confirmación** porque borra las reglas; pausar es la alternativa.
+
 ### 64 (continuación) — la API de reglas (A1.4)
 
 - **La identidad del dispositivo va en una CABECERA, no en la URL.** Sin cuentas (misma postura

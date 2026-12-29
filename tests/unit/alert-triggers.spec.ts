@@ -33,7 +33,7 @@ const rule = (over: Partial<AlertRule> = {}): AlertRule => ({
   minIntervalS: DEFAULT_ALERT_THRESHOLDS.minIntervalS,
   dailyCap: DEFAULT_ALERT_THRESHOLDS.dailyCap,
   triggers: {
-    tvs: { enabled: true },
+    tvs: { enabled: true, ignoreQuiet: true },
     meso: { enabled: false, minRank: DEFAULT_ALERT_THRESHOLDS.mesoMinRank },
     cellDbz: { enabled: false, minDbz: DEFAULT_ALERT_THRESHOLDS.cellMinDbz },
     forecastEntry: { enabled: false, minDbz: DEFAULT_ALERT_THRESHOLDS.forecastMinDbz },
@@ -104,7 +104,7 @@ describe('evaluateVolume — tvs y meso', () => {
 
   it('meso por debajo del rango mínimo no dispara', () => {
     const r = rule()
-    r.triggers.tvs = { enabled: false }
+    r.triggers.tvs = { enabled: false, ignoreQuiet: true }
     r.triggers.meso = { enabled: true, minRank: 5 }
     const hits = evaluateVolume({
       rule: r,
@@ -129,7 +129,7 @@ describe('evaluateVolume — tvs y meso', () => {
 describe('evaluateVolume — cell_dbz', () => {
   const r = (): AlertRule => {
     const x = rule()
-    x.triggers.tvs = { enabled: false }
+    x.triggers.tvs = { enabled: false, ignoreQuiet: true }
     x.triggers.cellDbz = { enabled: true, minDbz: 55 }
     return x
   }
@@ -184,7 +184,7 @@ describe('evaluateVolume — forecast_entry', () => {
 
   const r = (): AlertRule => {
     const x = rule()
-    x.triggers.tvs = { enabled: false }
+    x.triggers.tvs = { enabled: false, ignoreQuiet: true }
     x.triggers.forecastEntry = { enabled: true, minDbz: 50 }
     return x
   }

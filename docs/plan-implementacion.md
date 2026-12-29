@@ -157,7 +157,7 @@ así que la función de alertas llega también al navegador de escritorio. Detal
 | **A1.4 — API de reglas** | CRUD de `viewer.alert_rules` por dispositivo, identidad por cabecera `x-push-endpoint` | hecho |
 | **A1.5 — motor fiable** | Lock en una sola conexión, latido, reglas que sobreviven a un 410, tests contra Postgres real | hecho |
 | **A1.6 — panel de pruebas** | `/admin/alerts`: estado del motor, testers, prueba de entrega y simulación de reglas | hecho |
-| **A2 — UI** | `alertsMachine`, hoja de alertas, puntos guardados (estado **fuera** de la URL, excepción a D23 como `lamula:annotations`) | alta y baja hechas; falta la gestión de reglas |
+| **A2 — UI** | `alertRulesMachine`, diálogo de avisos con alta, baja y gestión de reglas (estado **fuera** de la URL, excepción a D23 como `lamula:annotations`) | hecha; falta la validación en el teléfono |
 | **A3 — Play** | Huella de firma, ficha, política de privacidad, Data Safety, job de CI que construye el AAB | pendiente |
 | **A4 — extras** | Atajos del manifest, `app: 'android'` en feedback, compartir nativo del PNG/GIF, offline del último volumen, seguimiento de celda, resumen diario | pendiente |
 
