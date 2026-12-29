@@ -41,7 +41,7 @@
       "disable": "Desactivar avisos",
       "working": "Un momento…",
       "error": "No se pudo completar. Inténtalo otra vez.",
-      "note": "Los avisos llegan a este dispositivo aunque la app esté cerrada. Las reglas todavía se configuran desde el servidor.",
+      "note": "Los avisos llegan aunque la app esté cerrada. Son una ayuda: no sustituyen a los avisos oficiales de tu servicio meteorológico o de protección civil.",
       "blockedHelp": "Bloqueaste las notificaciones para este sitio. Hay que permitirlas en los ajustes del navegador: el botón no puede volver a preguntar.",
       "lapsedHelp": "La suscripción se perdió, normalmente al cambiar el permiso de notificaciones. Vuelve a activarla.",
       "status": {
@@ -52,7 +52,66 @@
         "lapsed": "Los avisos se desactivaron solos.",
         "on": "Los avisos están activos en este dispositivo."
       },
-      "deviceCode": "Código de este dispositivo:"
+      "deviceCode": "Código de este dispositivo:",
+      "disableWarning": "Se borrarán también las reglas de este dispositivo. Si solo quieres dejar de recibir avisos un tiempo, pausa las reglas."
+    },
+    "rules": {
+      "defaultName": "Mi zona",
+      "empty": "Todavía no tienes reglas: no recibirás ningún aviso. Crea la primera.",
+      "new": "Nueva regla",
+      "edit": "Editar",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "paused": "En pausa",
+      "delete": "Borrar",
+      "confirmDelete": "¿Borrar esta regla?",
+      "loadError": "No se pudieron cargar tus reglas.",
+      "retry": "Reintentar",
+      "whereSite": "Todo el radar {site}",
+      "wherePoint": "A {km} km o menos",
+      "triggers": {
+        "tvs": "Firma de tornado",
+        "cellDbz": "Celda intensa",
+        "forecastEntry": "Celda acercándose",
+        "meso": "Mesociclón",
+        "radarDown": "Radar sin datos"
+      },
+      "thresholds": {
+        "cellDbz": "desde (dBZ)",
+        "forecastEntry": "desde (dBZ)",
+        "meso": "rango desde",
+        "radarDown": "tras (min)"
+      },
+      "issues": {
+        "name": "Ponle un nombre a la regla.",
+        "location": "Elige una ubicación.",
+        "uncovered": "Ningún radar cubre ese punto: la regla no avisaría nunca.",
+        "site": "Elige un radar.",
+        "radius": "El radio va de 1 a 460 km.",
+        "triggers": "Activa al menos un tipo de aviso."
+      },
+      "form": {
+        "name": "Nombre",
+        "scope": "Zona",
+        "scopePoint": "Alrededor de un punto",
+        "scopeSite": "Radar completo",
+        "site": "Radar",
+        "location": "Ubicación",
+        "myLocation": "Usar mi ubicación",
+        "locating": "Buscando…",
+        "mapCenter": "Centro del mapa",
+        "locateFailed": "No se pudo obtener tu ubicación. Mueve el mapa y usa su centro.",
+        "nearest": "radar {site} a {km} km",
+        "far": "Está lejos del radar más cercano: los tornados y mesociclones pueden no detectarse.",
+        "radius": "Radio (km)",
+        "triggers": "Avisarme de",
+        "quiet": "Horas de silencio",
+        "quietFrom": "Inicio del silencio",
+        "quietTo": "Fin del silencio",
+        "tvsIgnoresQuiet": "Avisar de tornado también en horas de silencio",
+        "cancel": "Cancelar",
+        "save": "Guardar"
+      }
     }
   }
 }

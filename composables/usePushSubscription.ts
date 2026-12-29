@@ -92,6 +92,8 @@ function detectPlatform(): PushPlatform {
 export function usePushSubscription() {
   const permission = ref<PushPermission>('unsupported')
   const endpointHash = ref<string | null>(null)
+  /** Identifica al dispositivo ante la API de reglas (`x-push-endpoint`). */
+  const endpoint = ref<string | null>(null)
   const wanted = ref(false)
   /** `null` mientras no se haya consultado `/api/alerts/config`. */
   const serverEnabled = ref<boolean | null>(null)
@@ -165,6 +167,7 @@ export function usePushSubscription() {
     })
     // Solo tras confirmar: si el alta falla, el próximo intento aún puede heredar.
     writeEndpoint(payload.endpoint)
+    endpoint.value = payload.endpoint
     endpointHash.value = res.endpointHash
     return true
   }
@@ -255,8 +258,8 @@ export function usePushSubscription() {
       // Son dos si el navegador rotó el endpoint y aún no se había registrado.
       const endpoints = new Set([sub?.endpoint, readEndpoint()].filter(e => e != null))
       try {
-        for (const endpoint of endpoints) {
-          await $fetch('/api/alerts/subscribe', { method: 'DELETE', body: { endpoint } })
+        for (const known of endpoints) {
+          await $fetch('/api/alerts/subscribe', { method: 'DELETE', body: { endpoint: known } })
         }
         writeEndpoint(null)
       }
@@ -265,6 +268,7 @@ export function usePushSubscription() {
         // servidor caduca la fila con el primer 410.
         await sub?.unsubscribe()
       }
+      endpoint.value = null
       endpointHash.value = null
       return true
     }
@@ -281,6 +285,7 @@ export function usePushSubscription() {
     permission,
     supported,
     status,
+    endpoint,
     endpointHash,
     wanted,
     busy,

@@ -373,7 +373,7 @@ silencio.
 ## Lo que A0 deja pendiente a propósito
 
 - **No hay interfaz para crear reglas.** Activar y desactivar los avisos ya se puede desde el
-  panel de capas; la gestión de reglas es lo que queda de A2.
+  panel de capas, y las reglas se crean, editan, pausan y borran en el mismo diálogo.
 - **No hay política de privacidad publicada.** Google Play la exige, y el formulario de *Data
   Safety* hay que rellenarlo declarando que guardamos una ubicación y un identificador de
   dispositivo. Es la fase A3.

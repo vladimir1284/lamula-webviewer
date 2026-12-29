@@ -914,6 +914,12 @@ const viewHandle: MapViewHandle = {
     if (!view || zoom === undefined) return
     view.animate({ zoom: zoom + delta, duration: 200 })
   },
+  center: () => {
+    const center = map?.getView().getCenter()
+    if (!center) return null
+    const [lon, lat] = toLonLat(center) as [number, number]
+    return { lat, lon }
+  },
   centerOnUser: () => new Promise<boolean>((resolve) => {
     if (!map || typeof navigator === 'undefined' || !navigator.geolocation) {
       resolve(false)

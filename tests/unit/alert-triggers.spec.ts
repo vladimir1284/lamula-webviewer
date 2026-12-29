@@ -33,7 +33,7 @@ const rule = (over: Partial<AlertRule> = {}): AlertRule => ({
   minIntervalS: DEFAULT_ALERT_THRESHOLDS.minIntervalS,
   dailyCap: DEFAULT_ALERT_THRESHOLDS.dailyCap,
   triggers: {
-    tvs: { enabled: true },
+    tvs: { enabled: true, ignoreQuiet: true },
     meso: { enabled: false, minRank: DEFAULT_ALERT_THRESHOLDS.mesoMinRank },
     cellDbz: { enabled: false, minDbz: DEFAULT_ALERT_THRESHOLDS.cellMinDbz },
     forecastEntry: { enabled: false, minDbz: DEFAULT_ALERT_THRESHOLDS.forecastMinDbz },

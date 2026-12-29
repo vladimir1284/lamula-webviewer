@@ -16,7 +16,7 @@
 //      una marca por `vol_time`.
 import type { AlertHit, AlertRule, Phenomenon, Radar } from '#shared/contract'
 import type { AlertHitDraft, ToLonLat } from '#shared/alerts'
-import { alertDeepLink, evaluateRadarDown, evaluateVolume, inQuietHours } from '#shared/alerts'
+import { alertDeepLink, evaluateRadarDown, evaluateVolume, isSilenced, servingRadar } from '#shared/alerts'
 import type { AlertsDal, AlertsFeedDal, PushDevice } from '../dal/alerts-types'
 import { alertPayload } from './text'
 
@@ -183,8 +183,12 @@ async function runRadarDownPass(
   })
 
   const now = deps.now()
+  // Una regla de punto vigila solo el radar que la sirve: sin esto avisaría de
+  // la caída de cualquier radar del catálogo, a miles de kilómetros.
+  const served = new Map(wanted.map(rule => [rule.id, servingRadar(rule, radars)?.site_id]))
   for (const radar of radars) {
     for (const rule of wanted) {
+      if (served.get(rule.id) !== radar.site_id) continue
       const hits = evaluateRadarDown(rule, radar.site_id, radar.last_seen_at, now)
       for (const hit of hits) {
         // `vol_time` del libro mayor: para este disparador no hay volumen, así
@@ -239,7 +243,7 @@ async function dispatch(
   const now = deps.now()
 
   try {
-    if (inQuietHours(rule.quietHours, now)) {
+    if (isSilenced(rule, hit.trigger, now)) {
       report.skipped.quiet++
       return
     }

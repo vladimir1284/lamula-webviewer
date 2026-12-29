@@ -63,6 +63,9 @@ describe('simulate', () => {
     expect(await run(rule({ triggers: {} }))).toEqual({ fired: false, reason: 'trigger_disabled' })
     expect(await run(rule({ quietHours: { fromMinute: 0, toMinute: 1439, tz: 'UTC' } })))
       .toEqual({ fired: false, reason: 'quiet_hours' })
+    // El tornado se salta el silencio, igual que en el motor.
+    expect(await run(rule({ quietHours: { fromMinute: 0, toMinute: 1439, tz: 'UTC' } }), { trigger: 'tvs' }))
+      .toMatchObject({ fired: true })
     expect(await run(rule({ lat: -45, lon: 100 }))).toEqual({ fired: false, reason: 'no_radar' })
   })
 
