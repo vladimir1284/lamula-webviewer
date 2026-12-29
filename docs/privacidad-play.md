@@ -28,8 +28,8 @@ Google define como **precisa** una ubicación con un área menor de 3 km². Redo
 siendo precisa: no hay que declararla como aproximada.
 
 «Compartir» excluye en general a los proveedores que tratan datos por cuenta nuestra. Que
-Cloudflare, CARTO y NOAA entren en esa excepción es una **pregunta para la revisión legal**: los dos
-últimos reciben la IP al servir las imágenes del mapa.
+Cloudflare, CARTO, OpenStreetMap y NOAA entren en esa excepción es una **pregunta para la revisión
+legal**: los tres últimos reciben la IP al servir las imágenes del mapa.
 
 ## Lo que falta y no puede hacer el código
 
@@ -38,6 +38,19 @@ Cloudflare, CARTO y NOAA entren en esa excepción es una **pregunta para la revi
    opinión, y Google Play pide un medio de contacto.
 3. Decidir cuánto tiempo se guardan las opiniones. Hoy no caducan y la política lo dice.
 4. Rellenar *Data Safety* y la URL de la política en la consola.
+
+## Lo que la política no menciona porque producción no lo usa
+
+Comprobado el 28 de diciembre de 2026 en el servicio desplegado. **Activar cualquiera de los tres
+obliga a declararlo antes:**
+
+- Solicitudes de demo (`NUXT_JOBS_API_URL`): correo, organización y cargo, enviados a otro servicio,
+  más dos cookies de acceso.
+- Trazas en Better Stack (`NUXT_BETTERSTACK_TOKEN`): IP, navegador y ruta de **cada** petición a la API.
+- Aviso de opiniones por webhook (`NUXT_FEEDBACK_WEBHOOK_URL`): el mensaje completo a un tercero.
+
+Las opiniones enviadas desde `lamula-process` llegan a la misma base: ese producto necesita su propia
+política. El borrado de opiniones a petición es manual, en la base.
 
 ## Cuándo hay que actualizarla
 

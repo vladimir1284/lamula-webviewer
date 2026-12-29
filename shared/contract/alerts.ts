@@ -179,6 +179,12 @@ export const zQuietHours = z.object({
 })
 export type QuietHours = z.infer<typeof zQuietHours>
 
+/**
+ * 3 decimales, unos 100 m: la política de privacidad lo promete, así que se
+ * aplica también en el servidor y no solo en el formulario.
+ */
+const coarse = (n: number): number => Math.round(n * 1000) / 1000
+
 /** Lo que el cliente manda al crear o editar una regla. */
 export const zAlertRuleInput = z.object({
   name: z.string().min(1).max(80),
@@ -186,8 +192,8 @@ export const zAlertRuleInput = z.object({
   scope: zAlertScope,
   /** Obligatorio con `scope: 'site'`; con `point` acota a ese radar si se da. */
   siteId: z.string().regex(/^[A-Z0-9]{3}$/).optional().nullable(),
-  lat: z.number().min(-90).max(90).optional().nullable(),
-  lon: z.number().min(-180).max(180).optional().nullable(),
+  lat: z.number().min(-90).max(90).transform(coarse).optional().nullable(),
+  lon: z.number().min(-180).max(180).transform(coarse).optional().nullable(),
   radiusKm: z.number().min(1).max(460).default(DEFAULT_ALERT_THRESHOLDS.radiusKm),
   triggers: zAlertTriggerConfig.prefault({}),
   quietHours: zQuietHours.optional().nullable(),

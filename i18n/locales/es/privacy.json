@@ -9,7 +9,7 @@
     "s": {
       "alerts": {
         "h": "Avisos push",
-        "p": "Si activas los avisos, guardamos la dirección de envío que genera tu navegador, las claves para cifrar los avisos, el idioma, si usas la app o la web y el tipo de navegador. Con cada regla guardamos lo que tú eliges: nombre, ubicación redondeada a unos 100 metros o radar, radio, tipos de aviso y horas de silencio con su zona horaria. También guardamos qué avisos se enviaron y si llegaron. No lo asociamos a tu nombre ni a tu correo."
+        "p": "Si activas los avisos, guardamos la dirección de envío que genera tu navegador, las claves para cifrar los avisos, el idioma, si usas la app o la web y la identificación de tu navegador (versión y sistema). Con cada regla guardamos lo que tú eliges: nombre, ubicación redondeada a unos 100 metros o radar, radio, tipos de aviso y horas de silencio con su zona horaria. También guardamos qué avisos se enviaron y si llegaron. No lo asociamos a tu nombre ni a tu correo; si participas en las pruebas, anotamos una etiqueta para reconocer tu dispositivo."
       },
       "location": {
         "h": "Ubicación",
@@ -21,11 +21,11 @@
       },
       "device": {
         "h": "En tu dispositivo",
-        "p": "Tus preferencias, los radares recientes, las anotaciones y la imagen que elijas para exportar se guardan en tu navegador y no salen de él. Usamos una cookie para recordar el idioma. No usamos cookies de publicidad."
+        "p": "Tus preferencias, los radares recientes, las anotaciones y la imagen que elijas para exportar se guardan en tu navegador y no salen de él. También guarda la dirección de envío de los avisos y un código aleatorio que enlaza tus opiniones con sus respuestas; esos dos sí se envían al servidor. Usamos una cookie para recordar el idioma. No usamos cookies de publicidad."
       },
       "third": {
         "h": "Otros servicios",
-        "p": "Tu conexión pasa por Cloudflare, que también comprueba que no eres un robot al enviar una opinión. El mapa base se carga de CARTO y la imagen de satélite de NOAA: ambos reciben tu dirección IP al servir las imágenes. Los avisos los entrega el servicio de notificaciones de tu navegador (Google, Mozilla, Apple o Microsoft), con el contenido cifrado."
+        "p": "Tu conexión pasa por Cloudflare, que también comprueba que no eres un robot al enviar una opinión. El mapa base se carga de CARTO u OpenStreetMap, según el que elijas, y la imagen de satélite de NOAA: reciben tu dirección IP al servir las imágenes. Los avisos los entrega el servicio de notificaciones de tu navegador (Google, Mozilla, Apple o Microsoft), con el contenido cifrado."
       },
       "logs": {
         "h": "Registros técnicos",
