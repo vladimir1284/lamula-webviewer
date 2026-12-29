@@ -18,6 +18,11 @@ describe('formulario de reglas', () => {
     expect(parsed.triggers.cellDbz.enabled).toBe(true)
   })
 
+  it('la ubicación se guarda redondeada aunque el cliente la mande exacta', () => {
+    expect(zAlertRuleInput.parse({ ...normalize(placed), lat: 25.7616798, lon: -80.1917902 }))
+      .toMatchObject({ lat: 25.762, lon: -80.192 })
+  })
+
   it('dice qué falta', () => {
     expect(draftIssue({ ...placed, name: '  ' }, RADARS)).toBe('name')
     expect(draftIssue({ ...placed, scope: 'site' }, RADARS)).toBe('site')

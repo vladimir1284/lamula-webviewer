@@ -18,6 +18,7 @@ const LOCALE_FILES = [
   'map.json',
   'mosaic.json',
   'prefs.json',
+  'privacy.json',
   'products.json',
   'seo.json',
   'status.json',
@@ -227,6 +228,9 @@ export default defineNuxtConfig({
       // NUXT_PUBLIC_R2_BASE_URL — origen público del bucket R2 (cog_url)
       r2BaseUrl: 'https://nexrad-raster.ladetec.com',
       turnstileSiteKey: '',
+      // NUXT_PUBLIC_CONTACT_EMAIL — contacto de la política de privacidad;
+      // vacío = remite al formulario de opinión
+      contactEmail: '',
       // NUXT_PUBLIC_DEMO_JOB=true en el viewer demo: oculta viento y rayos (sin GFS/GLM históricos)
       demoJob: false,
       // Instancia de casos preparados: datos históricos fijos, sin pastilla «EN VIVO»

@@ -1,0 +1,46 @@
+{
+  "privacy": {
+    "title": "Privacy",
+    "description": "What data LAMULA stores, why, for how long and how to delete it.",
+    "updated": "Last updated: December 28, 2026",
+    "back": "Back to the radar",
+    "link": "Privacy",
+    "intro": "LAMULA is a weather radar viewer operated by Ladetec. It works without an account. We do not sell data or show ads.",
+    "s": {
+      "alerts": {
+        "h": "Push alerts",
+        "p": "If you turn alerts on, we store the delivery address your browser generates, the keys used to encrypt the alerts, your language, whether you use the app or the website, and your browser identification (version and system). With each rule we store what you choose: name, location rounded to about 100 meters or radar, radius, alert types, and quiet hours with their time zone. We also store which alerts were sent and whether they arrived. We do not link this to your name or email; if you take part in testing, we note a label to recognize your device."
+      },
+      "location": {
+        "h": "Location",
+        "p": "We only ask for your exact location when you press “My location” or “Use my location”, never in the background. The first stays on your device; the second is stored in the rule, rounded. On your first visit we may use the approximate location of your connection to open the nearest radar: we do not store it."
+      },
+      "feedback": {
+        "h": "Feedback",
+        "p": "If you write to us, we store the message, the rating, your profile (role and, if you provide them, name, email, organization and country) and what you were viewing on the map. We use it to reply and to improve the service."
+      },
+      "device": {
+        "h": "On your device",
+        "p": "Your preferences, recent radars, annotations and the image you choose for exports are stored in your browser and do not leave it. It also keeps the alert delivery address and a random code that links your feedback to its replies; those two are sent to the server. We use one cookie to remember your language. We do not use advertising cookies."
+      },
+      "third": {
+        "h": "Other services",
+        "p": "Your connection goes through Cloudflare, which also checks that you are not a robot when you send feedback. The base map is loaded from CARTO or OpenStreetMap, depending on your choice, and satellite imagery from NOAA: they receive your IP address when serving the images. Alerts are delivered by your browser’s notification service (Google, Mozilla, Apple or Microsoft), with encrypted content."
+      },
+      "logs": {
+        "h": "Technical logs",
+        "p": "The server uses the IP address to limit abuse and may log it with the requested page and the browser to diagnose errors."
+      },
+      "retention": {
+        "h": "How long, and how to delete it",
+        "p": "Turning alerts off inside LAMULA immediately deletes the device, its rules and its delivery history. If you only block notifications or uninstall the app, they are deleted 90 days after the notification service tells us the address no longer exists. Feedback is kept until you ask us to delete it."
+      },
+      "contact": {
+        "h": "Contact",
+        "p": "To access, correct or delete your data, write to us."
+      }
+    },
+    "viaFeedback": "Use “Leave feedback / Suggestion” in the viewer menu.",
+    "emergency": "LAMULA alerts are an aid and do not replace official warnings."
+  }
+}

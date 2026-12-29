@@ -25,6 +25,7 @@ const props = withDefaults(defineProps<{
 }>(), { radars: () => [], siteId: null, mapCenter: () => null })
 
 const { t, locale } = useI18n()
+const localePath = useLocalePath()
 const { status, busy, error, endpoint, endpointHash, subscribe, unsubscribe } = usePushSubscription()
 
 // Con límite: una petición colgada dejaría el diálogo ocupado sin salida.
@@ -231,6 +232,7 @@ const link = 'min-h-11 px-1 text-lm-accent hover:underline disabled:opacity-50 m
 
       <p class="text-lm-caption text-lm-text-muted">
         {{ t('alerts.ui.note') }}
+        <NuxtLink :to="localePath('/privacy')" class="text-lm-accent underline">{{ t('privacy.link') }}</NuxtLink>
       </p>
     </div>
   </dialog>

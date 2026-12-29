@@ -36,7 +36,7 @@ function toW3c(ts: string | null): string | undefined {
 }
 
 export function sitemapEntries(input: SitemapInput): SitemapEntry[] {
-  const entries: SitemapEntry[] = [{ path: '/' }]
+  const entries: SitemapEntry[] = [{ path: '/' }, { path: '/privacy' }]
   for (const r of input.radars) {
     for (const code of input.rasterProducts) {
       entries.push({ path: `/${r.site_id}/${code}`, lastmod: toW3c(r.last_seen_at) })

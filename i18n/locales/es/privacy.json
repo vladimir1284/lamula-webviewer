@@ -1,0 +1,46 @@
+{
+  "privacy": {
+    "title": "Privacidad",
+    "description": "Qué datos guarda LAMULA, para qué, durante cuánto tiempo y cómo borrarlos.",
+    "updated": "Última actualización: 28 de diciembre de 2026",
+    "back": "Volver al radar",
+    "link": "Privacidad",
+    "intro": "LAMULA es un visor de radar meteorológico operado por Ladetec. Se puede usar sin cuenta. No vendemos datos ni mostramos publicidad.",
+    "s": {
+      "alerts": {
+        "h": "Avisos push",
+        "p": "Si activas los avisos, guardamos la dirección de envío que genera tu navegador, las claves para cifrar los avisos, el idioma, si usas la app o la web y la identificación de tu navegador (versión y sistema). Con cada regla guardamos lo que tú eliges: nombre, ubicación redondeada a unos 100 metros o radar, radio, tipos de aviso y horas de silencio con su zona horaria. También guardamos qué avisos se enviaron y si llegaron. No lo asociamos a tu nombre ni a tu correo; si participas en las pruebas, anotamos una etiqueta para reconocer tu dispositivo."
+      },
+      "location": {
+        "h": "Ubicación",
+        "p": "Solo pedimos la ubicación exacta cuando pulsas «Mi ubicación» o «Usar mi ubicación», nunca en segundo plano. La primera se queda en tu dispositivo; la segunda se guarda en la regla, redondeada. En la primera visita podemos usar la ubicación aproximada de tu conexión para abrir el radar más cercano: no la guardamos."
+      },
+      "feedback": {
+        "h": "Opiniones",
+        "p": "Si nos escribes, guardamos el mensaje, la valoración, tu perfil (rol y, si los das, nombre, correo, organización y país) y qué estabas viendo en el mapa. Lo usamos para responderte y mejorar el servicio."
+      },
+      "device": {
+        "h": "En tu dispositivo",
+        "p": "Tus preferencias, los radares recientes, las anotaciones y la imagen que elijas para exportar se guardan en tu navegador y no salen de él. También guarda la dirección de envío de los avisos y un código aleatorio que enlaza tus opiniones con sus respuestas; esos dos sí se envían al servidor. Usamos una cookie para recordar el idioma. No usamos cookies de publicidad."
+      },
+      "third": {
+        "h": "Otros servicios",
+        "p": "Tu conexión pasa por Cloudflare, que también comprueba que no eres un robot al enviar una opinión. El mapa base se carga de CARTO u OpenStreetMap, según el que elijas, y la imagen de satélite de NOAA: reciben tu dirección IP al servir las imágenes. Los avisos los entrega el servicio de notificaciones de tu navegador (Google, Mozilla, Apple o Microsoft), con el contenido cifrado."
+      },
+      "logs": {
+        "h": "Registros técnicos",
+        "p": "El servidor usa la dirección IP para limitar abusos y puede registrarla junto con la página pedida y el navegador para diagnosticar errores."
+      },
+      "retention": {
+        "h": "Cuánto tiempo y cómo borrarlo",
+        "p": "Al desactivar los avisos dentro de LAMULA se borran al momento el dispositivo, sus reglas y su historial de envíos. Si solo bloqueas las notificaciones o desinstalas la app, se borran a los 90 días de que el servicio de notificaciones nos comunique que la dirección ya no existe. Las opiniones se guardan hasta que pidas que las borremos."
+      },
+      "contact": {
+        "h": "Contacto",
+        "p": "Para consultar, corregir o borrar tus datos, escríbenos."
+      }
+    },
+    "viaFeedback": "Usa «Dejar opinión / Sugerencia» en el menú del visor.",
+    "emergency": "Los avisos de LAMULA son una ayuda y no sustituyen a los avisos oficiales."
+  }
+}
