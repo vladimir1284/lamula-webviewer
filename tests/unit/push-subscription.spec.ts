@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePushSubscription } from '~/composables/usePushSubscription'
 
 const STORAGE_KEY = 'lamula:alerts'
+const ENDPOINT_KEY = 'lamula:alerts-endpoint'
 const ENDPOINT = 'https://push.example/abc'
 
 interface Harness {
@@ -182,8 +183,53 @@ describe('usePushSubscription — alta y baja', () => {
 
     h.deleteFails = true
     expect(await api.unsubscribe()).toBe(false)
+    expect(h.unsubscribeCalls).toBe(1)
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     expect(api.status.value).toBe('off')
+  })
+
+  it('un endpoint nuevo presenta el anterior para heredar las reglas', async () => {
+    localStorage.setItem(STORAGE_KEY, '1')
+    localStorage.setItem(ENDPOINT_KEY, 'https://push.example/viejo')
+    h.permission = 'granted'
+
+    await setup()
+
+    const post = h.fetchCalls.find(c => c.method === 'POST')!
+    expect(post.body).toMatchObject({ endpoint: ENDPOINT, previousEndpoint: 'https://push.example/viejo' })
+    expect(localStorage.getItem(ENDPOINT_KEY)).toBe(ENDPOINT)
+  })
+
+  it('con el mismo endpoint no hay nada que heredar', async () => {
+    localStorage.setItem(STORAGE_KEY, '1')
+    localStorage.setItem(ENDPOINT_KEY, ENDPOINT)
+    h.permission = 'granted'
+    h.existingSub = true
+
+    await setup()
+
+    expect(h.fetchCalls.find(c => c.method === 'POST')!.body).toMatchObject({ previousEndpoint: null })
+  })
+
+  it('la baja tras una rotación borra el endpoint vivo y el anterior', async () => {
+    localStorage.setItem(ENDPOINT_KEY, 'https://push.example/viejo')
+    h.existingSub = true
+    const api = await setup()
+
+    await api.unsubscribe()
+
+    expect(h.fetchCalls.filter(c => c.method === 'DELETE').map(c => c.body!.endpoint))
+      .toEqual([ENDPOINT, 'https://push.example/viejo'])
+  })
+
+  it('la baja sin suscripción viva borra igual la fila caducada del servidor', async () => {
+    localStorage.setItem(ENDPOINT_KEY, 'https://push.example/viejo')
+    const api = await setup()
+
+    await api.unsubscribe()
+
+    expect(h.fetchCalls.find(c => c.method === 'DELETE')!.body).toEqual({ endpoint: 'https://push.example/viejo' })
+    expect(localStorage.getItem(ENDPOINT_KEY)).toBeNull()
   })
 
   it('dentro de la TWA la plataforma se marca android', async () => {

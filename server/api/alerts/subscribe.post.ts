@@ -28,7 +28,12 @@ export default defineEventHandler(async (event) => {
   }
 
   const endpointHash = hashEndpoint(input.endpoint)
-  await useAlertsDal(event).upsertDevice(endpointHash, input, getHeader(event, 'user-agent'))
+  const dal = useAlertsDal(event)
+  await dal.upsertDevice(endpointHash, input, getHeader(event, 'user-agent'))
+  // Después del alta: la regla referencia al dispositivo nuevo.
+  if (input.previousEndpoint) {
+    await dal.inheritRules(hashEndpoint(input.previousEndpoint), endpointHash)
+  }
 
   setResponseStatus(event, 201)
   // El hash vuelve al cliente para que pueda consultar y borrar su propio

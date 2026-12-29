@@ -496,6 +496,25 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
   vale (es dependencia transitiva y pnpm la oculta). El reparto bueno es el que ya usaba
   `server/utils/cors.ts`: política pura y testeable, borde fino.
 
+### 64 (continuación) — motor fiable (2026-12-29)
+
+- **El advisory lock se toma y se suelta en la MISMA conexión** (`server/alerts/lock.ts`, con
+  `sql.reserve()`). Es un lock de sesión: tomarlo por el pool y soltarlo por el pool repartía las
+  dos consultas entre conexiones distintas. El unlock no hacía nada (`you don't own a lock of type
+  ExclusiveLock`), la primera conexión se quedaba con el lock y los ticks siguientes podían salir
+  sin evaluar, sin dejar rastro.
+- **Hay latido.** Cada tick completado escribe su hora y su informe en `viewer.alert_cursor`
+  (`engine_heartbeat`). Desde fuera, un motor parado es idéntico a un día sin tormentas.
+- **Un 404/410 ya no borra el dispositivo: lo caduca (`gone_at`).** Borrarlo arrastraba sus reglas
+  en cascada, y tocar el permiso de notificaciones basta para provocarlo. El cliente guarda su
+  último endpoint (`lamula:alerts-endpoint`) y, si el navegador acuña otro, presenta el anterior
+  como `previousEndpoint`: las reglas pasan al nuevo. Presentarlo es prueba suficiente porque ese
+  endpoint ya era la credencial de las reglas.
+- **Desactivar los avisos sí borra todo**, incluida la fila caducada. Lo que nadie reclama se purga
+  a los 90 días, porque una regla de punto guarda una ubicación.
+- **Tests contra un Postgres real** (`pnpm test:integration`, job `integration` del CI). El arnés de
+  SQLite no tiene conexiones ni advisory locks, así que el fallo del lock le era invisible.
+
 ### 62 (enmienda, 2026-12-27) — idioma y tema no se pierden al navegar
 
 - **Toda ruta interna pasa por `localePath`.** `viewerPath`/`mosaicPath` son puros y no llevan

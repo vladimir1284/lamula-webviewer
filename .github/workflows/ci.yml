@@ -68,6 +68,37 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  # Lo que SQLite no puede probar: advisory locks, pool y tipos reales.
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: viewer_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install ImageMagick
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Integration tests (Postgres real)
+        run: pnpm test:integration
+
   # Imagen a ghcr.io, solo en main — reemplaza al deploy directo a
   # Cloudflare Pages (el viewer salió de Pages al Swarm, Cloudflare pasa
   # a ser solo DNS/CDN delante). El deploy real al Swarm
@@ -75,7 +106,7 @@ jobs:
   # nexrad-l3-pipeline hoy — no automatizado desde este job.
   image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test]
+    needs: [test, integration]
     runs-on: ubuntu-latest
     permissions:
       contents: read

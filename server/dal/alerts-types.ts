@@ -29,7 +29,22 @@ export interface AlertsDal {
     input: PushSubscriptionInput,
     userAgent?: string | null,
   ): Promise<void>
+  /** Baja pedida por el usuario: borra el dispositivo Y sus reglas. */
   removeDevice(endpointHash: string): Promise<void>
+  /**
+   * El push service dice que la suscripción murió (404/410). Se conserva la
+   * fila para que las reglas sobrevivan hasta que el navegador se re-suscriba;
+   * desde aquí el dispositivo no existe para nadie más que `inheritRules`.
+   */
+  markDeviceGone(endpointHash: string, goneAt: string): Promise<void>
+  /**
+   * El mismo navegador vuelve con otro endpoint: sus reglas pasan al nuevo y
+   * el dispositivo viejo se borra. Devuelve cuántas reglas se movieron.
+   */
+  inheritRules(fromHash: string, toHash: string): Promise<number>
+  /** Borra los caducados que nadie reclamó. Devuelve cuántos. */
+  purgeGoneDevices(goneBefore: string): Promise<number>
+  /** Solo dispositivos vivos, igual que `listDevices`. */
   getDevice(endpointHash: string): Promise<PushDevice | null>
   listDevices(): Promise<PushDevice[]>
   /** Tras una entrega aceptada: sella `last_ok_at` y reinicia `fail_count`. */
@@ -48,7 +63,11 @@ export interface AlertsDal {
   deleteRule(endpointHash: string, id: string): Promise<boolean>
   /** Reglas de UN dispositivo, para su propia UI. */
   listRulesByDevice(endpointHash: string): Promise<AlertRule[]>
-  /** Reglas habilitadas de TODOS los dispositivos — lo que recorre el evaluador. */
+  /**
+   * Reglas habilitadas de TODOS los dispositivos vivos — lo que recorre el
+   * evaluador. Las de un caducado se excluyen: evaluarlas reclamaría eventos
+   * que nadie recibe y que la deduplicación impediría reenviar.
+   */
   listEnabledRules(): Promise<AlertRule[]>
 
   // --- Libro mayor (fase A1) ---

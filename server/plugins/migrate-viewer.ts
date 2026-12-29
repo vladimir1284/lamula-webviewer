@@ -129,6 +129,11 @@ CREATE TABLE IF NOT EXISTS viewer.alert_cursor (
   cursor_value TEXT,
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- 0005_push_gone.sql — decisión 64, dispositivo caducado sin perder sus reglas.
+ALTER TABLE viewer.push_devices
+  ADD COLUMN IF NOT EXISTS gone_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_push_devices_gone ON viewer.push_devices (gone_at);
 `
 
 async function runMigration() {

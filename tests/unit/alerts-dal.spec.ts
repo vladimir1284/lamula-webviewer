@@ -42,6 +42,52 @@ describe('AlertsDal: paridad live vs memoria', () => {
     }
   })
 
+  it('un dispositivo caducado desaparece sin perder sus reglas, y volver lo revive', async () => {
+    for (const dal of dals) {
+      await dal.upsertDevice('hash1', input())
+      await dal.createRule('hash1', zAlertRuleInput.parse({ name: 'Casa', scope: 'site', siteId: 'BYX' }))
+      await dal.markDeviceGone('hash1', '2026-12-01T00:00:00.000Z')
+
+      expect(await dal.getDevice('hash1')).toBeNull()
+      expect(await dal.listDevices()).toHaveLength(0)
+      expect(await dal.listEnabledRules()).toHaveLength(0)
+
+      await dal.upsertDevice('hash1', input())
+      expect(await dal.getDevice('hash1')).not.toBeNull()
+      expect(await dal.listEnabledRules()).toHaveLength(1)
+    }
+  })
+
+  it('el endpoint nuevo hereda las reglas y el viejo desaparece', async () => {
+    for (const dal of dals) {
+      await dal.upsertDevice('viejo', input())
+      const { id } = await dal.createRule('viejo', zAlertRuleInput.parse({ name: 'Casa', scope: 'site', siteId: 'BYX' }))
+      await dal.markDeviceGone('viejo', '2026-12-01T00:00:00.000Z')
+      await dal.upsertDevice('nuevo', input({ endpoint: 'https://push.example/nuevo' }))
+
+      expect(await dal.inheritRules('viejo', 'nuevo')).toBe(1)
+      expect((await dal.listRulesByDevice('nuevo')).map(r => r.id)).toEqual([id])
+      expect(await dal.listRulesByDevice('viejo')).toEqual([])
+      // Sin origen, o consigo mismo, no toca nada.
+      expect(await dal.inheritRules('jamas', 'nuevo')).toBe(0)
+      expect(await dal.inheritRules('nuevo', 'nuevo')).toBe(0)
+      expect(await dal.getDevice('nuevo')).not.toBeNull()
+    }
+  })
+
+  it('la purga solo borra caducados viejos', async () => {
+    for (const dal of dals) {
+      for (const h of ['vivo', 'reciente', 'antiguo']) await dal.upsertDevice(h, input())
+      await dal.markDeviceGone('reciente', '2026-12-20T00:00:00.000Z')
+      await dal.markDeviceGone('antiguo', '2026-09-01T00:00:00.000Z')
+
+      expect(await dal.purgeGoneDevices('2026-10-01T00:00:00.000Z')).toBe(1)
+      expect(await dal.getDevice('vivo')).not.toBeNull()
+      await dal.upsertDevice('reciente', input())
+      expect(await dal.listDevices()).toHaveLength(2)
+    }
+  })
+
   it('re-suscribirse actualiza la fila en vez de duplicarla', async () => {
     for (const dal of dals) {
       await dal.upsertDevice('hash1', input())

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { zAlertRuleInput } from '#shared/contract'
 import { AlertsMemoryDal } from '~/server/dal/alerts-memory'
 import type { PushTransport } from '~/server/utils/push'
 import { PUSH_TTL_S, hashEndpoint, pushTopic, resolveVapid, sendPushTo } from '~/server/utils/push'
@@ -96,14 +97,16 @@ describe('sendPushTo', () => {
     expect(conTag.calls[0]![2].topic).toHaveLength(32)
   })
 
-  it.each([410, 404])('un %i borra el dispositivo: la suscripción ya no existe', async (code) => {
+  it.each([410, 404])('un %i caduca el dispositivo pero conserva sus reglas', async (code) => {
     const dal = await seeded()
+    await dal.createRule('hash1', zAlertRuleInput.parse({ name: 'Casa', scope: 'site', siteId: 'BYX' }))
     const { transport } = transportThat(Object.assign(new Error('Gone'), { statusCode: code }))
 
     const res = await sendPushTo(dal, (await dal.getDevice('hash1'))!, PAYLOAD, VAPID, transport)
 
     expect(res).toMatchObject({ ok: false, gone: true, statusCode: code })
     expect(await dal.getDevice('hash1')).toBeNull()
+    expect(await dal.listRulesByDevice('hash1')).toHaveLength(1)
   })
 
   it('un fallo recuperable conserva el dispositivo y cuenta el fallo', async () => {

@@ -42,6 +42,22 @@ test('con un endpoint no registrado da 404, no 401', async ({ request }) => {
   expect(res.status()).toBe(404)
 })
 
+test('re-suscribirse con otro endpoint conserva las reglas', async ({ request }) => {
+  const before = 'https://push.example/rota-antes'
+  const after = 'https://push.example/rota-despues'
+  await subscribe(request, before)
+  await request.post('/api/alerts/rules', { headers: auth(before), data: rule() })
+
+  const res = await request.post('/api/alerts/subscribe', {
+    data: { endpoint: after, keys: { p256dh: 'p', auth: 'a' }, previousEndpoint: before },
+  })
+  expect(res.status()).toBe(201)
+
+  const { rules } = await (await request.get('/api/alerts/rules', { headers: auth(after) })).json()
+  expect(rules).toHaveLength(1)
+  expect((await request.get('/api/alerts/rules', { headers: auth(before) })).status()).toBe(404)
+})
+
 test('ciclo completo: crear, listar, editar y borrar', async ({ request }) => {
   await subscribe(request, ENDPOINT)
 

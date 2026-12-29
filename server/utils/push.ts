@@ -17,6 +17,9 @@ import type { AlertsDal, PushDevice } from '../dal/alerts-types'
  */
 export const PUSH_TTL_S = 900
 
+/** Cuánto esperan las reglas de un dispositivo caducado a que vuelva. */
+export const PUSH_GONE_RETENTION_DAYS = 90
+
 export interface VapidConfig {
   subject: string
   publicKey: string
@@ -86,7 +89,8 @@ export type PushResult =
 
 /**
  * Envía a un dispositivo y concilia su estado en la base:
- *   - 404/410 = la suscripción ya no existe → se borra la fila (no se reintenta).
+ *   - 404/410 = la suscripción ya no existe → se marca caducada (no se
+ *     reintenta) pero NO se borra: sus reglas esperan a que el navegador vuelva.
  *   - cualquier otro fallo = recuperable → se incrementa `fail_count`.
  * No lanza: el llamador recorre N dispositivos y uno roto no puede abortar el resto.
  */
@@ -122,7 +126,7 @@ export async function sendPushTo(
       : null
     const gone = statusCode === 404 || statusCode === 410
 
-    if (gone) await dal.removeDevice(device.endpointHash)
+    if (gone) await dal.markDeviceGone(device.endpointHash, new Date().toISOString())
     else await dal.markDeviceFailed(device.endpointHash)
 
     return {

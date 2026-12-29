@@ -21,6 +21,7 @@ export class AlertsMemoryDal implements AlertsDal {
   private devices = new Map<string, PushDevice>()
   private ok = new Map<string, string>()
   private fails = new Map<string, number>()
+  private gone = new Map<string, string>()
   private rules = new Map<string, AlertRule>()
   private events: EventRecord[] = []
   private deliveries: { eventId: string, endpointHash: string, httpStatus: number | null }[] = []
@@ -41,20 +42,44 @@ export class AlertsMemoryDal implements AlertsDal {
       locale: input.locale ?? previous?.locale ?? null,
     })
     this.fails.set(endpointHash, 0)
+    this.gone.delete(endpointHash)
   }
 
   async removeDevice(endpointHash: string): Promise<void> {
     this.devices.delete(endpointHash)
     this.ok.delete(endpointHash)
     this.fails.delete(endpointHash)
+    this.gone.delete(endpointHash)
+    // ON DELETE CASCADE del schema.
+    for (const rule of await this.listRulesByDevice(endpointHash)) {
+      await this.deleteRule(endpointHash, rule.id)
+    }
+  }
+
+  async markDeviceGone(endpointHash: string, goneAt: string): Promise<void> {
+    if (this.devices.has(endpointHash)) this.gone.set(endpointHash, goneAt)
+  }
+
+  async inheritRules(fromHash: string, toHash: string): Promise<number> {
+    if (fromHash === toHash) return 0
+    const moved = await this.listRulesByDevice(fromHash)
+    for (const rule of moved) this.rules.set(rule.id, { ...rule, endpointHash: toHash })
+    await this.removeDevice(fromHash)
+    return moved.length
+  }
+
+  async purgeGoneDevices(goneBefore: string): Promise<number> {
+    const stale = [...this.gone].filter(([, at]) => at < goneBefore).map(([hash]) => hash)
+    for (const hash of stale) await this.removeDevice(hash)
+    return stale.length
   }
 
   async getDevice(endpointHash: string): Promise<PushDevice | null> {
-    return this.devices.get(endpointHash) ?? null
+    return this.gone.has(endpointHash) ? null : this.devices.get(endpointHash) ?? null
   }
 
   async listDevices(): Promise<PushDevice[]> {
-    return [...this.devices.values()]
+    return [...this.devices.values()].filter(d => !this.gone.has(d.endpointHash))
   }
 
   async markDeviceOk(endpointHash: string): Promise<void> {
@@ -110,7 +135,8 @@ export class AlertsMemoryDal implements AlertsDal {
   }
 
   async listEnabledRules(): Promise<AlertRule[]> {
-    return [...this.rules.values()].filter(r => r.enabled)
+    return [...this.rules.values()].filter(r =>
+      r.enabled && this.devices.has(r.endpointHash) && !this.gone.has(r.endpointHash))
   }
 
   private toRule(id: string, endpointHash: string, input: AlertRuleInput): AlertRule {
