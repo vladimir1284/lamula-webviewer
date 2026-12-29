@@ -512,3 +512,58 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
   lee el actual. El selector de Preferencias se queda.
 - **Los avisos push enlazaban a `/SITE/N0B/…`, un 404**: la ruta solo acepta el código (153). Ahora
   un test pasa el enlace por `parseViewerRoute`. El enlace lleva además el idioma del dispositivo.
+
+### 65 — intervalo del archivo: selector de ida y vuelta (2026-12-28)
+
+- **Sustituye a los botones de día del menú de Capas.** Eran días UTC en una interfaz que muestra
+  hora local, vivían lejos del tiempo y dejaban la barra en una ventana corta al final del día: el
+  resto de las 72 h existía pero no se podía alcanzar. `DayPicker.vue` y `SELECT_DAY` desaparecen.
+- **La puerta es la barra de tiempo**: la hora es un botón con icono de calendario. En Capas no
+  queda nada de fechas. Decisión del usuario.
+- **Rejilla de día × hora, no calendario mensual.** El archivo son tres o cuatro días: un mes
+  entero mostraría 27 casillas muertas y obligaría a un segundo paso para la hora. Las celdas
+  dicen lo que hay (con datos, con huecos de más de 15 min, sin datos).
+- **Misma hora que la barra**, con la misma preferencia y los mismos formateadores. El archivo se
+  agrupa en la zona mostrada; por debajo se sigue pidiendo por días UTC.
+- **Nunca más de 24 observaciones en la barra**, que es también el tope del pool de animación. Con
+  más hay dos vistas: **Resumen** (24 repartidas por TIEMPO, no por posición, siempre con los
+  extremos y la que se está viendo) y **Detalle** (24 consecutivas; anterior/siguiente recorre
+  todas y el tramo sigue al usuario). Cambiar de vista no mueve de observación. La opción de 48
+  desaparece del menú y lo guardado se recorta a 24.
+- **Nada se reproduce solo.** Aplicar un intervalo deja la primera observación quieta; solo el botón
+  de play anima, y cambiar de intervalo o de vista lo detiene.
+- **El intervalo vive en la URL** (`?from&to&detail`): se comparte, sobrevive a recargar y se deshace
+  con un paso atrás. Tope de 96 h, para que un enlace manipulado no pida cientos de días. Las
+  observaciones de un enlace viejo pueden haberse purgado: la barra lo dice y ofrece elegir otro.
+- **Intervalo y directo se excluyen.** Con intervalo no hay refresco; «Quitar» sale de él y vuelve al
+  directo. Es una acción neutra: en verde y con el texto «En vivo» se leía como el estado de lo que
+  había en pantalla (visto por el usuario en un teléfono).
+- **Navegador del intervalo** (`TimelineRangeNav.vue`), solo cuando no cabe entero: el intervalo a lo
+  ancho y, encima, el tramo que muestra la barra. En Detalle se arrastra; en Resumen, tocar un punto
+  entra en Detalle ahí. Se confirma al soltar, porque cada observación es un ráster de más de un
+  mega. Junto a la cuenta, la franja dice cada cuánto hay una observación («cada 15 min»), que es la
+  diferencia entre las dos vistas.
+- **En escritorio la franja no sobrepasa la barra de tiempo**: mide lo mismo que ella cuando lleva
+  navegador, con el intervalo en un renglón y el tramo mostrado debajo.
+- **La página mide `100dvh`, no `100vh`** (`.lm-screen`): en un móvil `vh` cuenta lo que tapa la barra
+  de direcciones, así que la barra de tiempo salía cortada y, plegada, quedaba fuera de la pantalla
+  sin forma de recuperarla (fotos del usuario). Ningún emulador lo reproduce: hay que mirarlo en un
+  teléfono.
+- **La insignia de frescura habla de lo que se ve**, no solo del radar: con un intervalo abierto, o si
+  la observación mostrada va más de 30 min por detrás de la última, dice «Archivo».
+- **Trampa que costó una regresión**: `watch(() => [a, b], fn)` se dispara con cualquier evento de la
+  máquina, porque el getter devuelve un array nuevo cada vez. Dejó el play sin arrancar. Las fuentes
+  van por separado: `watch([() => a, () => b], fn)`.
+
+### 62 (enmienda, 2026-12-28) — referencias, buscador de radar y retícula
+
+- **Referencia**: anillas, marcas acimutales y rejillas a la vista; costa, fronteras y ríos tras un
+  «+». Una capa plegada que esté encendida (por un enlace, por ejemplo) se muestra igual: si no, no
+  habría cómo apagarla. Cada pastilla lleva un icono que dibuja lo que pinta.
+- **Lista de radares**: tres filas y la cuarta difuminada. Entrar en el buscador la alarga hasta diez
+  y aparta recientes y mosaicos. No se encoge al perder el foco, solo al cerrar la hoja: tocar una
+  fila quita el foco, y encogerla ahí movería la fila bajo el dedo.
+- **`KAMX` encuentra `AMX`** (`utils/radar-search.ts`). Antes dependía de `radars.icao`, que en los
+  datos grabados viene a `null`, así que con la K no salía nada.
+- **La retícula tiene color propio por tema** (`refGrid`): en claro compite con las líneas del mapa
+  de OSM y el tono de los radiales no bastaba.

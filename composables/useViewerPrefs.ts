@@ -3,6 +3,7 @@
 // El time jamás se persiste (se pudre con la retención de 72 h).
 import type { BaseMapId } from '#shared/basemaps'
 import { isBaseMapId } from '#shared/basemaps'
+import { MAX_BAR_FRAMES } from '../utils/timeline/archive'
 
 export interface ViewerPrefs {
   v: 5
@@ -114,7 +115,13 @@ function isValidV5(p: Record<string, unknown> | ViewerPrefs): p is ViewerPrefs {
     && typeof p.showPalette === 'boolean'
 }
 
+/** El menú llegó a ofrecer 48 observaciones; el tope de la barra es 24 (D65). */
 export function loadPrefs(): ViewerPrefs | null {
+  const prefs = readPrefs()
+  return prefs && prefs.animationFrames > MAX_BAR_FRAMES ? { ...prefs, animationFrames: MAX_BAR_FRAMES } : prefs
+}
+
+function readPrefs(): ViewerPrefs | null {
   if (typeof localStorage === 'undefined') return null
   try {
     const raw = localStorage.getItem(KEY)

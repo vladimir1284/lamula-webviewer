@@ -6,6 +6,7 @@
     "nextVolume": "Next volume scan",
     "menu": "Menu",
     "live": "Live",
+    "archived": "Archive",
     "liveLabel": "LIVE",
     "liveOn": "Live: following the latest data",
     "liveOff": "Live off",
@@ -18,6 +19,7 @@
     "now": "Now",
     "followLive": "Follow live",
     "windowMinutes": "{n} min",
+    "windowHours": "{n} h",
     "hide": "Hide the time bar",
     "show": "Show the time bar"
   }

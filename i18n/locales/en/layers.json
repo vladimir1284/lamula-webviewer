@@ -80,7 +80,9 @@
       "step": "Every",
       "coast": "Coastline",
       "borders": "Borders",
-      "rivers": "Rivers"
+      "rivers": "Rivers",
+      "more": "Show coastline, borders and rivers",
+      "less": "Hide coastline, borders and rivers"
     },
     "over": {
       "legend": "Over the radar"

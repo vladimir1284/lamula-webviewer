@@ -32,6 +32,8 @@ const props = withDefaults(defineProps<{
   rasterFetchError: string | null
   rasterEmpty: boolean
   raster: RasterMeta | null
+  /** hay un intervalo del archivo abierto (D65): lo mostrado no es el directo */
+  archived?: boolean
   volTimeParts: { date: string, time: string } | null
   cogError: string | null
   cursorLabel: string | null
@@ -51,6 +53,7 @@ const props = withDefaults(defineProps<{
   recent: () => [],
   mosaicPath: null,
   detailsOpen: true,
+  archived: false,
 })
 
 const emit = defineEmits<{
@@ -146,6 +149,8 @@ defineExpose({ openPicker: () => { pickerOpen.value = true } })
       <FreshnessBadge
         v-if="radar"
         :last-seen-at="radar.last_seen_at"
+        :shown-at="raster?.vol_time ?? null"
+        :archived="archived"
       />
       <NuxtLink
         v-if="mosaicPath"

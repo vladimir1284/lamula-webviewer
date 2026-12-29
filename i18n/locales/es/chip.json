@@ -17,13 +17,14 @@
     "picker": {
       "title": "Cambiar radar",
       "searchLabel": "Buscar radar",
-      "searchPlaceholder": "Código del radar (ej. HGX)",
+      "searchPlaceholder": "Código del radar (ej. HGX o KHGX)",
       "recent": "Recientes",
       "viewing": "Viendo ahora",
       "mosaics": "Mosaicos",
       "combined": "{n} radar combinado | {n} radares combinados",
       "allRadars": "Todos los radares · {n}",
-      "late": "Retrasado · {n} h"
+      "late": "Retrasado · {n} h",
+      "noMatches": "Ningún radar coincide con «{query}»"
     },
     "underCursor": "Bajo el cursor"
   }

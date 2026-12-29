@@ -1,0 +1,388 @@
+{
+  "$description": "LAMULA WebViewer — sistema de diseño «Tinta y cielo». Fuente de verdad de los tokens.",
+  "color": {
+    "light": {
+      "canvas": {
+        "$type": "color",
+        "$value": "#F6F7F9",
+        "$description": "Fondo de página fuera del mapa"
+      },
+      "surface": {
+        "$type": "color",
+        "$value": "#FFFFFF",
+        "$description": "Paneles, hojas, tarjetas"
+      },
+      "surface-muted": {
+        "$type": "color",
+        "$value": "#F1F3F7",
+        "$description": "Chips, campos, celdas de datos"
+      },
+      "border": {
+        "$type": "color",
+        "$value": "#DDE1E8",
+        "$description": "Bordes, separadores, pista de la barra de tiempo"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "#141A2A",
+        "$description": "Texto principal"
+      },
+      "text-muted": {
+        "$type": "color",
+        "$value": "#4A5268",
+        "$description": "Texto secundario (≥ 4.5:1 sobre surface y surface-muted)"
+      },
+      "icon-subtle": {
+        "$type": "color",
+        "$value": "#8A91A3",
+        "$description": "Solo iconos inactivos y decoración. Nunca texto"
+      },
+      "primary": {
+        "$type": "color",
+        "$value": "#141A2A",
+        "$description": "Acción principal (reproducir, botón primario)"
+      },
+      "on-primary": {
+        "$type": "color",
+        "$value": "#FFFFFF",
+        "$description": "Texto/icono sobre primary"
+      },
+      "accent": {
+        "$type": "color",
+        "$value": "#3D3AB8",
+        "$description": "Selección, enlaces, progreso, foco"
+      },
+      "accent-soft": {
+        "$type": "color",
+        "$value": "#EEEDFC",
+        "$description": "Fondo de elemento seleccionado"
+      },
+      "on-accent": {
+        "$type": "color",
+        "$value": "#FFFFFF",
+        "$description": "Texto/icono sobre accent"
+      },
+      "live": {
+        "$type": "color",
+        "$value": "#0E7A4E",
+        "$description": "Texto «En vivo»"
+      },
+      "live-soft": {
+        "$type": "color",
+        "$value": "#E3F4EA",
+        "$description": "Fondo «En vivo»"
+      },
+      "live-dot": {
+        "$type": "color",
+        "$value": "#16A34A",
+        "$description": "Punto de estado en vivo"
+      },
+      "late": {
+        "$type": "color",
+        "$value": "#8A5300",
+        "$description": "Texto «Retrasado»"
+      },
+      "late-soft": {
+        "$type": "color",
+        "$value": "#FFF3D6",
+        "$description": "Fondo «Retrasado»"
+      },
+      "late-border": {
+        "$type": "color",
+        "$value": "#F1C66B",
+        "$description": "Borde de aviso retrasado"
+      },
+      "late-dot": {
+        "$type": "color",
+        "$value": "#D98E04",
+        "$description": "Punto/icono retrasado"
+      },
+      "alert": {
+        "$type": "color",
+        "$value": "#B42318",
+        "$description": "Texto «Sin datos» / error"
+      },
+      "alert-soft": {
+        "$type": "color",
+        "$value": "#FDECEA",
+        "$description": "Fondo de error"
+      },
+      "alert-dot": {
+        "$type": "color",
+        "$value": "#D92D20",
+        "$description": "Punto/icono de error"
+      },
+      "inverse": {
+        "$type": "color",
+        "$value": "#141A2A",
+        "$description": "Superficie invertida (toast, burbuja de hora)"
+      },
+      "on-inverse": {
+        "$type": "color",
+        "$value": "#FFFFFF",
+        "$description": "Texto sobre inverse"
+      }
+    },
+    "dark": {
+      "canvas": {
+        "$type": "color",
+        "$value": "#10151F",
+        "$description": "Fondo de página fuera del mapa"
+      },
+      "surface": {
+        "$type": "color",
+        "$value": "#161C2B",
+        "$description": "Paneles, hojas, tarjetas"
+      },
+      "surface-muted": {
+        "$type": "color",
+        "$value": "#232A3B",
+        "$description": "Chips, campos, celdas de datos"
+      },
+      "border": {
+        "$type": "color",
+        "$value": "#2E3648",
+        "$description": "Bordes, separadores, pista de la barra de tiempo"
+      },
+      "text": {
+        "$type": "color",
+        "$value": "#ECEFF5",
+        "$description": "Texto principal"
+      },
+      "text-muted": {
+        "$type": "color",
+        "$value": "#A3ABBD",
+        "$description": "Texto secundario (≥ 4.5:1 sobre surface y surface-muted)"
+      },
+      "icon-subtle": {
+        "$type": "color",
+        "$value": "#6B7385",
+        "$description": "Solo iconos inactivos y decoración. Nunca texto"
+      },
+      "primary": {
+        "$type": "color",
+        "$value": "#ECEFF5",
+        "$description": "Acción principal (reproducir, botón primario)"
+      },
+      "on-primary": {
+        "$type": "color",
+        "$value": "#141A2A",
+        "$description": "Texto/icono sobre primary"
+      },
+      "accent": {
+        "$type": "color",
+        "$value": "#A5A3F5",
+        "$description": "Selección, enlaces, progreso, foco"
+      },
+      "accent-soft": {
+        "$type": "color",
+        "$value": "#2A2860",
+        "$description": "Fondo de elemento seleccionado"
+      },
+      "on-accent": {
+        "$type": "color",
+        "$value": "#141A2A",
+        "$description": "Texto/icono sobre accent"
+      },
+      "live": {
+        "$type": "color",
+        "$value": "#4ADE80",
+        "$description": "Texto «En vivo»"
+      },
+      "live-soft": {
+        "$type": "color",
+        "$value": "#12321F",
+        "$description": "Fondo «En vivo»"
+      },
+      "live-dot": {
+        "$type": "color",
+        "$value": "#22C55E",
+        "$description": "Punto de estado en vivo"
+      },
+      "late": {
+        "$type": "color",
+        "$value": "#F5C35B",
+        "$description": "Texto «Retrasado»"
+      },
+      "late-soft": {
+        "$type": "color",
+        "$value": "#3A2A0A",
+        "$description": "Fondo «Retrasado»"
+      },
+      "late-border": {
+        "$type": "color",
+        "$value": "#6B4E12",
+        "$description": "Borde de aviso retrasado"
+      },
+      "late-dot": {
+        "$type": "color",
+        "$value": "#F5C35B",
+        "$description": "Punto/icono retrasado"
+      },
+      "alert": {
+        "$type": "color",
+        "$value": "#F87171",
+        "$description": "Texto «Sin datos» / error"
+      },
+      "alert-soft": {
+        "$type": "color",
+        "$value": "#3B1414",
+        "$description": "Fondo de error"
+      },
+      "alert-dot": {
+        "$type": "color",
+        "$value": "#F87171",
+        "$description": "Punto/icono de error"
+      },
+      "inverse": {
+        "$type": "color",
+        "$value": "#ECEFF5",
+        "$description": "Superficie invertida (toast, burbuja de hora)"
+      },
+      "on-inverse": {
+        "$type": "color",
+        "$value": "#141A2A",
+        "$description": "Texto sobre inverse"
+      }
+    }
+  },
+  "effect": {
+    "light": {
+      "scrim": {
+        "$type": "string",
+        "$value": "rgb(20 26 42 / 0.35)"
+      },
+      "shadow-float": {
+        "$type": "string",
+        "$value": "0 4px 16px rgb(20 26 42 / 0.12)"
+      },
+      "shadow-sheet": {
+        "$type": "string",
+        "$value": "0 -6px 24px rgb(20 26 42 / 0.12)"
+      },
+      "focus-halo": {
+        "$type": "string",
+        "$value": "rgb(255 255 255 / 0.95)"
+      }
+    },
+    "dark": {
+      "scrim": {
+        "$type": "string",
+        "$value": "rgb(0 0 0 / 0.55)"
+      },
+      "shadow-float": {
+        "$type": "string",
+        "$value": "0 4px 16px rgb(0 0 0 / 0.45)"
+      },
+      "shadow-sheet": {
+        "$type": "string",
+        "$value": "0 -6px 24px rgb(0 0 0 / 0.45)"
+      },
+      "focus-halo": {
+        "$type": "string",
+        "$value": "rgb(16 21 31 / 0.9)"
+      }
+    }
+  },
+  "radius": {
+    "sm": {
+      "$type": "dimension",
+      "$value": "8px"
+    },
+    "md": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "lg": {
+      "$type": "dimension",
+      "$value": "14px"
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "panel": {
+      "$type": "dimension",
+      "$value": "18px"
+    },
+    "sheet": {
+      "$type": "dimension",
+      "$value": "22px"
+    }
+  },
+  "font": {
+    "family": {
+      "sans": {
+        "$type": "fontFamily",
+        "$value": "'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+      },
+      "brand": {
+        "$type": "fontFamily",
+        "$value": "'Space Grotesk', 'Inter Variable', Inter, system-ui, sans-serif"
+      }
+    },
+    "scale": {
+      "caption": {
+        "$type": "typography",
+        "$value": {
+          "fontSize": "11px",
+          "lineHeight": "14px",
+          "fontWeight": 500
+        },
+        "$description": "Etiquetas de eje, leyenda, encabezados de sección en mayúsculas (+0.6px tracking)"
+      },
+      "label": {
+        "$type": "typography",
+        "$value": {
+          "fontSize": "12px",
+          "lineHeight": "16px",
+          "fontWeight": 500
+        },
+        "$description": "Metadatos, chips pequeños"
+      },
+      "body-sm": {
+        "$type": "typography",
+        "$value": {
+          "fontSize": "13px",
+          "lineHeight": "18px",
+          "fontWeight": 400
+        },
+        "$description": "Texto secundario, estados"
+      },
+      "body": {
+        "$type": "typography",
+        "$value": {
+          "fontSize": "15px",
+          "lineHeight": "20px",
+          "fontWeight": 400
+        },
+        "$description": "Texto de controles y listas (móvil)"
+      },
+      "title": {
+        "$type": "typography",
+        "$value": {
+          "fontSize": "20px",
+          "lineHeight": "26px",
+          "fontWeight": 700
+        },
+        "$description": "Título de hoja/panel"
+      },
+      "time": {
+        "$type": "typography",
+        "$value": {
+          "fontSize": "22px",
+          "lineHeight": "26px",
+          "fontWeight": 700
+        },
+        "$description": "Hora del barrido (tabular-nums, -0.4px)"
+      }
+    }
+  },
+  "size": {
+    "touch-target": {
+      "$type": "dimension",
+      "$value": "44px",
+      "$description": "Mínimo para cualquier control táctil (D55/D56)"
+    }
+  }
+}

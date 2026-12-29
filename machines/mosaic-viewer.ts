@@ -17,6 +17,8 @@
 import type { BaseMapId } from '#shared/basemaps'
 import type { MosaicRasterMeta, Phenomenon, WindGridFile, WindLevel } from '#shared/contract'
 import { assign, enqueueActions, fromPromise, setup } from 'xstate'
+import { nearestTime, sameRange } from '../utils/timeline/archive'
+import type { ArchiveRange } from '../utils/timeline/archive'
 import type { ViewerPrefs } from '../composables/useViewerPrefs'
 import type { NormalizedStrike } from '../utils/overlay/lightning-join'
 
@@ -58,12 +60,18 @@ export interface MosaicRouteState {
   satOpacity: number
   /** nivel del campo de viento (`?windLevel=`); ausente = 10m */
   windLevel: WindLevel
+  /** intervalo del archivo (?from=…&to=…, D65); null = día en curso */
+  range: ArchiveRange | null
+  /** con más observaciones de las que caben, ver consecutivas (?detail=1) */
+  detail: boolean
 }
 
 export interface MosaicNavigatePatch {
   domain?: string
   product?: number
   time?: string | null
+  range?: ArchiveRange | null
+  detail?: boolean
 }
 
 export interface MosaicNavigateParams {
@@ -104,7 +112,13 @@ export type MosaicViewerEvent =
   | { type: 'MOUNTED' }
   | { type: 'SELECT_DOMAIN', domain: string }
   | { type: 'SELECT_PRODUCT', product: number }
-  | { type: 'SELECT_DAY', day: string }
+  /** intervalo elegido en el selector del archivo (D65) */
+  | { type: 'SELECT_RANGE', range: ArchiveRange }
+  /** Resumen ↔ Detalle; `time` es la observación visible, que se conserva */
+  | { type: 'SET_DETAIL', detail: boolean, time: string | null }
+  /** salir del intervalo hacia el dato más reciente. El reloj entra por
+   * payload: la máquina no lee la hora */
+  | { type: 'CLEAR_RANGE', now: string, live: boolean }
   | { type: 'SET_LIVE_REFRESH', value: boolean }
   | { type: 'SELECT_TIME', time: string }
   | { type: 'STEP', dir: 1 | -1 }
@@ -126,6 +140,8 @@ interface MosaicViewerContext {
   domain: string
   product: number
   time: string | null
+  range: ArchiveRange | null
+  detail: boolean
   nowT: string
   raster: MosaicRasterMeta | null
   rasterError: string | null
@@ -189,6 +205,8 @@ const assignRoute = assign<MosaicViewerContext, MosaicViewerEvent, undefined, Mo
       domain: route.domain,
       product: route.product,
       time: route.time,
+      range: route.range,
+      detail: route.detail,
       opacity: route.opacity,
       base: route.base,
       coverage: route.coverage,
@@ -198,7 +216,8 @@ const assignRoute = assign<MosaicViewerContext, MosaicViewerEvent, undefined, Mo
       satVariant: route.satVariant,
       satOpacity: route.satOpacity,
       windLevel: route.windLevel,
-      ...(identityChanged ? { liveRefresh: true } : {}),
+      // un intervalo es una ventana fija: nada la sigue
+      ...(route.range ? { liveRefresh: false } : identityChanged ? { liveRefresh: true } : {}),
     }
   },
 )
@@ -216,7 +235,7 @@ export const mosaicViewerMachine = setup({
         throw new Error('fetchClosest sin proveer (.provide)')
       },
     ),
-    fetchDay: fromPromise<MosaicRasterMeta[], { domain: string, product: number, day: string }>(
+    fetchDay: fromPromise<MosaicRasterMeta[], { domain: string, product: number, day: string, range?: ArchiveRange }>(
       async () => {
         throw new Error('fetchDay sin proveer (.provide)')
       },
@@ -264,11 +283,11 @@ export const mosaicViewerMachine = setup({
       && route.product === context.product
       && route.time !== null
       && route.time === context.raster?.slot_time,
-    sameDay: ({ context }, route: MosaicRouteState) =>
+    sameSeries: ({ context }, route: MosaicRouteState) =>
       route.domain === context.domain
       && route.product === context.product
-      && dayOf(route.time ?? context.nowT) === context.day,
-    sameDaySelected: ({ context }, day: string) => day === context.day,
+      && sameRange(route.range, context.range)
+      && (route.range !== null || dayOf(route.time ?? context.nowT) === context.day),
   },
   delays: {
     LIVE_REFRESH_INTERVAL: 30_000,
@@ -279,13 +298,15 @@ export const mosaicViewerMachine = setup({
     domain: input.route.domain,
     product: input.route.product,
     time: input.route.time,
+    range: input.route.range,
+    detail: input.route.detail,
     nowT: input.nowT,
     raster: input.initialRaster,
     rasterError: input.initialError,
     day: dayOf(input.route.time ?? input.nowT),
     times: input.initialTimes,
     timelineError: input.initialTimelineError,
-    liveRefresh: true,
+    liveRefresh: input.route.range === null,
     atStart: false,
     atEnd: false,
     opacity: input.route.opacity,
@@ -444,6 +465,41 @@ export const mosaicViewerMachine = setup({
         { type: 'navigate', params: ({ event }) => ({ patch: { time: event.time }, mode: 'replace' as const }) },
       ],
     },
+    // Intervalo del archivo (D65). Todo va por la URL: el ROUTE_CHANGED que
+    // vuelve es quien carga. No se asigna `range` acá — la región 'timeline'
+    // compara el de la ruta con el del contexto para saber si recargar.
+    SELECT_RANGE: {
+      actions: [
+        assign({ liveRefresh: false }),
+        {
+          type: 'navigate',
+          params: ({ event }) => ({
+            patch: { time: event.range.from, range: event.range, detail: false },
+            mode: 'push' as const,
+          }),
+        },
+      ],
+    },
+    // un solo navigate con las dos cosas: dos seguidos partirían ambos de la
+    // ruta vieja y el segundo pisaría al primero
+    SET_DETAIL: {
+      actions: {
+        type: 'navigate',
+        params: ({ context, event }) => ({
+          patch: { time: event.time ?? context.time, detail: event.detail },
+          mode: 'replace' as const,
+        }),
+      },
+    },
+    CLEAR_RANGE: {
+      actions: [
+        assign({ liveRefresh: ({ event }) => event.live, nowT: ({ event }) => event.now }),
+        {
+          type: 'navigate',
+          params: { patch: { time: null, range: null, detail: false }, mode: 'push' as const },
+        },
+      ],
+    },
     MOUNTED: {
       guard: ({ context }) => context.time === null && context.raster !== null,
       actions: [
@@ -591,12 +647,13 @@ export const mosaicViewerMachine = setup({
     timeline: {
       on: {
         ROUTE_CHANGED: [
-          { guard: { type: 'sameDay', params: ({ event }) => event.route } },
+          {
+            guard: { type: 'sameSeries', params: ({ event }) => event.route },
+            // un intervalo cruza días: `day` sigue a la observación mostrada
+            // porque los overlays piden su índice por día
+            actions: assign({ day: ({ context, event }) => dayOf(event.route.time ?? context.nowT) }),
+          },
           { target: '.loading', actions: assign({ day: ({ context, event }) => dayOf(event.route.time ?? context.nowT) }) },
-        ],
-        SELECT_DAY: [
-          { guard: { type: 'sameDaySelected', params: ({ event }) => event.day } },
-          { target: '.jumping', actions: assign({ day: ({ event }) => event.day }) },
         ],
         SET_LIVE_REFRESH: [
           { guard: ({ event }) => event.value, target: '.refreshingTick', actions: assign({ liveRefresh: true }) },
@@ -615,7 +672,7 @@ export const mosaicViewerMachine = setup({
         loading: {
           invoke: {
             src: 'fetchDay',
-            input: ({ context }) => ({ domain: context.domain, product: context.product, day: context.day }),
+            input: ({ context }) => ({ domain: context.domain, product: context.product, day: context.day, ...(context.range ? { range: context.range } : {}) }),
             onDone: [
               { guard: ({ event }) => event.output.length > 0, target: 'ready', actions: assign({ times: ({ event }) => event.output, timelineError: null }) },
               { target: 'empty', actions: assign({ times: [], timelineError: null }) },
@@ -626,30 +683,22 @@ export const mosaicViewerMachine = setup({
             },
           },
         },
-        jumping: {
-          invoke: {
-            src: 'fetchDay',
-            input: ({ context }) => ({ domain: context.domain, product: context.product, day: context.day }),
-            onDone: [
-              {
-                guard: ({ event }) => event.output.length > 0,
-                target: 'ready',
-                actions: enqueueActions(({ event, enqueue }) => {
-                  const time = event.output.at(-1)!.slot_time
-                  enqueue.assign({ times: event.output, timelineError: null })
-                  enqueue.assign({ time })
-                  enqueue({ type: 'navigate', params: { patch: { time }, mode: 'push' } })
-                }),
-              },
-              { target: 'empty', actions: assign({ times: [], timelineError: null }) },
-            ],
-            onError: {
-              target: 'error',
-              actions: assign({ timelineError: ({ event }) => (event.error instanceof Error ? event.error.message : String(event.error)) }),
-            },
-          },
-        },
         ready: {
+          // Con intervalo, la observación mostrada tiene que ser una de las
+          // suyas: al cambiar de producto o de radar, la más cercana al
+          // instante pedido puede caer justo fuera.
+          always: {
+            guard: ({ context }) =>
+              context.range !== null
+              && context.time !== null
+              && context.times.length > 0
+              && !context.times.some(r => r.slot_time === context.time),
+            actions: enqueueActions(({ context, enqueue }) => {
+              const time = nearestTime(context.times.map(r => r.slot_time), context.time!)!
+              enqueue.assign({ time })
+              enqueue({ type: 'navigate', params: { patch: { time }, mode: 'replace' } })
+            }),
+          },
           after: {
             LIVE_REFRESH_INTERVAL: [
               { guard: ({ context }) => context.liveRefresh, target: 'refreshingTick' },
@@ -662,7 +711,7 @@ export const mosaicViewerMachine = setup({
         refreshingTick: {
           invoke: {
             src: 'fetchDay',
-            input: ({ context }) => ({ domain: context.domain, product: context.product, day: context.day }),
+            input: ({ context }) => ({ domain: context.domain, product: context.product, day: context.day, ...(context.range ? { range: context.range } : {}) }),
             onDone: [
               {
                 guard: ({ event }) => event.output.length > 0,

@@ -67,6 +67,17 @@ test('el buscador de la hoja filtra por código de radar', async ({ page }) => {
   }
 })
 
+test('el buscador acepta la K delante y el radar elegido se abre', async ({ page }) => {
+  await gotoHydrated(page, '/')
+  await page.getByTestId('radar-chip-toggle').click()
+  const target = radars[1]!
+  await page.getByTestId('radar-search').click()
+  await page.getByTestId('radar-search').fill(`k${target.site_id.toLowerCase()}`)
+  await expect(page.locator('[data-testid^=radar-option-]')).toHaveCount(1)
+  await page.getByTestId(`radar-option-${target.site_id}`).click()
+  await expect(page).toHaveURL(new RegExp(`/${target.site_id}/`))
+})
+
 test('el viewer muestra leyenda y metadata del raster más cercano', async ({ page }) => {
   await page.goto('/')
   // D62: en escritorio la leyenda es una tarjeta propia abajo a la izquierda
@@ -84,26 +95,6 @@ test('deep link reproduce el frame exacto (puerta M3)', async ({ page }) => {
   await page.goto(url)
   await expectVolTime(page, t)
   // la URL no se reescribe: lo pegado es lo reproducido
-  await expect(page).toHaveURL(new RegExp(`${isoToPath(t)}$`))
-})
-
-test('day picker: ventana de 72h, día activo marcado, día vacío no navega', async ({ page }) => {
-  const t = series.times[1]
-  const url = `/${series.site}/${series.product}/${isoToPath(t)}`
-  await gotoHydrated(page, url)
-  // D36: el DayPicker se mudó al menú de capas (antes siempre visible en el aside)
-  await page.getByTestId('layers-menu-toggle').click()
-
-  const active = page.getByTestId(`day-option-${series.day}`)
-  await expect(active).toHaveAttribute('aria-pressed', 'true')
-  // ventana de 72h ancla a last_seen_at, no a wall-clock: 4 días visibles
-  await expect(page.getByTestId('day-picker').getByRole('button')).toHaveCount(4)
-
-  // un día de la ventana sin datos grabados: SELECT_DAY no encuentra a qué
-  // frame saltar, la URL no cambia y la timeline muestra el vacío explícito
-  const emptyDay = '2026-07-09'
-  await page.getByTestId(`day-option-${emptyDay}`).click()
-  await expect(page.getByTestId('timeline-empty')).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`${isoToPath(t)}$`))
 })
 

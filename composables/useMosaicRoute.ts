@@ -5,6 +5,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { isBaseMapId } from '#shared/basemaps'
 import { DEFAULT_WIND_LEVEL, WIND_LEVELS } from '#shared/contract'
 import { isoToPath, pathToIso } from '#shared/url/time-path'
+import { parseRange, rangeQueryPatch } from '../utils/timeline/archive'
 import { MOSAIC_LAYERS } from '../machines/mosaic-viewer'
 import type { MosaicDisplayQueryParams, MosaicLayerId, MosaicLayersQueryParams, MosaicNavigatePatch, MosaicRouteState } from '../machines/mosaic-viewer'
 
@@ -30,6 +31,9 @@ export function parseMosaicRoute(
     timeIso = pathToIso(time)
     if (timeIso === null) return null
   }
+
+  // intervalo del archivo (D65); inválido degrada a «sin intervalo»
+  const range = parseRange(route.query.from, route.query.to)
 
   const rawOpacity = Number.parseFloat(String(route.query.opacity ?? ''))
   const opacity = Number.isFinite(rawOpacity) ? Math.min(1, Math.max(0, rawOpacity)) : MOSAIC_DEFAULT_OPACITY
@@ -65,7 +69,10 @@ export function parseMosaicRoute(
   return {
     domain,
     product: Number(product),
-    time: timeIso,
+    // un intervalo sin instante empieza por el principio, no en directo
+    time: timeIso ?? range?.from ?? null,
+    range,
+    detail: range !== null && route.query.detail === '1',
     opacity,
     base: isBaseMapId(route.query.base) ? route.query.base : 'osm',
     coverage,
@@ -111,6 +118,9 @@ export function useMosaicNavigate() {
     const current = parseMosaicRoute(route)
     if (!current) return
     const next = { ...current, ...patch }
-    router[mode]({ path: localePath(mosaicPath(next)), query: route.query })
+    const query = Object.fromEntries(
+      Object.entries({ ...route.query, ...rangeQueryPatch(next.range, next.detail) }).filter(([, v]) => v !== undefined),
+    )
+    router[mode]({ path: localePath(mosaicPath(next)), query })
   }
 }

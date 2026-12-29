@@ -10,16 +10,15 @@ import LayersMenu from '~/components/LayersMenu.vue'
 import LmSheet from '~/components/ui/LmSheet.vue'
 import LmIconButton from '~/components/ui/LmIconButton.vue'
 import LmToggleChip from '~/components/ui/LmToggleChip.vue'
-import DayPicker from '~/components/DayPicker.vue'
 import MapToolbar from '~/components/MapToolbar.vue'
 import MoreSheet from '~/components/MoreSheet.vue'
 
 const base = {
   base: 'dark', panelOpen: false, hasPalette: true, opacity: 1, showPalette: true,
-  layers: [], availableDays: [], day: '2017-09-10',
+  layers: [],
 } as never
 
-const global = { components: { LmSheet, LmIconButton, LmToggleChip, DayPicker, MapToolbar, MoreSheet } }
+const global = { components: { LmSheet, LmIconButton, LmToggleChip, MapToolbar, MoreSheet } }
 
 // D62: opinión salió del menú de capas al ⋯. El de escritorio vive dentro de
 // un menú que nace cerrado (`v-if`), así que lo que se mira es la copia de la

@@ -21,6 +21,7 @@ import { loadPrefs, PREF_DEFAULTS, savePrefs } from '../../../composables/useVie
 import { rememberSite } from '../../../composables/useRecentSites'
 import { NEARBY_NOTICE_MS, takeNearbyFlag } from '../../../composables/useNearbyNotice'
 import { useTimebar } from '../../../composables/useTimebarVisibility'
+import { useTimelineWindow } from '../../../composables/useTimelineWindow'
 import { useThemeBase } from '../../../composables/useThemeBase'
 import type { ReferenceSpacing } from '../../../composables/useReferenceSpacing'
 import { loadSpacing, saveSpacing } from '../../../composables/useReferenceSpacing'
@@ -39,6 +40,8 @@ import type { MapCaptureHandle } from '../../../utils/export/types'
 import type { MapViewHandle } from '../../../utils/map/view-handle'
 import { formatFull, formatFullParts } from '../../../utils/time-display'
 import { dayWindow72h } from '../../../utils/time-window'
+import type { ArchiveRange } from '../../../utils/timeline/archive'
+import { loadRange } from '../../../utils/timeline/archive'
 import { computeGaps } from '../../../utils/timeline/gaps'
 import { convertRasterValue } from '../../../utils/units'
 
@@ -107,15 +110,21 @@ const { data: initialRaster, error: initialRasterError } = await useFetch<Raster
 )
 
 const dayInitial = tInitial.slice(0, 10)
+
+/** Serie de la barra de tiempo: el día UTC, o el intervalo del archivo (D65). */
+function fetchSeries(input: { site: string, product: number, day: string, range?: ArchiveRange | null }): Promise<RasterMeta[]> {
+  const loadDay = (day: string) => $fetch<RasterMeta[]>('/api/rasters/day', {
+    query: { site: input.site, product: input.product, day },
+  })
+  return input.range ? loadRange(input.range, loadDay, r => r.vol_time) : loadDay(input.day)
+}
+
 // Timeline inicial en SSR: misma lógica — evita el parpadeo de un loading
 // client-only al primer paint.
-const { data: initialTimes, error: initialTimesError } = await useFetch<RasterMeta[]>(
-  '/api/rasters/day',
-  {
-    key: `viewer-day:${initialRoute.site}:${initialRoute.product}:${dayInitial}`,
-    query: { site: initialRoute.site, product: initialRoute.product, day: dayInitial },
-    watch: false,
-  },
+const initialRange = initialRoute.range
+const { data: initialTimes, error: initialTimesError } = await useAsyncData(
+  `viewer-day:${initialRoute.site}:${initialRoute.product}:${initialRange ? `${initialRange.from}:${initialRange.to}` : dayInitial}`,
+  () => fetchSeries({ site: initialRoute.site, product: initialRoute.product, day: dayInitial, range: initialRange }),
 )
 
 const navigate = useViewerNavigate()
@@ -168,11 +177,7 @@ const machine = viewerMachine.provide({
         throw err
       }
     }),
-    fetchDay: fromPromise(async ({ input }) =>
-      $fetch<RasterMeta[]>('/api/rasters/day', {
-        query: { site: input.site, product: input.product, day: input.day },
-      }),
-    ),
+    fetchDay: fromPromise(({ input }) => fetchSeries(input)),
     fetchStep: fromPromise(async ({ input }) => {
       try {
         return await $fetch<RasterMeta>(`/api/rasters/${input.mode}`, {
@@ -276,6 +281,10 @@ let nearbyTimer: ReturnType<typeof setTimeout> | null = null
 
 // Panel de identidad desplegado en escritorio (D62).
 const detailsOpen = ref(true)
+// Móvil girado: con 390 px de alto el panel abierto tapa la barra de tiempo.
+onMounted(() => {
+  if (window.matchMedia('(min-width: 768px) and (max-height: 480px)').matches) detailsOpen.value = false
+})
 
 const mapPoint = ref<CursorSample | null>(null)
 const mapCenter = ref<{ lat: number, lon: number } | null>(null)
@@ -359,17 +368,23 @@ const rasterFetchError = computed(() =>
   snapshot.value.matches({ raster: 'error' }) ? ctx.value.rasterError : null,
 )
 
-// ventana de 72h anclada a last_seen_at (decisión 11) — no wall-clock: un
-// radar muerto sigue mostrando sus días con datos, las fixtures no se pudren
-const availableDays = computed(() => (radar.value ? dayWindow72h(radar.value.last_seen_at) : []))
+// ── Intervalo del archivo (D65) ──────────────────────────────────────────
+const archiveDialog = ref<{ open: () => void }>()
+/** Instantes disponibles. La ventana se ancla a `last_seen_at` (decisión 11),
+ * no al reloj —un radar caído sigue mostrando lo que tiene—, y se lee de nuevo
+ * en cada apertura: la página puede llevar horas abierta. */
+async function loadArchive(): Promise<string[]> {
+  const { site, product } = ctx.value
+  const fresh = (await $fetch('/api/radars')).find(r => r.site_id === site)
+  if (!fresh) return []
+  const days = await Promise.all(dayWindow72h(fresh.last_seen_at).map(day =>
+    $fetch<string[]>('/api/rasters/times', { query: { site, product, day } })))
+  return days.flat()
+}
 const timelineEmpty = computed(() => snapshot.value.matches({ timeline: 'empty' }))
 const timelineFetchError = computed(() =>
   snapshot.value.matches({ timeline: 'error' }) ? ctx.value.timelineError : null,
 )
-
-function onSelectDay(day: string) {
-  send({ type: 'SELECT_DAY', day })
-}
 
 // 'refreshingTick' (poll de en-vivo cada 30s) cuenta como ready: los `times`
 // previos siguen siendo válidos mientras se refetchea en silencio — si no,
@@ -384,7 +399,15 @@ const timelineReady = computed(() =>
 const { collapsed: timebarCollapsed, toggle: onToggleTimebar, hold: holdTimebar, hover: hoverTimebar } = useTimebar(timelineReady)
 // lista completa del día, solo para gating de step en el extremo (no se renderiza)
 const dayTimes = computed(() => ctx.value.times.map(r => r.vol_time))
-// la strip renderiza la ventana de animación (animationFrames), no el día entero
+// Lo que dibuja la barra: nunca el día ni el intervalo enteros
+const { view: timelineWindowMeta, thinned: rangeThinned, neighbor: rangeNeighbor, moveTo: moveWindow } = useTimelineWindow<RasterMeta>({
+  rows: () => ctx.value.times,
+  time: () => ctx.value.time,
+  range: () => ctx.value.range,
+  detail: () => ctx.value.detail,
+  frames: () => ctx.value.animationFrames,
+  timeOf: r => r.vol_time,
+})
 const timelineTimes = computed(() => timelineWindowMeta.value.map(r => r.vol_time))
 const timelineGaps = computed(() => computeGaps(timelineTimes.value))
 // resaltar el frame realmente mostrado; si aún no resolvió, el time pedido
@@ -394,15 +417,23 @@ const currentIdx = computed(() =>
 )
 // dentro de los vecinos locales siempre se puede pisar; en el extremo,
 // depende de si ya se confirmó (404) que no hay más en esa dirección
-const canStepPrev = computed(() => currentIdx.value > 0 || !ctx.value.atStart)
+const canStepPrev = computed(() =>
+  ctx.value.range ? rangeNeighbor(-1) !== null : currentIdx.value > 0 || !ctx.value.atStart)
 const canStepNext = computed(() =>
-  (currentIdx.value !== -1 && currentIdx.value < dayTimes.value.length - 1) || !ctx.value.atEnd,
-)
+  ctx.value.range
+    ? rangeNeighbor(1) !== null
+    : (currentIdx.value !== -1 && currentIdx.value < dayTimes.value.length - 1) || !ctx.value.atEnd)
 
 function onTimelineSelect(time: string) {
   send({ type: 'SELECT_TIME', time })
 }
 function onTimelineStep(dir: 1 | -1) {
+  // con intervalo no se sale de él: los extremos son los que se eligieron
+  if (ctx.value.range) {
+    const time = rangeNeighbor(dir)
+    if (time) send({ type: 'SELECT_TIME', time })
+    return
+  }
   send({ type: 'STEP', dir })
 }
 
@@ -424,44 +455,6 @@ function onSpeedChange(speed: number) {
   animSend({ type: 'SPEED', fps: ANIM_BASE_FPS * speed })
 }
 const pendingAutoPlay = ref(false)
-
-const windowAnchorIdx = ref<number>(-1)
-const windowAnchorR2Key = ref<string | null>(null)
-
-watch(
-  () => [ctx.value.times, ctx.value.time, ctx.value.animationFrames] as const,
-  ([times, time, maxFrames]) => {
-    if (times.length === 0) {
-      windowAnchorIdx.value = -1
-      windowAnchorR2Key.value = null
-      return
-    }
-    const currentIdx = times.findIndex(r => r.vol_time === time)
-    if (currentIdx === -1) return
-    
-    const anchor = windowAnchorIdx.value
-    const startIdx = Math.max(0, anchor - maxFrames + 1)
-    
-    const sameFrame = anchor >= 0 && anchor < times.length && times[anchor].r2_key === windowAnchorR2Key.value
-    
-    if (!sameFrame || currentIdx < startIdx || currentIdx > anchor) {
-      windowAnchorIdx.value = currentIdx
-      windowAnchorR2Key.value = times[currentIdx].r2_key
-    }
-  },
-  { immediate: true }
-)
-
-// ventana [anchor-maxFrames+1, anchor] anclada a windowAnchorIdx — la misma
-// ventana alimenta tanto la strip (siempre) como el pool de animación (al jugar)
-const timelineWindowMeta = computed(() => {
-  const times = ctx.value.times
-  if (times.length === 0) return []
-  const maxFrames = ctx.value.animationFrames
-  const anchor = windowAnchorIdx.value === -1 ? 0 : windowAnchorIdx.value
-  const startIdx = Math.max(0, anchor - maxFrames + 1)
-  return times.slice(startIdx, startIdx + maxFrames)
-})
 
 const _rawAnimFrames = computed(() => {
   if (!animationEngaged.value) return null
@@ -529,6 +522,39 @@ function onToggleAnimation() {
     const volTime = animFrames.value?.[animSnapshot.value.context.index]?.vol_time
     if (volTime) send({ type: 'SELECT_TIME', time: volTime })
   }
+}
+
+/** Vuelve al modo estático. La animación solo arranca con el botón (D65). */
+function stopAnimation() {
+  pendingAutoPlay.value = false
+  animationEngaged.value = false
+}
+// Elegir un intervalo, cambiar de vista o volver atrás en el historial cambia
+// qué observaciones hay: nada de eso debe dejar algo reproduciéndose.
+// Fuentes por separado: un getter que devuelve un array nuevo se dispara con
+// cualquier evento de la máquina, también con el propio play.
+watch([() => ctx.value.range?.from, () => ctx.value.range?.to, () => ctx.value.detail], stopAnimation)
+
+function onApplyRange(range: ArchiveRange) {
+  send({ type: 'SELECT_RANGE', range })
+}
+function onExitRange() {
+  send({ type: 'CLEAR_RANGE', now: new Date().toISOString().slice(0, 19), live: !casosOnly })
+}
+function onSetDetail(detail: boolean) {
+  send({ type: 'SET_DETAIL', detail, time: displayedVolTime.value })
+}
+/** Navegador del intervalo: desde Resumen, además, entra en Detalle. */
+function onMoveWindow(target: { start: string, time: string }) {
+  stopAnimation()
+  moveWindow(target)
+  if (ctx.value.detail) send({ type: 'SELECT_TIME', time: target.time })
+  else send({ type: 'SET_DETAIL', detail: true, time: target.time })
+}
+/** «Seguir en directo» y un intervalo fijo se excluyen. */
+function onSetLiveRefresh(value: boolean) {
+  if (value && ctx.value.range) onExitRange()
+  else send({ type: 'SET_LIVE_REFRESH', value })
 }
 
 // buffering → paused automático (frame 0 objetivo listo): si el usuario
@@ -955,7 +981,7 @@ function onSatOpacityInput(event: Event) {
 </script>
 
 <template>
-  <div class="relative flex h-screen w-screen overflow-hidden bg-lm-canvas text-lm-text">
+  <div class="lm-screen relative flex w-screen overflow-hidden bg-lm-canvas text-lm-text" :class="{ 'lm-with-range': ctx.range }">
     <SeoIntro :heading="seo.heading" :paragraphs="seo.paragraphs" />
     <div class="relative min-w-0 flex-1 overflow-hidden">
       <PrefsDialog
@@ -985,6 +1011,16 @@ function onSatOpacityInput(event: Event) {
         :frame-times="animFrameTimes"
       />
 
+      <ArchivePickerDialog
+        ref="archiveDialog"
+        :load="loadArchive"
+        :range="ctx.range"
+        :clock="ctx.clock"
+        :hide-live="casosOnly"
+        @apply="onApplyRange"
+        @exit="onExitRange"
+      />
+
       <TimelineMenu
         ref="timelineMenu"
         :animation-frames="ctx.animationFrames"
@@ -993,7 +1029,7 @@ function onSatOpacityInput(event: Event) {
         :hide-live="casosOnly"
         @set-pref="send({ type: 'SET_PREF', patch: $event })"
         @speed="onSpeedChange"
-        @set-live-refresh="value => send({ type: 'SET_LIVE_REFRESH', value })"
+        @set-live-refresh="onSetLiveRefresh"
       />
 
       <FeedbackDialog
@@ -1091,6 +1127,7 @@ function onSatOpacityInput(event: Event) {
         :raster-fetch-error="rasterFetchError"
         :raster-empty="rasterEmpty"
         :raster="raster"
+        :archived="ctx.range !== null"
         :vol-time-parts="volTimeParts"
         :cog-error="ctx.cogError"
         :cursor-label="cursorLabel"
@@ -1166,14 +1203,22 @@ function onSatOpacityInput(event: Event) {
           >
             {{ t('status.timeline.error', { detail: timelineFetchError }) }}
           </p>
-          <p
+          <div
             v-else-if="timelineEmpty"
             data-testid="timeline-empty"
             role="status"
-            class="rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm text-lm-text-muted shadow-lm-float"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-lm-md border border-lm-border bg-lm-surface p-3 text-lm-body-sm text-lm-text-muted shadow-lm-float"
           >
-            {{ t('status.timeline.empty') }}
-          </p>
+            <p>{{ ctx.range ? t('archive.gone') : t('status.timeline.empty') }}</p>
+            <button
+              type="button"
+              data-testid="archive-open"
+              class="min-h-lm-touch rounded-lm-md border border-lm-border px-3 font-semibold text-lm-text hover:bg-lm-surface-muted"
+              @click="archiveDialog?.open()"
+            >
+              {{ ctx.range ? t('archive.pickOther') : t('archive.title') }}
+            </button>
+          </div>
           <TimeSheet
             v-else-if="timelineReady"
             :times="timelineTimes"
@@ -1190,6 +1235,10 @@ function onSatOpacityInput(event: Event) {
             :units="ctx.units"
             :with-words="isReflectivity(productDef)"
             :collapsed="timebarCollapsed"
+            :range="ctx.range"
+            :range-times="dayTimes"
+            :thinned="rangeThinned"
+            :detail="ctx.detail"
             @toggle-collapsed="onToggleTimebar"
             @pointerdown="holdTimebar"
             @focusin="holdTimebar"
@@ -1199,6 +1248,10 @@ function onSatOpacityInput(event: Event) {
             @step="onTimelineStep"
             @toggle="onToggleAnimation"
             @menu="timelineMenu?.open()"
+            @archive="archiveDialog?.open()"
+            @exit-range="onExitRange"
+            @update:detail="onSetDetail"
+            @move-window="onMoveWindow"
           />
         </div>
       </div>
@@ -1260,8 +1313,6 @@ function onSatOpacityInput(event: Event) {
       :grid-step="refSpacing.gridStep"
       :lightning-info="lightningInfo"
       :overlay-join-info="overlayJoinInfo"
-      :available-days="availableDays"
-      :day="ctx.day"
       :unread-feedback-count="feedbackCtx.unreadCount"
       @select-reference-step="onSelectReferenceStep"
       @select-base="onSelectBase"
@@ -1274,7 +1325,6 @@ function onSatOpacityInput(event: Event) {
       @sat-opacity-input="onSatOpacityInput"
       @toggle-layer="onToggleLayer"
       @select-wind-level="onSelectWindLevel"
-      @select-day="onSelectDay"
       @open-panel="send({ type: 'SELECT_PANEL', panel: $event })"
       @open-prefs="prefsDialog?.open()"
       @open-alerts="alertsDialog?.open()"

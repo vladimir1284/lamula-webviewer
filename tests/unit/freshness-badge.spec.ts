@@ -82,4 +82,29 @@ describe('FreshnessBadge', () => {
     await nextTick()
     expect(wrapper.text()).toMatch(/hace \d+ años/)
   })
+
+  it('ver una observación vieja no es «En vivo» aunque el radar emita ahora', async () => {
+    const wrapper = mount(FreshnessBadge, {
+      props: { lastSeenAt: '2026-07-10T11:58:00', shownAt: '2026-07-09T16:00:00' },
+      global,
+    })
+    await nextTick()
+    expect(wrapper.attributes('data-state')).toBe('archive')
+    expect(wrapper.text()).toBe('Archivo')
+    // de vuelta al último barrido
+    await wrapper.setProps({ shownAt: '2026-07-10T11:58:00' })
+    expect(wrapper.attributes('data-state')).toBe('live')
+    // un intervalo que acaba ahora sigue siendo archivo
+    await wrapper.setProps({ archived: true })
+    expect(wrapper.attributes('data-state')).toBe('archive')
+  })
+
+  it('radar caído viendo su último barrido: retrasado, no archivo', async () => {
+    const wrapper = mount(FreshnessBadge, {
+      props: { lastSeenAt: '2026-07-10T09:00:00', shownAt: '2026-07-10T09:00:00' },
+      global,
+    })
+    await nextTick()
+    expect(wrapper.attributes('data-state')).toBe('late')
+  })
 })

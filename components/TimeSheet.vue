@@ -22,7 +22,9 @@ import { computed } from 'vue'
 import { naiveUtcToEpochMs } from '#shared/contract'
 import type { Palette } from '#shared/products'
 import type { ClockPref } from '../utils/time-display'
-import { formatHhmm, zoneLabel } from '../utils/time-display'
+import { formatDay, formatHhmm, zoneLabel } from '../utils/time-display'
+import type { ArchiveRange } from '../utils/timeline/archive'
+import { durationParts } from '../utils/timeline/archive'
 import type { Gap } from '../utils/timeline/gaps'
 import type { UnitsPref } from '../utils/units'
 
@@ -51,6 +53,12 @@ const props = withDefaults(defineProps<{
   withWords?: boolean
   /** plegada: solo queda el control para volver a abrirla */
   collapsed?: boolean
+  /** intervalo del archivo activo (D65); null = día en curso */
+  range?: ArchiveRange | null
+  /** todas las observaciones del intervalo, quepan o no en la barra */
+  rangeTimes?: string[]
+  thinned?: boolean
+  detail?: boolean
 }>(), {
   clock: 'utc',
   hideLive: false,
@@ -61,6 +69,10 @@ const props = withDefaults(defineProps<{
   units: 'imperial',
   withWords: false,
   collapsed: false,
+  range: null,
+  rangeTimes: () => [],
+  thinned: false,
+  detail: false,
 })
 
 const emit = defineEmits<{
@@ -69,6 +81,12 @@ const emit = defineEmits<{
   toggle: []
   menu: []
   'toggle-collapsed': []
+  /** abrir el selector de intervalo del archivo */
+  'archive': []
+  'exit-range': []
+  'update:detail': [detail: boolean]
+  /** llevar el tramo de la barra a otra parte del intervalo */
+  'move-window': [target: { start: string, time: string }]
 }>()
 
 /** Hora grande del barrido que se está viendo. */
@@ -76,21 +94,15 @@ const timeLabel = computed(() => props.current ? formatHhmm(props.current, props
 const zone = computed(() => props.current ? zoneLabel(props.current, props.clock) : '')
 
 /** Fecha del barrido, en el renglón pequeño. */
-const dateLabel = computed(() => {
-  if (!props.current) return ''
-  return new Intl.DateTimeFormat(locale.value, {
-    day: 'numeric',
-    month: 'short',
-    timeZone: props.clock === 'utc' ? 'UTC' : undefined,
-  }).format(naiveUtcToEpochMs(props.current))
-})
+const dateLabel = computed(() => props.current ? formatDay(props.current, props.clock, locale.value) : '')
 
-/** Duración de la ventana dibujada, en minutos: la pastilla «50 min». */
-const windowMinutes = computed(() => {
+/** Duración de la ventana dibujada: la pastilla «50 min» o «24 h». */
+const windowLabel = computed(() => {
   const first = props.times[0]
   const last = props.times.at(-1)
-  if (!first || !last) return 0
-  return Math.round((naiveUtcToEpochMs(last) - naiveUtcToEpochMs(first)) / 60_000)
+  const ms = first && last ? naiveUtcToEpochMs(last) - naiveUtcToEpochMs(first) : 0
+  const { unit, n } = durationParts(ms)
+  return t(unit === 'minutes' ? 'timeline.windowMinutes' : 'timeline.windowHours', { n })
 })
 
 /** Las cuatro palabras de la leyenda, repartidas a lo ancho de la barra. */
@@ -123,7 +135,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
     v-else
     id="timeline"
     data-testid="timeline"
-    class="relative rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:flex md:h-[60px] md:w-[70%] md:items-center md:rounded-lm-panel md:border md:px-4 md:py-0 md:shadow-lm-float"
+    class="relative rounded-t-lm-sheet border-t border-lm-border bg-lm-surface px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-lm-sheet md:flex md:h-[60px] md:w-3/4 md:items-center md:max-lg:w-[calc(100%-2.5rem)] md:rounded-lm-panel md:border md:px-4 md:py-0 md:shadow-lm-float"
   >
     <!-- Pantalla baja (un móvil girado mide 640×360): la hoja se queda con lo
          imprescindible. Sin esto se comía 273 px de 360 — medido, no estimado
@@ -135,25 +147,48 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
          Su objetivo táctil mide 24×80: los 24 px del mínimo de WCAG 2.5.8,
          no los 44 que D55 exige a los controles principales (reproducir y la
          pista), que es donde esos 44 se ganan el sitio. El equivalente de
-         escritorio sí es un botón de la barra. Centrada: a esa altura y a
-         esa x solo está el texto de la hora, que no es clicable. -->
+         escritorio sí es un botón de la barra. Sobresale por arriba de la
+         hoja: debajo está la hora, que abre el archivo (D65), y un asa encima
+         plegaría la barra a quien la toca. Las filas van `relative` para
+         ganarle en los 4 px que comparten. -->
     <button
       type="button"
       data-testid="timeline-hide-mobile"
       :aria-label="t('timeline.hide')"
       :aria-expanded="true"
       aria-controls="timeline"
-      class="absolute left-1/2 top-0 flex h-6 w-20 -translate-x-1/2 items-start justify-center pt-0.5 md:hidden [@media(max-height:420px)]:hidden"
+      class="absolute left-1/2 -top-3 flex h-6 w-20 -translate-x-1/2 items-end justify-center pb-1.5 md:hidden [@media(max-height:420px)]:hidden"
       @click="emit('toggle-collapsed')"
     >
       <span class="h-1 w-9 rounded-full bg-lm-border" />
     </button>
 
+    <!-- Intervalo del archivo (D65). En móvil es una fila más de la hoja; en
+         `md:` flota encima para no romper los 60 px que comparte con la
+         leyenda, sin pasar nunca del ancho de la barra. -->
+    <TimelineRangeBar
+      v-if="range"
+      :range="range"
+      :all="rangeTimes"
+      :times="times"
+      :current="current"
+      :detail="detail"
+      :thinned="thinned"
+      :clock="clock"
+      :hide-live="hideLive"
+      class="relative mb-1 mt-1 md:absolute md:-left-px md:bottom-full md:m-0 md:mb-2 md:max-w-[calc(100%+2px)] md:rounded-lm-xl md:border md:border-lm-border md:bg-lm-surface md:p-1.5 md:shadow-lm-float [@media(max-height:420px)]:mt-1"
+      :class="thinned ? 'md:w-[calc(100%+2px)]' : 'md:w-max'"
+      @open="emit('archive')"
+      @exit="emit('exit-range')"
+      @move="emit('move-window', $event)"
+      @update:detail="emit('update:detail', $event)"
+    />
+
     <!-- Una sola fila en `md:`, dos en móvil. La pista lleva `w-full` para
          forzar el salto de línea debajo de `md` y `md:flex-1` para ponerse en
          la fila cuando hay sitio; las pastillas van al final con `order`. Un
          solo nodo por pieza: nada se duplica para cambiar de sitio. -->
-    <div class="flex w-full flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap md:gap-3">
+    <div class="relative flex w-full flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap md:gap-3">
       <div class="flex shrink-0 items-center gap-1">
         <LmIconButton
           :label="t('timeline.prevVolume')"
@@ -193,42 +228,57 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
       <!-- En móvil la hora manda el ancho (flex-1) y la fecha va debajo; en
            escritorio las dos caben al lado de la pista y no deben robarle
            sitio, así que el bloque se encoge (`md:flex-none`). -->
-      <div class="min-w-0 flex-1 md:flex-none">
-        <!-- La hora y su zona NO se truncan: «23:09 GM…» es peor que no
-             decir la zona. En móvil la zona baja al renglón de la fecha:
-             al lado de la hora no cabe, envolvía a un tercer renglón y
-             empujaba la hora debajo del asa. -->
-        <p class="flex flex-wrap items-baseline gap-x-1.5 leading-none">
-          <span class="text-lm-time leading-none tabular-nums text-lm-text">{{ timeLabel }}</span>
-          <span class="hidden whitespace-nowrap text-lm-body-sm leading-none text-lm-text-muted md:inline [@media(max-height:420px)]:inline">{{ zone }}</span>
-        </p>
-        <!-- Zona y fecha envuelven en vez de truncar: a 360 px la fecha
-             quedaba en «10…», y sin ella la hora no dice de qué día es. -->
-        <p
-          data-testid="timeline-date-mobile"
-          class="flex flex-wrap gap-x-1.5 text-lm-caption leading-tight text-lm-text-muted md:hidden [@media(max-height:420px)]:hidden"
+      <!-- Es también la puerta al archivo (D65): tocar la fecha para cambiar
+           la fecha. El icono de calendario es lo que dice que se puede. -->
+      <div class="flex min-w-0 flex-1 md:flex-none">
+        <button
+          type="button"
+          data-testid="archive-open"
+          :aria-label="`${t('archive.open')}: ${dateLabel} ${timeLabel} ${zone}`"
+          class="flex min-h-lm-touch min-w-0 items-center gap-1.5 rounded-lm-md border border-lm-border bg-lm-surface-muted px-1.5 text-left hover:border-lm-accent md:min-h-10 md:gap-2 md:px-2"
+          @click="emit('archive')"
         >
-          <span class="whitespace-nowrap">{{ dateLabel }}</span>
-          <span class="whitespace-nowrap">{{ zone }}</span>
-        </p>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-lm-accent max-[359px]:hidden">
+            <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 2.5V7M16 2.5V7" />
+          </svg>
+          <!-- La hora y su zona NO se truncan: «23:09 GM…» es peor que no
+               decir la zona, que va en el renglón de la fecha. -->
+          <span class="min-w-0">
+            <span class="block text-lm-time leading-none tabular-nums text-lm-text">{{ timeLabel }}</span>
+            <!-- Zona y fecha envuelven en vez de truncar: sin la fecha la hora
+                 no dice de qué día es. -->
+            <span
+              data-testid="timeline-date-mobile"
+              class="flex flex-wrap gap-x-1.5 text-lm-caption leading-tight text-lm-text-muted"
+            >
+              <span class="whitespace-nowrap">
+                <!-- a 320 px el icono grande no cabe junto a la hora -->
+                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true" class="mr-0.5 hidden align-[-1px] text-lm-accent max-[359px]:inline"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 2.5V7M16 2.5V7" /></svg>{{ dateLabel }}
+              </span>
+              <span class="whitespace-nowrap">{{ zone }}</span>
+            </span>
+          </span>
+        </button>
       </div>
 
-
-
       <div class="flex shrink-0 items-center gap-2 md:order-last">
+        <!-- Las dos pastillas abren el mismo menú y en móvil no caben junto a
+             la fecha: se queda la de ventana, o la de velocidad si hay un
+             intervalo, cuya franja ya dice cuánto abarca. -->
         <LmChip
           :interactive="true"
           data-testid="timeline-menu"
+          :class="range && showPlay ? 'max-md:hidden' : ''"
           :label="t('timeline.menu')"
           @click="emit('menu')"
         >
-          {{ t('timeline.windowMinutes', { n: windowMinutes }) }}
+          {{ windowLabel }}
         </LmChip>
         <LmChip
           v-if="showPlay"
           :interactive="true"
           data-testid="timeline-speed"
-          class="[@media(max-width:359px)]:hidden"
+          :class="range ? '' : 'max-[399px]:hidden'"
           :label="t('timeline.speed')"
           @click="emit('menu')"
         >
@@ -259,6 +309,7 @@ const WORDS = ['light', 'moderate', 'strong', 'hail'] as const
           :clock="clock"
           :playing="playing"
           :hide-live="hideLive"
+          :archive="range !== null"
           @select="emit('select', $event)"
           @step="emit('step', $event)"
         />

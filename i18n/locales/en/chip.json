@@ -17,13 +17,14 @@
     "picker": {
       "title": "Change radar",
       "searchLabel": "Search radar",
-      "searchPlaceholder": "Radar code (e.g. HGX)",
+      "searchPlaceholder": "Radar code (e.g. HGX or KHGX)",
       "recent": "Recent",
       "viewing": "Viewing now",
       "mosaics": "Mosaics",
       "combined": "{n} radar combined | {n} radars combined",
       "allRadars": "All radars · {n}",
-      "late": "Late · {n} h"
+      "late": "Late · {n} h",
+      "noMatches": "No radar matches “{query}”"
     },
     "underCursor": "Under the cursor"
   }

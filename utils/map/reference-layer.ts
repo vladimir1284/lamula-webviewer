@@ -122,8 +122,8 @@ export function referenceStyle(
     if (!s) {
       s = new Style({
         stroke: new Stroke({
-          color: kind === 'ring' ? theme.refLine : theme.refLineMuted,
-          width: kind === 'ring' ? 1.25 : 1,
+          color: kind === 'ring' ? theme.refLine : kind === 'grid' ? theme.refGrid : theme.refLineMuted,
+          width: kind === 'ring' ? 1.25 : kind === 'grid' ? theme.refGridWidth : 1,
           // radiales discontinuos y más tenues que los anillos
           lineDash: kind === 'radial' ? [6, 6] : kind === 'grid' ? [2, 6] : undefined,
         }),

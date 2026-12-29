@@ -6,6 +6,7 @@
     "nextVolume": "Volumen siguiente",
     "menu": "Menú",
     "live": "En vivo",
+    "archived": "Archivo",
     "liveLabel": "EN VIVO",
     "liveOn": "En vivo: siguiendo el dato más reciente",
     "liveOff": "En vivo apagado",
@@ -18,6 +19,7 @@
     "now": "Ahora",
     "followLive": "Seguir en directo",
     "windowMinutes": "{n} min",
+    "windowHours": "{n} h",
     "hide": "Ocultar la barra de tiempo",
     "show": "Mostrar la barra de tiempo"
   }

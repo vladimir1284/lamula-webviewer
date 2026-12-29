@@ -100,6 +100,14 @@ describe('capa de referencia', () => {
     expect(radial.getLineDash()).not.toBeNull()
     expect(radial.getColor()).toBe(DARK_OVERLAY_THEME.refLineMuted)
   })
+  it('la retícula se marca más en fondo claro; en oscuro queda como los radiales', () => {
+    const grid = { get: (k: string) => ({ refKind: 'grid' } as Record<string, unknown>)[k] }
+    const light = referenceStyle(grid, LIGHT_OVERLAY_THEME).getStroke()!
+    const dark = referenceStyle(grid, DARK_OVERLAY_THEME).getStroke()!
+    expect(light.getColor()).toBe(LIGHT_OVERLAY_THEME.refGrid)
+    expect(light.getWidth()).toBeGreaterThan(dark.getWidth()!)
+    expect(dark.getColor()).toBe(DARK_OVERLAY_THEME.refLineMuted)
+  })
 })
 
 describe('normalizeSpacing', () => {

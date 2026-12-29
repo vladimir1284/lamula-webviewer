@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// Estado de lo que se está viendo: «En vivo», retrasado o «Archivo».
 // Antigüedad del último barrido. La LÓGICA no cambia con el rediseño (D62):
 // el umbral sigue siendo 30 minutos, el mismo que define qué es «En vivo» en
 // toda la interfaz. Lo que cambia es la presentación: pasa a `LmStatusPill`,
@@ -7,7 +8,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { minutesSince, freshnessParts } from '~/utils/freshness'
 
-const props = defineProps<{ lastSeenAt: string }>()
+const props = withDefaults(defineProps<{
+  lastSeenAt: string
+  /** observación en pantalla; null = todavía ninguna */
+  shownAt?: string | null
+  /** intervalo del archivo abierto: nunca es «En vivo», aunque acabe ahora */
+  archived?: boolean
+}>(), { shownAt: null, archived: false })
+
+const STALE_MIN = 30
 
 const { t } = useI18n()
 
@@ -25,8 +34,17 @@ const { t } = useI18n()
 const mounted = ref(false)
 onMounted(() => { mounted.value = true })
 
-const minutes = computed(() => minutesSince(props.lastSeenAt))
-const stale = computed(() => minutes.value > 30)
+// La pestaña abierta en directo recibe barridos más nuevos que el
+// `last_seen_at` con el que se cargó: manda el más reciente de los dos.
+const newest = computed(() =>
+  props.shownAt && props.shownAt > props.lastSeenAt ? props.shownAt : props.lastSeenAt)
+/** Lo que se ve quedó atrás respecto a lo último del radar. Que el radar emita
+ *  ahora no convierte en directo una imagen de ayer. Sin antigüedad: durante la
+ *  reproducción cambiaría dos veces por segundo, y la hora está en la barra. */
+const past = computed(() => props.archived
+  || (props.shownAt !== null && minutesSince(props.shownAt) - minutesSince(newest.value) > STALE_MIN))
+const minutes = computed(() => minutesSince(newest.value))
+const stale = computed(() => minutes.value > STALE_MIN)
 // El índice de plural es el valor ABSOLUTO: con el reloj adelantado los
 // minutos salen negativos y vue-i18n elegiría mal la forma.
 const label = computed(() => {
@@ -37,7 +55,14 @@ const label = computed(() => {
 
 <template>
   <LmStatusPill
-    v-if="mounted"
+    v-if="mounted && past"
+    state="archive"
+    data-testid="freshness-badge"
+  >
+    <span class="font-semibold">{{ t('timeline.archived') }}</span>
+  </LmStatusPill>
+  <LmStatusPill
+    v-else-if="mounted"
     :state="stale ? 'late' : 'live'"
     data-testid="freshness-badge"
   >

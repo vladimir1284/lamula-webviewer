@@ -71,7 +71,7 @@ Vista mosaico multi-radar (**hecha fuera de orden**: P3–P6, decisiones 43–49
 | Rebanada | Alcance | Estado |
 |---|---|---|
 | A — plomería | `@nuxtjs/i18n` v10, `prefix_except_default` con `es` por defecto, catálogos por namespace en `i18n/locales/{es,en}/`, `<html lang>` + título/descripción/hreflang desde el catálogo, selector de idioma en `PrefsDialog`, `scripts/check-i18n.mjs` en CI, canario de colisión de prefijo | hecho |
-| B — chrome del mapa | `RadarProductChip`, `LayersMenu`, `TimelineStrip`, `TimelineMenu`, `MapLegend`, `DayPicker`, `FreshnessBadge` (+ `utils/freshness.ts` devuelve datos, no texto) | hecho |
+| B — chrome del mapa | `RadarProductChip`, `LayersMenu`, `TimelineStrip`, `TimelineMenu`, `MapLegend`, `FreshnessBadge` (+ `utils/freshness.ts` devuelve datos, no texto) | hecho |
 | C — datos | `DataModal`, `CellTable`, `TrendChart`, `VwpChart`, `VwpTable`, `VcpInfoModal` (`WindBarb` no tenía ningún string) | hecho |
 | D — export y anotaciones | `ExportDialog`, `AnnotationBar` — el chrome del PNG se traduce en el componente, `utils/export/` sigue sin importar Vue | hecho |
 | E — feedback, admin y mosaico | `FeedbackDialog`, `FeedbackNudge`, `pages/admin/**`, `MosaicDomainChip`, `MosaicMap`, las 4 páginas de ruta | hecho |
