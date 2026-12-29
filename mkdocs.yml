@@ -63,5 +63,6 @@ nav:
   - Plan de implementación: plan-implementacion.md
   - Plan de feedback de usuarios: plan-feedback.md
   - App Android (fase A0): app-android.md
+  - "Avisos: umbrales": umbrales-alertas.md
   - Estrategia de pruebas: pruebas.md
   - Validaciones manuales: validaciones.md
