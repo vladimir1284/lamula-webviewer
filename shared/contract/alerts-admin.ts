@@ -26,8 +26,9 @@ export const zDeliveryTestInput = z.object({
   endpointHashes: z.array(zEndpointHash).min(1).max(MAX_TEST_RECIPIENTS),
   title: z.string().trim().min(1).max(100),
   body: z.string().trim().min(1).max(300),
-  // Ruta propia. `//host` y `/\host` los resuelve el navegador a otro origen.
-  url: z.string().max(500).regex(/^\/(?![/\\])/).default('/'),
+  // Ruta propia. `//host` y `/\host` los resuelve el navegador a otro origen, y
+  // `/<tab>/host` también: descarta los tabuladores antes de interpretarla.
+  url: z.string().max(500).regex(/^\/(?!\/)[^\s\\]*$/).default('/'),
 })
 
 /** El de rayos no se ofrece: el motor todavía no lo evalúa (A1.3b). */

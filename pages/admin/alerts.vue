@@ -41,8 +41,13 @@ async function onFailure(err: unknown, fallback: string): Promise<string | null>
 async function load() {
   error.value = null
   try {
+    const before = new Map(data.value?.devices.map(d => [d.endpointHash, d]))
     data.value = await $fetch<AdminAlertsOverview>('/api/admin/alerts')
     for (const d of data.value.devices) {
+      // Refrescar no puede tirar una edición sin guardar.
+      const draft = drafts[d.endpointHash]
+      const old = before.get(d.endpointHash)
+      if (draft && old && (draft.isTester !== old.isTester || draft.label !== (old.label ?? ''))) continue
       drafts[d.endpointHash] = { isTester: d.isTester, label: d.label ?? '' }
     }
     // Un dispositivo que dejó de ser tester no puede seguir elegido.
@@ -57,6 +62,7 @@ async function load() {
 async function saveDevice(d: AdminDevice) {
   try {
     await $fetch(`/api/admin/alerts/devices/${d.endpointHash}`, { method: 'PUT', body: drafts[d.endpointHash] })
+    Reflect.deleteProperty(drafts, d.endpointHash)
     await load()
   }
   catch (err) {
@@ -285,7 +291,7 @@ const action = 'rounded-lm-sm bg-lm-accent px-3 py-1.5 text-xs font-bold text-lm
             </label>
             <label class="block space-y-1 text-xs">
               <span>{{ t('admin.alerts.delivery.urlLabel') }}</span>
-              <input v-model="delivery.url" required maxlength="500" :class="field">
+              <input v-model="delivery.url" required maxlength="500" pattern="/([^\/\s\\][^\s\\]*)?" :class="field">
             </label>
             <button type="submit" :disabled="busy || delivery.hashes.length === 0" data-testid="delivery-send" :class="action">
               {{ t('admin.alerts.delivery.send') }}

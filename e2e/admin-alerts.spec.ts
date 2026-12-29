@@ -1,7 +1,7 @@
 // Panel de avisos contra el servidor real en modo fixture. Las entregas fallan
 // a propósito (`push.example` no existe): lo que se prueba es quién puede
 // recibir y qué cuenta el panel, no el push service.
-import { type APIRequestContext, expect, test } from '@playwright/test'
+import { type APIRequestContext, type Page, expect, test } from '@playwright/test'
 
 const P256DH = 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM'
 const AUTH = 'tBHItJI5svbpez7KI4CCXg'
@@ -15,8 +15,19 @@ async function device(request: APIRequestContext, name: string) {
   return { endpointHash, code: endpointHash.slice(0, 8), headers: { 'x-push-endpoint': endpoint } }
 }
 
-const login = (request: APIRequestContext) =>
-  request.post('/api/admin/login', { data: { password: 'e2e-admin' } })
+/**
+ * Estado HTTP de una llamada hecha por el NAVEGADOR. La cookie de sesión es
+ * `Secure`: Chromium la manda a 127.0.0.1 por http, `page.request` no.
+ */
+const post = (page: Page, url: string, body: unknown, type = 'application/json') =>
+  page.evaluate(async ([u, b, t]) =>
+    (await fetch(u!, { method: 'POST', headers: { 'content-type': t! }, body: b })).status,
+  [url, JSON.stringify(body), type])
+
+async function login(page: Page) {
+  await page.goto('/admin/login')
+  expect(await post(page, '/api/admin/login', { password: 'e2e-admin' })).toBe(200)
+}
 
 test('sin sesión, ninguna ruta del panel responde', async ({ request }) => {
   expect((await request.get('/api/admin/alerts')).status()).toBe(401)
@@ -27,20 +38,18 @@ test('sin sesión, ninguna ruta del panel responde', async ({ request }) => {
 
 test('una prueba sin destinatario o a quien no es tester se rechaza', async ({ page }) => {
   const d = await device(page.request, 'no-tester')
-  await login(page.request)
+  await login(page)
   const text = { title: 't', body: 'b' }
-  expect((await page.request.post('/api/admin/alerts/test', { data: text })).status()).toBe(400)
-  expect((await page.request.post('/api/admin/alerts/test', {
-    data: { ...text, endpointHashes: [d.endpointHash] },
-  })).status()).toBe(403)
+  expect(await post(page, '/api/admin/alerts/test', text)).toBe(400)
+  expect(await post(page, '/api/admin/alerts/test', { ...text, endpointHashes: [d.endpointHash] })).toBe(403)
+  // Sin preflight no hay petición: cierra el CSRF desde un subdominio hermano.
+  expect(await post(page, '/api/admin/alerts/test', text, 'text/plain')).toBe(415)
 
   const { id } = await (await page.request.post('/api/alerts/rules', {
     headers: d.headers,
     data: { name: 'x', scope: 'site', siteId: 'BYX', triggers: { cellDbz: { enabled: true } } },
   })).json()
-  expect((await page.request.post('/api/admin/alerts/simulate', {
-    data: { ruleId: id, trigger: 'cell_dbz' },
-  })).status()).toBe(403)
+  expect(await post(page, '/api/admin/alerts/simulate', { ruleId: id, trigger: 'cell_dbz' })).toBe(403)
 })
 
 test('marcar un tester, simular bajo el umbral y simular de verdad', async ({ page }) => {
@@ -49,7 +58,7 @@ test('marcar un tester, simular bajo el umbral y simular de verdad', async ({ pa
     headers: d.headers,
     data: { name: 'Regla del panel', scope: 'site', siteId: 'BYX', triggers: { cellDbz: { enabled: true, minDbz: 55 } } },
   })
-  await login(page.request)
+  await login(page)
   page.on('dialog', dialog => dialog.accept())
   await page.goto('/admin/alerts')
 

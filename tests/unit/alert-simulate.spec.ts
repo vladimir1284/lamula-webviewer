@@ -101,10 +101,11 @@ describe('política de los envíos de prueba', () => {
     const hash = 'a'.repeat(64)
     const ok = { endpointHashes: [hash], title: 't', body: 'b' }
     expect(zDeliveryTestInput.safeParse(ok).success).toBe(true)
+    expect(zDeliveryTestInput.safeParse({ ...ok, url: '/en/BYX/153?layers=cells' }).success).toBe(true)
     expect(zDeliveryTestInput.safeParse({ title: 't', body: 'b' }).success).toBe(false)
     expect(zDeliveryTestInput.safeParse({ ...ok, endpointHashes: [] }).success).toBe(false)
     expect(zDeliveryTestInput.safeParse({ ...ok, endpointHashes: Array.from({ length: 11 }, () => hash) }).success).toBe(false)
-    for (const url of ['https://malo.example', '//malo.example', '/\\malo.example', 'javascript:x']) {
+    for (const url of ['https://malo.example', '//malo.example', '/\\malo.example', '/\t/malo.example', '/\n/malo.example', 'javascript:x']) {
       expect(zDeliveryTestInput.safeParse({ ...ok, url }).success).toBe(false)
     }
   })
