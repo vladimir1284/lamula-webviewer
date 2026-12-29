@@ -31,12 +31,9 @@ export const zDeliveryTestInput = z.object({
   url: z.string().max(500).regex(/^\/(?!\/)[^\s\\]*$/).default('/'),
 })
 
-/** El de rayos no se ofrece: el motor todavía no lo evalúa (A1.3b). */
-export const SIMULATED_TRIGGERS = ['tvs', 'meso', 'cell_dbz', 'forecast_entry', 'radar_down'] as const
-
 export const zSimulationInput = z.object({
   ruleId: z.string().regex(/^\d{1,19}$/),
-  trigger: zAlertTrigger.exclude(['lightning']),
+  trigger: zAlertTrigger,
   /** Vacíos = justo lo que pide la regla. Sirven para probar que NO dispara. */
   dbz: z.number().min(5).max(80).nullable().default(null),
   rank: z.number().int().min(1).max(25).nullable().default(null),

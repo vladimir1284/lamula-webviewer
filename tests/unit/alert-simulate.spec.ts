@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AlertRule, AlertRuleInput, Radar } from '#shared/contract'
-import { SIMULATED_TRIGGERS, zAlertRuleInput, zDeliveryTestInput, zSimulationInput } from '#shared/contract'
+import { ALERT_TRIGGERS, zAlertRuleInput, zDeliveryTestInput, zSimulationInput } from '#shared/contract'
 import { simulate } from '~/server/alerts/simulate'
 import { asTest, checkTargets } from '~/server/alerts/testing'
 import radars from '~/server/dal/fixtures/radars.json'
@@ -14,6 +14,7 @@ const ALL_ON = {
   meso: { enabled: true },
   cellDbz: { enabled: true },
   forecastEntry: { enabled: true },
+  lightning: { enabled: true },
   radarDown: { enabled: true },
 }
 
@@ -38,11 +39,11 @@ const run = (r: AlertRule, over: Record<string, unknown> = {}, cell: { cellId: s
   })
 
 describe('simulate', () => {
-  it.each(SIMULATED_TRIGGERS)('sin ajustes, %s dispara justo con lo que pide la regla', async (trigger) => {
+  it.each(ALERT_TRIGGERS)('sin ajustes, %s dispara justo con lo que pide la regla', async (trigger) => {
     expect(await run(rule(), { trigger })).toMatchObject({ fired: true, hit: { trigger } })
   })
 
-  it.each(SIMULATED_TRIGGERS.filter(t => t !== 'forecast_entry'))('%s dispara también en reglas de radar completo', async (trigger) => {
+  it.each(ALERT_TRIGGERS.filter(t => t !== 'forecast_entry' && t !== 'lightning'))('%s dispara también en reglas de radar completo', async (trigger) => {
     const r = rule({ scope: 'site', siteId: 'BYX', lat: null, lon: null })
     expect(await run(r, { trigger })).toMatchObject({ fired: true, siteId: 'BYX' })
   })
@@ -67,6 +68,12 @@ describe('simulate', () => {
     expect(await run(rule({ quietHours: { fromMinute: 0, toMinute: 1439, tz: 'UTC' } }), { trigger: 'tvs' }))
       .toMatchObject({ fired: true })
     expect(await run(rule({ lat: -45, lon: 100 }))).toEqual({ fired: false, reason: 'no_radar' })
+  })
+
+  it('rayos: cumple justo el mínimo, dentro del radio', async () => {
+    const r = rule({ triggers: { lightning: { enabled: true, minStrikes: 3 } } })
+    expect(await run(r, { trigger: 'lightning' })).toMatchObject({ fired: true, hit: { facts: { strikes: 3 } } })
+    expect(await run(r, { trigger: 'lightning', distanceKm: 200 })).toEqual({ fired: false, reason: 'not_matched' })
   })
 
   it('enlaza a una celda real si la hay, y si no al último volumen del radar', async () => {
@@ -113,7 +120,7 @@ describe('política de los envíos de prueba', () => {
     }
   })
 
-  it('el disparador de rayos no se puede simular mientras el motor no lo evalúe', () => {
-    expect(zSimulationInput.safeParse({ ruleId: '1', trigger: 'lightning' }).success).toBe(false)
+  it('un disparador inventado se rechaza', () => {
+    expect(zSimulationInput.safeParse({ ruleId: '1', trigger: 'granizo' }).success).toBe(false)
   })
 })

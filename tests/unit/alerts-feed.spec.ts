@@ -3,6 +3,8 @@
 // DAL). Lo que importa aquí es el ORDEN: por `created_at` y no por
 // `vol_time`, que es lo que evita saltarse un volumen entrado tarde.
 import { describe, expect, it } from 'vitest'
+import type { LightningBucketRow } from '../../shared/contract'
+import lightning from '../../server/dal/fixtures/lightning.json'
 import { AlertsFeedLiveDal } from '../../server/dal/alerts-feed'
 import { asPg, createSeededDb } from '../helpers/pg-sqlite'
 import phenomena from '../../server/dal/fixtures/phenomena.json'
@@ -11,6 +13,18 @@ const feed = (): AlertsFeedLiveDal => new AlertsFeedLiveDal(asPg(createSeededDb(
 
 const createdAts = (): string[] =>
   (phenomena as Array<{ created_at: string }>).map(r => r.created_at).sort()
+
+describe('AlertsFeedLiveDal — rayos', () => {
+  it('solo cubos con descargas, de los sitios pedidos y desde la hora dada', async () => {
+    const since = '2026-07-11T06:20:00'
+    const rows = await feed().listLightningSince(['AMX'], since)
+    const wanted = (lightning as LightningBucketRow[])
+      .filter(b => b.site_id === 'AMX' && b.strike_count > 0 && b.bucket_start >= since)
+    expect(wanted.length).toBeGreaterThan(0)
+    expect(rows.map(r => r.r2_key)).toEqual(wanted.map(b => b.r2_key).sort())
+    expect(await feed().listLightningSince([], since)).toEqual([])
+  })
+})
 
 describe('AlertsFeedLiveDal', () => {
   it('sin cursor devuelve vacío: el primer arranque no reproduce el histórico', async () => {

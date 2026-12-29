@@ -241,34 +241,33 @@ describe('evaluateLightning', () => {
     x.triggers.lightning = { enabled: true, minStrikes: 2 }
     return x
   }
-  const BUCKET = '2026-07-11T03:05:00'
 
-  it('cuenta solo las descargas dentro del radio y agrupa por cubo', () => {
+  it('cuenta solo las descargas dentro del radio y da un solo impacto por cubo', () => {
     const strikes: [number, number, number][] = [
       [-80, 25, 1], // 0 km
       [-80, 25.1, 2], // ~11 km
       [-80, 27, 3], // ~222 km, fuera
     ]
-    const hits = evaluateLightning(r(), 'BYX', BUCKET, strikes)
+    const hits = evaluateLightning(r(), 'BYX', strikes)
     expect(hits).toHaveLength(1)
-    expect(hits[0]!.subjectKey).toBe(`BYX:${BUCKET}`)
+    expect(hits[0]!.subjectKey).toBe('BYX')
     expect(hits[0]!.facts.strikes).toBe(2)
     expect(hits[0]!.facts.nearestKm).toBe(0)
   })
 
   it('por debajo de minStrikes no dispara', () => {
-    expect(evaluateLightning(r(), 'BYX', BUCKET, [[-80, 25, 1]])).toEqual([])
+    expect(evaluateLightning(r(), 'BYX', [[-80, 25, 1]])).toEqual([])
   })
 
   it('scope="site" no dispara: sería un aviso permanente en temporada', () => {
     const x = r()
     x.scope = 'site'
-    expect(evaluateLightning(x, 'BYX', BUCKET, [[-80, 25, 1], [-80, 25, 2]])).toEqual([])
+    expect(evaluateLightning(x, 'BYX', [[-80, 25, 1], [-80, 25, 2]])).toEqual([])
   })
 
   it('lon va primero en la tupla del contrato', () => {
     // [25, -80] invertido cae en el golfo de Guinea: fuera de cualquier radio.
-    expect(evaluateLightning(r(), 'BYX', BUCKET, [[25, -80, 1], [25, -80, 2]])).toEqual([])
+    expect(evaluateLightning(r(), 'BYX', [[25, -80, 1], [25, -80, 2]])).toEqual([])
   })
 })
 

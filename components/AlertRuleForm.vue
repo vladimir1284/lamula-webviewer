@@ -91,7 +91,10 @@ const TRIGGERS = computed(() => [
   { key: 'tvs' as const, threshold: null },
   { key: 'cellDbz' as const, threshold: { field: 'minDbz', min: 30, max: 75 } },
   ...(props.draft.scope === 'point'
-    ? [{ key: 'forecastEntry' as const, threshold: { field: 'minDbz', min: 30, max: 75 } }]
+    ? [
+        { key: 'forecastEntry' as const, threshold: { field: 'minDbz', min: 30, max: 75 } },
+        { key: 'lightning' as const, threshold: { field: 'minStrikes', min: 1, max: 100 } },
+      ]
     : []),
   { key: 'meso' as const, threshold: { field: 'minRank', min: 1, max: 10 } },
   { key: 'radarDown' as const, threshold: { field: 'minMinutes', min: 5, max: 1440 } },

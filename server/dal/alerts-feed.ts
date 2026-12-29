@@ -4,7 +4,7 @@
 // se escribe, `public.*` (radars/phenomena/lightning_buckets) JAMÁS — decisión
 // 17, reforzada por permisos de rol. Por eso usa el cliente de LECTURA, no el
 // de escritura.
-import type { Phenomenon, PhenomenonRow } from '#shared/contract'
+import type { LightningBucketRow, Phenomenon, PhenomenonRow } from '#shared/contract'
 import type { AlertsFeedDal, LatestCellDal, PhenomenonFeedRow } from './alerts-types'
 import { toPhenomenon } from './mappers'
 import type { PgLike } from './types'
@@ -51,6 +51,19 @@ export class AlertsFeedLiveDal implements AlertsFeedDal, LatestCellDal {
       'SELECT created_at FROM phenomena ORDER BY created_at DESC LIMIT 1',
     )
     return rows[0]?.created_at ?? null
+  }
+
+  async listLightningSince(siteIds: string[], bucketStart: string): Promise<LightningBucketRow[]> {
+    if (siteIds.length === 0) return []
+    const marks = siteIds.map((_, i) => `$${i + 2}`).join(', ')
+    return this.db.query<LightningBucketRow>(
+      `SELECT site_id, bucket_start, bucket_s, strike_count, r2_key, size_bytes, source
+         FROM lightning_buckets
+        WHERE bucket_start >= $1 AND site_id IN (${marks})
+          AND strike_count > 0 AND r2_key IS NOT NULL
+        ORDER BY bucket_start`,
+      [bucketStart, ...siteIds],
+    )
   }
 
   async latestCell(siteId: string): Promise<{ cellId: string | null, volTime: string } | null> {

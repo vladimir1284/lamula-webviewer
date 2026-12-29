@@ -376,4 +376,4 @@ silencio.
   panel de capas, y las reglas se crean, editan, pausan y borran en el mismo diálogo.
 - **Política de privacidad (fase A3).** Está en `/privacy` y `/en/privacy`; falta su revisión legal.
   Las respuestas propuestas para *Data Safety* están en [Google Play: privacidad](privacidad-play.md).
-- **El disparador de rayos no evalúa todavía.** Los otros cinco corren solos cada 30 segundos.
+- **El disparador de rayos** llegó después (A1.3b). Los seis corren solos cada 30 segundos.

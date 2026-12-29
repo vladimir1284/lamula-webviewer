@@ -484,6 +484,21 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
   un radio en kilómetros y no guarda la puerta exacta de una casa.
 - **Desactivar los avisos pide confirmación** porque borra las reglas; pausar es la alternativa.
 
+### 64 (continuación) — rayos (A1.3b)
+
+- **Sin marca de agua: cada tick relee una ventana de 20 minutos.** Los cubos de todos los sitios
+  comparten `created_at`, así que una marca tomada a mitad del lote se saltaría el resto. Releer es
+  además el reintento cuando R2 falla. No repite avisos: lo impiden el intervalo mínimo y la UNIQUE.
+  El JSON es inmutable y se guarda en memoria.
+- **El sujeto es el sitio, no el cubo.** Con el cubo, cada 5 minutos habría un sujeto nuevo y el
+  intervalo mínimo no frenaría nada: un aviso cada 5 minutos durante toda la tormenta.
+- **Un solo sitio por regla** (el más cercano al punto). Los cubos de radares vecinos repiten las
+  mismas descargas, y su dato viene del satélite: no depende de que ese radar esté emitiendo.
+- **Llega con unos 7 minutos de retraso** respecto al inicio del cubo (medido en producción: mediana
+  420 s). No sirve para ponerse a cubierto de un rayo inminente.
+- **El tope diario ya no frena al tornado.** Con rayos encendidos el tope se agota con facilidad, y
+  una firma de tornado habría quedado muda como aviso número 21.
+
 ### 64 (continuación) — la API de reglas (A1.4)
 
 - **La identidad del dispositivo va en una CABECERA, no en la URL.** Sin cuentas (misma postura

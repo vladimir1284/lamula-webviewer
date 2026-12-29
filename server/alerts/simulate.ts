@@ -9,8 +9,8 @@
 // mayor: son contabilidad de avisos reales y una prueba no debe gastarla.
 import proj4 from 'proj4'
 import type { AlertHitDraft } from '#shared/alerts'
-import type { AlertRule, AlertTriggerConfig, Phenomenon, Radar, SimulationBlock, SimulationInput } from '#shared/contract'
-import { evaluateRadarDown, evaluateVolume, isSilenced, servingRadar } from '#shared/alerts'
+import type { AlertRule, AlertTriggerConfig, LightningStrike, Phenomenon, Radar, SimulationBlock, SimulationInput } from '#shared/contract'
+import { evaluateLightning, evaluateRadarDown, evaluateVolume, isSilenced, servingRadar } from '#shared/alerts'
 import { siteProjector } from './projector'
 
 const KM_PER_DEG_LAT = 111.2
@@ -20,6 +20,7 @@ const TRIGGER_CONFIG: Record<SimulationInput['trigger'], keyof AlertTriggerConfi
   meso: 'meso',
   cell_dbz: 'cellDbz',
   forecast_entry: 'forecastEntry',
+  lightning: 'lightning',
   radar_down: 'radarDown',
 }
 
@@ -54,6 +55,18 @@ export async function simulate(
     const lastSeen = new Date(deps.now.getTime() - downMs).toISOString().slice(0, 19)
     const [hit] = evaluateRadarDown(rule, siteId, lastSeen, deps.now)
     // El enlace va al último volumen que existe, no a la hora inventada.
+    return hit
+      ? { fired: true, hit, siteId, volTime: radar.last_seen_at }
+      : { fired: false, reason: 'not_matched' }
+  }
+
+  if (input.trigger === 'lightning') {
+    const km = input.distanceKm ?? rule.radiusKm / 2
+    const strikes = rule.lat == null || rule.lon == null
+      ? []
+      : Array.from({ length: rule.triggers.lightning.minStrikes }, (): LightningStrike =>
+          [rule.lon!, rule.lat! + km / KM_PER_DEG_LAT, 0])
+    const [hit] = evaluateLightning(rule, siteId, strikes)
     return hit
       ? { fired: true, hit, siteId, volTime: radar.last_seen_at }
       : { fired: false, reason: 'not_matched' }

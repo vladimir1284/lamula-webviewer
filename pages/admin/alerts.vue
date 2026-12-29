@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import type { AdminAlertsOverview, AdminDevice, SimulationResult, TestResult } from '#shared/contract'
-import { SIMULATED_TRIGGERS, deviceCode } from '#shared/contract'
+import { ALERT_TRIGGERS, deviceCode } from '#shared/contract'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
@@ -101,7 +101,7 @@ async function sendDelivery() {
 
 const simulation = reactive({
   ruleId: '',
-  trigger: 'cell_dbz' as (typeof SIMULATED_TRIGGERS)[number],
+  trigger: 'cell_dbz' as (typeof ALERT_TRIGGERS)[number],
   // `v-model.number` deja una cadena vacía cuando se borra el campo.
   dbz: '' as number | '',
   rank: '' as number | '',
@@ -247,7 +247,7 @@ const action = 'rounded-lm-sm bg-lm-accent px-3 py-1.5 text-xs font-bold text-lm
             <label class="block space-y-1 text-xs">
               <span>{{ t('admin.alerts.simulation.trigger') }}</span>
               <select v-model="simulation.trigger" data-testid="sim-trigger" :class="field">
-                <option v-for="x in SIMULATED_TRIGGERS" :key="x" :value="x">{{ t(`admin.alerts.triggers.${x}`) }}</option>
+                <option v-for="x in ALERT_TRIGGERS" :key="x" :value="x">{{ t(`admin.alerts.triggers.${x}`) }}</option>
               </select>
             </label>
             <div v-if="simulation.trigger !== 'radar_down'" class="grid grid-cols-2 gap-3 text-xs">
