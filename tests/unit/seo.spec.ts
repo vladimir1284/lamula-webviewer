@@ -13,12 +13,12 @@ describe('sitemapEntries', () => {
 
   it('portada + radar×producto + mosaico solo con productos compuestos', () => {
     expect(sitemapEntries(input).map(e => e.path)).toEqual([
-      '/', '/AMX/153', '/AMX/154', '/BYX/153', '/BYX/154', '/mosaic/GULF/153',
+      '/', '/privacy', '/AMX/153', '/AMX/154', '/BYX/153', '/BYX/154', '/mosaic/GULF/153',
     ])
   })
 
   it('lastmod del radar en UTC explícito, ausente si no hay last_seen_at', () => {
-    const [, amx, , byx] = sitemapEntries(input)
+    const [, , amx, , byx] = sitemapEntries(input)
     expect(amx!.lastmod).toBe('2026-12-03T18:33:25Z')
     expect(byx!.lastmod).toBeUndefined()
   })

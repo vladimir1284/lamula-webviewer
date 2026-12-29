@@ -18,6 +18,7 @@ import { useThemeState, type ThemePref } from '../composables/useTheme'
 // `setLocale` navega, así que el <dialog> se cierra al cambiar — querido: el
 // usuario ve el chrome ya traducido detrás.
 const { t, locale, locales, setLocale } = useI18n()
+const localePath = useLocalePath()
 
 defineProps<{
   coverage: boolean
@@ -151,6 +152,8 @@ defineExpose({
             {{ t('prefs.clock.note') }}
           </p>
         </fieldset>
+
+        <NuxtLink :to="localePath('/privacy')" data-testid="privacy-link" class="inline-block text-lm-accent underline">{{ t('privacy.link') }}</NuxtLink>
       </div>
     </form>
   </dialog>

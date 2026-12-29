@@ -374,7 +374,6 @@ silencio.
 
 - **No hay interfaz para crear reglas.** Activar y desactivar los avisos ya se puede desde el
   panel de capas, y las reglas se crean, editan, pausan y borran en el mismo diálogo.
-- **No hay política de privacidad publicada.** Google Play la exige, y el formulario de *Data
-  Safety* hay que rellenarlo declarando que guardamos una ubicación y un identificador de
-  dispositivo. Es la fase A3.
+- **Política de privacidad (fase A3).** Está en `/privacy` y `/en/privacy`; falta su revisión legal.
+  Las respuestas propuestas para *Data Safety* están en [Google Play: privacidad](privacidad-play.md).
 - **El disparador de rayos no evalúa todavía.** Los otros cinco corren solos cada 30 segundos.
