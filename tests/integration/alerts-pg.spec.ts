@@ -98,4 +98,26 @@ describe('caducar y heredar reglas', () => {
     expect(await dal.purgeGoneDevices('2026-08-31T23:59:59.000Z')).toBe(0)
     expect(await dal.purgeGoneDevices('2026-09-01T00:00:01.000Z')).toBe(1)
   })
+
+  it('las consultas del panel funcionan con los tipos de Postgres', async () => {
+    await dal.upsertDevice('a', sub('https://push.example/a'))
+    const { id } = await dal.createRule('a', rule)
+    await dal.setTester('a', true, 'Mesa')
+    const event = await dal.claimEvent(id, {
+      trigger: 'cell_dbz', subjectKey: 'BYX:A0', siteId: 'BYX', volTime: '2026-12-29T01:00:00', url: '/', facts: {},
+    }, '2026-12-29T01:00:00.000Z')
+    await dal.recordDelivery(event!.id, 'a', { httpStatus: 201, error: null })
+    await dal.recordTest({ endpointHash: 'a', mode: 'delivery', title: 'x', httpStatus: 201, error: null, sentAt: '2026-12-29T02:00:00.000Z' })
+
+    expect(await dal.listAdminDevices()).toMatchObject([{ isTester: true, label: 'Mesa', createdAt: expect.stringMatching(/Z$/) }])
+    expect((await dal.listRecentDeliveries(5)).map(d => [d.mode, d.sentAt])).toEqual([
+      ['delivery', '2026-12-29T02:00:00.000Z'],
+      ['rule', '2026-12-29T01:00:00.000Z'],
+    ])
+    expect(await dal.countTestsSince('2026-12-29T01:30:00.000Z')).toBe(1)
+
+    await dal.upsertDevice('b', sub('https://push.example/b'))
+    await dal.inheritRules('a', 'b')
+    expect(await dal.listAdminDevices()).toMatchObject([{ endpointHash: 'b', isTester: true, label: 'Mesa' }])
+  })
 })

@@ -99,6 +99,7 @@ async function onSendReply(id: string) {
           <p class="text-xs text-lm-text-muted">
             {{ t('admin.feedback.subtitle') }}
           </p>
+          <AdminNav class="mt-2" />
         </div>
         <button
           type="button"

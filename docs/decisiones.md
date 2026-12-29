@@ -515,6 +515,25 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
 - **Tests contra un Postgres real** (`pnpm test:integration`, job `integration` del CI). El arnés de
   SQLite no tiene conexiones ni advisory locks, así que el fallo del lock le era invisible.
 
+### 64 (continuación) — avisos de prueba desde el panel (2026-12-29)
+
+- **Solo a testers, y lo impone el servidor.** `/api/admin/alerts/test` enviaba a TODOS si se
+  omitía el destinatario. Ahora exige una lista explícita (máximo 10) y responde 403 si alguno no
+  está marcado como tester en `/admin/alerts`. Todo o nada, con tope de 60 envíos por hora.
+- **Todo título de prueba empieza por «PRUEBA» / «TEST»** (`asTest`), sin opción de quitarlo: un
+  falso aviso de tornado que no lo diga es un peligro real.
+- **Dos modos.** *Entrega* manda texto libre y prueba el transporte. *Simulación* inventa solo la
+  fila de entrada y pasa por `evaluateVolume`, los umbrales, el texto y el enlace reales
+  (`server/alerts/simulate.ts`, `alertPayload`). Una prueba con atajos ya dio verde una vez con el
+  motor roto: el bug del `topic`.
+- **Una simulación no gasta tope diario ni deduplicación** y se registra en `viewer.alert_tests`,
+  aparte del libro mayor.
+- **La simulación enlaza a la última celda real del radar**, si hay alguna: la tormenta es
+  inventada, pero el enlace abre algo que existe en el mapa.
+- **El panel no expone ni el endpoint ni las coordenadas de las reglas.** Lo primero es una
+  credencial; lo segundo, probablemente, la casa de alguien. El dispositivo se identifica con los 8
+  primeros caracteres de su hash, visibles en el diálogo de avisos.
+
 ### 62 (enmienda, 2026-12-27) — idioma y tema no se pierden al navegar
 
 - **Toda ruta interna pasa por `localePath`.** `viewerPath`/`mosaicPath` son puros y no llevan

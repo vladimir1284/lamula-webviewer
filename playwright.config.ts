@@ -1,4 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
+import { generateVAPIDKeys } from 'web-push'
+
+// Claves de usar y tirar: el panel de avisos exige un par para enviar.
+const vapid = generateVAPIDKeys()
 
 // Corre contra el build real (Nitro node-server, mismo preset que
 // producción desde que el viewer salió de Cloudflare Pages al Swarm).
@@ -73,6 +77,10 @@ export default defineConfig({
         HOST: '127.0.0.1',
         NUXT_DAL_ADAPTER: 'fixture',
         NUXT_PUBLIC_R2_BASE_URL: 'http://127.0.0.1:8790',
+        NUXT_ADMIN_PASSWORD: 'e2e-admin',
+        NUXT_ADMIN_SESSION_SECRET: 'e2e-secreto-de-sesion',
+        NUXT_VAPID_PUBLIC_KEY: vapid.publicKey,
+        NUXT_VAPID_PRIVATE_KEY: vapid.privateKey,
         // Origen canónico de i18n (D52). Va por runtimeConfig
         // (`NUXT_PUBLIC_I18N_BASE_URL`), no por una variable leída en
         // nuxt.config.ts: eso se evalúa en build y no llegaría al server.

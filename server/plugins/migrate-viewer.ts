@@ -134,6 +134,23 @@ CREATE TABLE IF NOT EXISTS viewer.alert_cursor (
 ALTER TABLE viewer.push_devices
   ADD COLUMN IF NOT EXISTS gone_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_push_devices_gone ON viewer.push_devices (gone_at);
+
+-- 0006_alert_testers.sql — decisión 64, avisos de prueba desde el panel.
+ALTER TABLE viewer.push_devices
+  ADD COLUMN IF NOT EXISTS is_tester BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE viewer.push_devices
+  ADD COLUMN IF NOT EXISTS label TEXT;
+
+CREATE TABLE IF NOT EXISTS viewer.alert_tests (
+  id            BIGSERIAL PRIMARY KEY,
+  endpoint_hash TEXT NOT NULL REFERENCES viewer.push_devices(endpoint_hash) ON DELETE CASCADE,
+  mode          TEXT NOT NULL CHECK (mode IN ('delivery','simulation')),
+  title         TEXT NOT NULL,
+  http_status   INTEGER,
+  error         TEXT,
+  sent_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_alert_tests_sent ON viewer.alert_tests (sent_at DESC);
 `
 
 async function runMigration() {

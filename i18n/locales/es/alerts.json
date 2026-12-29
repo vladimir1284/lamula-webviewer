@@ -1,6 +1,7 @@
 {
   "alerts": {
     "notify": {
+      "testPrefix": "PRUEBA",
       "tvs": {
         "title": "Firma de tornado — {site}",
         "body": "Celda {cell} con firma de vórtice tornádico{distance}."
@@ -50,7 +51,8 @@
         "off": "Los avisos están desactivados en este dispositivo.",
         "lapsed": "Los avisos se desactivaron solos.",
         "on": "Los avisos están activos en este dispositivo."
-      }
+      },
+      "deviceCode": "Código de este dispositivo:"
     }
   }
 }

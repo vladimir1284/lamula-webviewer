@@ -9,13 +9,14 @@
 // Las REGLAS no se gestionan aquí todavía. Esta versión solo da de alta y de
 // baja el dispositivo; crear reglas sigue siendo trabajo de la API de A1.4.
 import { ref } from 'vue'
+import { deviceCode } from '#shared/contract'
 import { usePushSubscription } from '~/composables/usePushSubscription'
 
 // Import explícito y no auto-import de Nuxt: así el test del componente puede
 // interceptarlo con `vi.mock` y renderizar cada estado sin navegador real.
 
 const { t, locale } = useI18n()
-const { status, busy, error, subscribe, unsubscribe } = usePushSubscription()
+const { status, busy, error, endpointHash, subscribe, unsubscribe } = usePushSubscription()
 
 const dialog = ref<HTMLDialogElement>()
 
@@ -77,6 +78,13 @@ async function toggle() {
 
       <p v-if="error" data-testid="alerts-error" role="alert" class="text-lm-caption text-lm-alert">
         {{ t('alerts.ui.error') }}
+      </p>
+
+      <!-- Para dictárselo a quien administra: identifica el dispositivo sin
+           exponer el endpoint, que es una credencial. -->
+      <p v-if="status === 'on' && endpointHash" class="text-lm-caption text-lm-text-muted">
+        {{ t('alerts.ui.deviceCode') }}
+        <code data-testid="alerts-device-code" class="select-all text-lm-text">{{ deviceCode(endpointHash) }}</code>
       </p>
 
       <p class="text-lm-caption text-lm-text-muted">
