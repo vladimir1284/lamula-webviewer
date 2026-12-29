@@ -28,6 +28,12 @@ export const zPushSubscriptionInput = z.object({
   platform: zPushPlatform.default('web'),
   // Idioma con el que se redactará la notificación; vacío = el `defaultLocale`.
   locale: z.string().max(16).optional().nullable(),
+  /**
+   * Endpoint que este navegador tenía antes, si cambió. Es una credencial
+   * portadora (ver `server/utils/push-identity.ts`): presentarlo demuestra que
+   * es el mismo dispositivo y le devuelve sus reglas.
+   */
+  previousEndpoint: z.string().url().max(2000).optional().nullable(),
 })
 export type PushSubscriptionInput = z.infer<typeof zPushSubscriptionInput>
 

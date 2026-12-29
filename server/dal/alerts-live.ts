@@ -127,7 +127,8 @@ export class AlertsLiveDal implements AlertsDal {
         platform = EXCLUDED.platform,
         locale = COALESCE(EXCLUDED.locale, viewer.push_devices.locale),
         user_agent = COALESCE(EXCLUDED.user_agent, viewer.push_devices.user_agent),
-        fail_count = 0;
+        fail_count = 0,
+        gone_at = NULL;
     `
     await this.db.query(sql, [
       endpointHash,
@@ -144,9 +145,35 @@ export class AlertsLiveDal implements AlertsDal {
     await this.db.query('DELETE FROM viewer.push_devices WHERE endpoint_hash = $1', [endpointHash])
   }
 
+  async markDeviceGone(endpointHash: string, goneAt: string): Promise<void> {
+    await this.db.query(
+      'UPDATE viewer.push_devices SET gone_at = $2 WHERE endpoint_hash = $1',
+      [endpointHash, goneAt],
+    )
+  }
+
+  async inheritRules(fromHash: string, toHash: string): Promise<number> {
+    if (fromHash === toHash) return 0
+    const moved = await this.db.query<{ id: string | number }>(
+      'UPDATE viewer.alert_rules SET endpoint_hash = $2 WHERE endpoint_hash = $1 RETURNING id',
+      [fromHash, toHash],
+    )
+    // Después de mover, nunca antes: el borrado arrastra en cascada.
+    await this.removeDevice(fromHash)
+    return moved.length
+  }
+
+  async purgeGoneDevices(goneBefore: string): Promise<number> {
+    const rows = await this.db.query<{ endpoint_hash: string }>(
+      'DELETE FROM viewer.push_devices WHERE gone_at < $1 RETURNING endpoint_hash',
+      [goneBefore],
+    )
+    return rows.length
+  }
+
   async getDevice(endpointHash: string): Promise<PushDevice | null> {
     const rows = await this.db.query<DeviceRow>(
-      `SELECT ${SELECT_COLS} FROM viewer.push_devices WHERE endpoint_hash = $1`,
+      `SELECT ${SELECT_COLS} FROM viewer.push_devices WHERE endpoint_hash = $1 AND gone_at IS NULL`,
       [endpointHash],
     )
     return rows[0] ? toDevice(rows[0]) : null
@@ -154,7 +181,7 @@ export class AlertsLiveDal implements AlertsDal {
 
   async listDevices(): Promise<PushDevice[]> {
     const rows = await this.db.query<DeviceRow>(
-      `SELECT ${SELECT_COLS} FROM viewer.push_devices ORDER BY created_at`,
+      `SELECT ${SELECT_COLS} FROM viewer.push_devices WHERE gone_at IS NULL ORDER BY created_at`,
     )
     return rows.map(toDevice)
   }
@@ -224,7 +251,11 @@ export class AlertsLiveDal implements AlertsDal {
 
   async listEnabledRules(): Promise<AlertRule[]> {
     const rows = await this.db.query<RuleRow>(
-      `SELECT ${RULE_COLS} FROM viewer.alert_rules WHERE enabled ORDER BY id`,
+      `SELECT ${RULE_COLS} FROM viewer.alert_rules
+        WHERE enabled AND endpoint_hash IN (
+          SELECT endpoint_hash FROM viewer.push_devices WHERE gone_at IS NULL
+        )
+        ORDER BY id`,
     )
     return rows.map(toRule)
   }

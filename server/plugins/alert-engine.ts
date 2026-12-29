@@ -21,12 +21,16 @@ import { LiveDal } from '../dal/live'
 import { getPgClient } from '../dal/pg'
 import { runTick } from '../alerts/engine'
 import type { SendResult } from '../alerts/engine'
-import { resolveVapid, sendPushTo } from '../utils/push'
+import { PUSH_GONE_RETENTION_DAYS, resolveVapid, sendPushTo } from '../utils/push'
+import { writeHeartbeat } from '../alerts/heartbeat'
+import { withAdvisoryLock } from '../alerts/lock'
 import { siteProjector } from '../alerts/projector'
 
 /** Cada cuánto corre el tick. Un volumen NEXRAD tarda entre ~2 y ~6 minutos
  *  según el VCP, así que 30 s es holgado y el coste es una consulta indexada. */
 const TICK_MS = 30_000
+
+const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Clave del advisory lock. Arbitraria pero fija: dos procesos distintos la
  *  comparten, y no colisiona con nada del pipeline porque este repo es el
@@ -101,6 +105,15 @@ export default defineNitroPlugin(() => {
 
   let running = false
 
+  let lastPurge = 0
+  const purgeIfDue = async (): Promise<void> => {
+    if (Date.now() - lastPurge < DAY_MS) return
+    lastPurge = Date.now()
+    const before = new Date(Date.now() - PUSH_GONE_RETENTION_DAYS * DAY_MS).toISOString()
+    const purged = await dal.purgeGoneDevices(before)
+    if (purged > 0) console.log(`[alert-engine] ${purged} dispositivos caducados purgados`)
+  }
+
   const tick = async (): Promise<void> => {
     // Guarda en proceso: si un tick se alarga más que el intervalo, el
     // siguiente no se solapa consigo mismo. El advisory lock cubre el caso
@@ -109,13 +122,7 @@ export default defineNitroPlugin(() => {
     running = true
 
     try {
-      const [lock] = await writeDb.query<{ locked: boolean }>(
-        'SELECT pg_try_advisory_lock($1) AS locked',
-        [LOCK_KEY],
-      )
-      if (!lock?.locked) return
-
-      try {
+      await withAdvisoryLock(writeDb, LOCK_KEY, async () => {
         const report = await runTick({
           dal,
           feed,
@@ -125,14 +132,14 @@ export default defineNitroPlugin(() => {
           projector: siteProjector,
           log: (message, ...rest) => console.warn(message, ...rest),
         })
+        await writeHeartbeat(dal, report, new Date())
 
         if (report.notified > 0 || report.errors > 0 || report.seeded) {
           console.log('[alert-engine]', JSON.stringify(report))
         }
-      }
-      finally {
-        await writeDb.query('SELECT pg_advisory_unlock($1)', [LOCK_KEY])
-      }
+
+        await purgeIfDue()
+      })
     }
     catch (err) {
       console.error('[alert-engine] tick fallido:', err)

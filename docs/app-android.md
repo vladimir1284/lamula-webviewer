@@ -320,7 +320,7 @@ lo pide aparte— y suscríbete igual que en el paso 3.
 
 !!! danger "Tocar el permiso de notificaciones revoca la suscripción"
     Resetear o cambiar el permiso del sitio invalida el `endpoint` que ya estaba guardado. El
-    siguiente envío recibe un 404 o un 410 y `server/utils/push.ts` borra la fila, que es el
+    siguiente envío recibe un 404 o un 410 y `server/utils/push.ts` caduca la fila (las reglas se conservan), que es el
     comportamiento correcto. El efecto práctico es desconcertante: el teléfono deja de recibir
     y `/api/admin/alerts/test` responde `{"sent":1,"total":1}` tan contento, porque ese 1 es
     **otro** dispositivo —el escritorio del paso 3— y la notificación está llegando a otra
@@ -392,10 +392,9 @@ silencio.
 
 ## Lo que A0 deja pendiente a propósito
 
-- **No hay interfaz para suscribirse ni para crear reglas.** Es la fase A2, y depende de que las
-  seis PR del rediseño se mergeen primero (usa componentes que solo existen en esa rama).
+- **No hay interfaz para crear reglas.** Activar y desactivar los avisos ya se puede desde el
+  panel de capas; la gestión de reglas es lo que queda de A2.
 - **No hay política de privacidad publicada.** Google Play la exige, y el formulario de *Data
   Safety* hay que rellenarlo declarando que guardamos una ubicación y un identificador de
   dispositivo. Es la fase A3.
-- **El motor todavía no evalúa nada solo.** Las reglas y los disparadores existen y están
-  probados; el proceso que corre cada 30 segundos mirando los volúmenes nuevos es la fase A1.3.
+- **El disparador de rayos no evalúa todavía.** Los otros cinco corren solos cada 30 segundos.

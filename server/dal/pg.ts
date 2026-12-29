@@ -22,7 +22,17 @@ export function poolCount(): number {
   return connections.size
 }
 
-export function getPgClient(config: PgConnectionConfig, opts: { max?: number } = {}): PgLike {
+/** Una conexión sacada del pool en exclusiva. Hay que devolverla con `release()`. */
+export interface PgReserved extends PgLike {
+  release(): void
+}
+
+export interface PgClient extends PgLike {
+  /** Para estado de SESIÓN (advisory locks): el pool reparte cada consulta. */
+  reserve(): Promise<PgReserved>
+}
+
+export function getPgClient(config: PgConnectionConfig, opts: { max?: number } = {}): PgClient {
   const key = `${config.host}:${config.port}/${config.database}@${config.username}`
   let sql = connections.get(key)
 
@@ -51,5 +61,13 @@ export function getPgClient(config: PgConnectionConfig, opts: { max?: number } =
   return {
     query: <T>(text: string, params: unknown[] = []) =>
       client.unsafe(text, params as never[]) as unknown as Promise<T[]>,
+    reserve: async () => {
+      const conn = await client.reserve()
+      return {
+        query: <T>(text: string, params: unknown[] = []) =>
+          conn.unsafe(text, params as never[]) as unknown as Promise<T[]>,
+        release: () => conn.release(),
+      }
+    },
   }
 }

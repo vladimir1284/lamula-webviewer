@@ -5,7 +5,7 @@
 //
 // TRAMPA DE A0 que gobierna el diseño de este fichero: tocar el permiso de
 // notificaciones del sitio REVOCA la suscripción. El push service devuelve
-// 404/410, el servidor borra la fila (`server/utils/push.ts`) y el dispositivo
+// 404/410, el servidor caduca la fila (`server/utils/push.ts`) y el dispositivo
 // deja de recibir sin que nada se lo diga al usuario. Por eso la intención
 // («quiero avisos») se guarda aparte, en localStorage, y `sync()` la reconcilia
 // en cada arranque: `subscribe.post.ts` es idempotente por `endpoint_hash`, así
@@ -54,6 +54,29 @@ function writeWanted(value: boolean): void {
     else localStorage.removeItem(STORAGE_KEY)
   }
   catch { /* sin persistencia: la sesión sigue funcionando */ }
+}
+
+/**
+ * Último endpoint registrado. Cuando el navegador acuña otro, se le presenta al
+ * servidor para que las reglas del anterior pasen al nuevo.
+ */
+const ENDPOINT_KEY = 'lamula:alerts-endpoint'
+
+function readEndpoint(): string | null {
+  try {
+    return localStorage.getItem(ENDPOINT_KEY)
+  }
+  catch {
+    return null
+  }
+}
+
+function writeEndpoint(value: string | null): void {
+  try {
+    if (value) localStorage.setItem(ENDPOINT_KEY, value)
+    else localStorage.removeItem(ENDPOINT_KEY)
+  }
+  catch { /* sin persistencia: solo se pierde la herencia de reglas */ }
 }
 
 /**
@@ -130,10 +153,18 @@ export function usePushSubscription() {
       return false
     }
 
+    const previous = readEndpoint()
     const res = await $fetch<{ endpointHash: string }>('/api/alerts/subscribe', {
       method: 'POST',
-      body: { ...payload, platform: detectPlatform(), locale: locale ?? null },
+      body: {
+        ...payload,
+        platform: detectPlatform(),
+        locale: locale ?? null,
+        previousEndpoint: previous && previous !== payload.endpoint ? previous : null,
+      },
     })
+    // Solo tras confirmar: si el alta falla, el próximo intento aún puede heredar.
+    writeEndpoint(payload.endpoint)
     endpointHash.value = res.endpointHash
     return true
   }
@@ -203,9 +234,8 @@ export function usePushSubscription() {
     }
   }
 
-  /** Baja. Borra en el servidor ANTES de desuscribir en el navegador: si el
-   * orden fuera el inverso y la red fallara, quedaría una fila huérfana que
-   * solo se limpiaría tras el primer 410. */
+  /** Baja. Borra en el servidor ANTES de desuscribir en el navegador: al revés,
+   * un fallo de red dejaría siempre una fila que limpiar con el primer 410. */
   async function unsubscribe(): Promise<boolean> {
     if (!supported.value || busy.value) return false
     busy.value = true
@@ -220,16 +250,21 @@ export function usePushSubscription() {
 
       const reg = await navigator.serviceWorker.getRegistration(SW_URL)
       const sub = await reg?.pushManager.getSubscription()
-      if (!sub) {
-        endpointHash.value = null
-        return true
+      // Sin suscripción viva aún puede quedar la fila caducada en el servidor,
+      // con las reglas y su ubicación: apagar los avisos también la borra.
+      // Son dos si el navegador rotó el endpoint y aún no se había registrado.
+      const endpoints = new Set([sub?.endpoint, readEndpoint()].filter(e => e != null))
+      try {
+        for (const endpoint of endpoints) {
+          await $fetch('/api/alerts/subscribe', { method: 'DELETE', body: { endpoint } })
+        }
+        writeEndpoint(null)
       }
-
-      await $fetch('/api/alerts/subscribe', {
-        method: 'DELETE',
-        body: { endpoint: sub.endpoint },
-      })
-      await sub.unsubscribe()
+      finally {
+        // También sin red: con la suscripción muerta no llega ningún aviso, y el
+        // servidor caduca la fila con el primer 410.
+        await sub?.unsubscribe()
+      }
       endpointHash.value = null
       return true
     }

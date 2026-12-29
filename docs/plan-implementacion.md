@@ -150,12 +150,13 @@ así que la función de alertas llega también al navegador de escritorio. Detal
 
 | Fase | Alcance | Estado |
 |---|---|---|
-| **A0 — entrega** | Service worker solo-push, `web-push` + claves VAPID por entorno, `POST`/`DELETE /api/alerts/subscribe`, `GET /api/alerts/config`, `POST /api/admin/alerts/test`, `/.well-known/assetlinks.json`, `viewer.push_devices` | **verificado en producción** (notificación real entregada y abierta); falta el AAB de Bubblewrap |
+| **A0 — entrega** | Service worker solo-push, `web-push` + claves VAPID por entorno, `POST`/`DELETE /api/alerts/subscribe`, `GET /api/alerts/config`, `POST /api/admin/alerts/test`, `/.well-known/assetlinks.json`, `viewer.push_devices` | hecho; puerta pasada el 2026-12-19 con la app instalada desde Play |
 | **A1.1 — contrato y persistencia** | `viewer.alert_rules`/`alert_events`/`alert_deliveries`/`alert_cursor`, DAL dual, umbrales provisionales | hecho |
 | **A1.2 — disparadores** | Los seis, puros y con tests; `trackChain` mudado a `shared/` | hecho |
 | **A1.3 — el tick** | Cursor por ingesta, compuerta (silencio, intervalo mínimo, tope diario), deduplicación por la base, envío, texto es/en, `pg_try_advisory_lock` | hecho **salvo rayos** (ver abajo) |
 | **A1.4 — API de reglas** | CRUD de `viewer.alert_rules` por dispositivo, identidad por cabecera `x-push-endpoint` | hecho |
-| **A2 — UI** | `alertsMachine`, hoja de alertas, puntos guardados (estado **fuera** de la URL, excepción a D23 como `lamula:annotations`) | pendiente — depende del rediseño D62 |
+| **A1.5 — motor fiable** | Lock en una sola conexión, latido, reglas que sobreviven a un 410, tests contra Postgres real | hecho |
+| **A2 — UI** | `alertsMachine`, hoja de alertas, puntos guardados (estado **fuera** de la URL, excepción a D23 como `lamula:annotations`) | alta y baja hechas; falta la gestión de reglas |
 | **A3 — Play** | Huella de firma, ficha, política de privacidad, Data Safety, job de CI que construye el AAB | pendiente |
 | **A4 — extras** | Atajos del manifest, `app: 'android'` en feedback, compartir nativo del PNG/GIF, offline del último volumen, seguimiento de celda, resumen diario | pendiente |
 
