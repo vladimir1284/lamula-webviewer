@@ -1,11 +1,13 @@
 import type {
+  AdminDelivery,
+  AdminDevice,
   AlertHit,
   AlertRule,
   AlertRuleInput,
   PushSubscriptionInput,
 } from '#shared/contract'
 import { zAlertTriggerConfig } from '#shared/contract'
-import type { AlertsDal, PushDevice } from './alerts-types'
+import type { AlertsDal, PushDevice, TestRecord } from './alerts-types'
 
 /** Adaptador en memoria: modo fixture, desarrollo offline y tests. */
 interface EventRecord {
@@ -24,13 +26,25 @@ export class AlertsMemoryDal implements AlertsDal {
   private gone = new Map<string, string>()
   private rules = new Map<string, AlertRule>()
   private events: EventRecord[] = []
-  private deliveries: { eventId: string, endpointHash: string, httpStatus: number | null }[] = []
+  private deliveries: { eventId: string, endpointHash: string, httpStatus: number | null, error: string | null }[] = []
+  private meta = new Map<string, { createdAt: string, userAgent: string | null }>()
+  private testers = new Map<string, { isTester: boolean, label: string | null }>()
+  private tests: TestRecord[] = []
   private cursors = new Map<string, string>()
   private cursorUpdatedAt = new Map<string, string>()
   private nextRuleId = 1
   private nextEventId = 1
 
-  async upsertDevice(endpointHash: string, input: PushSubscriptionInput): Promise<void> {
+  async upsertDevice(
+    endpointHash: string,
+    input: PushSubscriptionInput,
+    userAgent?: string | null,
+  ): Promise<void> {
+    const known = this.meta.get(endpointHash)
+    this.meta.set(endpointHash, {
+      createdAt: known?.createdAt ?? new Date().toISOString(),
+      userAgent: userAgent ?? known?.userAgent ?? null,
+    })
     const previous = this.devices.get(endpointHash)
     this.devices.set(endpointHash, {
       endpointHash,
@@ -50,7 +64,10 @@ export class AlertsMemoryDal implements AlertsDal {
     this.ok.delete(endpointHash)
     this.fails.delete(endpointHash)
     this.gone.delete(endpointHash)
+    this.meta.delete(endpointHash)
+    this.testers.delete(endpointHash)
     // ON DELETE CASCADE del schema.
+    this.tests = this.tests.filter(t => t.endpointHash !== endpointHash)
     for (const rule of await this.listRulesByDevice(endpointHash)) {
       await this.deleteRule(endpointHash, rule.id)
     }
@@ -64,6 +81,8 @@ export class AlertsMemoryDal implements AlertsDal {
     if (fromHash === toHash) return 0
     const moved = await this.listRulesByDevice(fromHash)
     for (const rule of moved) this.rules.set(rule.id, { ...rule, endpointHash: toHash })
+    const tester = this.testers.get(fromHash)
+    if (tester?.isTester) this.testers.set(toHash, tester)
     await this.removeDevice(fromHash)
     return moved.length
   }
@@ -139,6 +158,60 @@ export class AlertsMemoryDal implements AlertsDal {
       r.enabled && this.devices.has(r.endpointHash) && !this.gone.has(r.endpointHash))
   }
 
+  // --- Panel de administración ---
+
+  async listAdminDevices(): Promise<AdminDevice[]> {
+    return (await this.listDevices()).map(d => ({
+      endpointHash: d.endpointHash,
+      platform: d.platform,
+      locale: d.locale,
+      userAgent: this.meta.get(d.endpointHash)?.userAgent ?? null,
+      createdAt: this.meta.get(d.endpointHash)!.createdAt,
+      lastOkAt: this.ok.get(d.endpointHash) ?? null,
+      failCount: this.fails.get(d.endpointHash) ?? 0,
+      isTester: this.testers.get(d.endpointHash)?.isTester ?? false,
+      label: this.testers.get(d.endpointHash)?.label ?? null,
+    }))
+  }
+
+  async setTester(endpointHash: string, isTester: boolean, label: string | null): Promise<boolean> {
+    if (!await this.getDevice(endpointHash)) return false
+    this.testers.set(endpointHash, { isTester, label })
+    return true
+  }
+
+  async listAllRules(): Promise<AlertRule[]> {
+    return [...this.rules.values()].filter(r =>
+      this.devices.has(r.endpointHash) && !this.gone.has(r.endpointHash))
+  }
+
+  async recordTest(test: TestRecord): Promise<void> {
+    this.tests.push(test)
+  }
+
+  async countTestsSince(sinceIso: string): Promise<number> {
+    return this.tests.filter(t => t.sentAt >= sinceIso).length
+  }
+
+  async listRecentDeliveries(limit: number): Promise<AdminDelivery[]> {
+    const real = this.deliveries.flatMap((d, i): AdminDelivery[] => {
+      const event = this.events.find(e => e.id === d.eventId)
+      const rule = event && this.rules.get(event.ruleId)
+      if (!event || !rule) return []
+      return [{
+        id: `rule-${i + 1}`,
+        mode: 'rule',
+        endpointHash: d.endpointHash,
+        title: rule.name,
+        httpStatus: d.httpStatus,
+        error: d.error,
+        sentAt: event.firedAt,
+      }]
+    })
+    const tests = this.tests.map((t, i): AdminDelivery => ({ id: `${t.mode}-${i + 1}`, ...t }))
+    return [...real, ...tests].sort((a, b) => b.sentAt.localeCompare(a.sentAt)).slice(0, limit)
+  }
+
   private toRule(id: string, endpointHash: string, input: AlertRuleInput): AlertRule {
     return {
       id,
@@ -204,7 +277,7 @@ export class AlertsMemoryDal implements AlertsDal {
     endpointHash: string,
     result: { httpStatus: number | null, error: string | null },
   ): Promise<void> {
-    this.deliveries.push({ eventId, endpointHash, httpStatus: result.httpStatus })
+    this.deliveries.push({ eventId, endpointHash, ...result })
   }
 
   // --- Marca de agua ---

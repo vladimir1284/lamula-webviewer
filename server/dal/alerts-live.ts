@@ -5,6 +5,8 @@
 // reloj entra por parámetro, siempre como `toISOString()` (con `Z`), y nada
 // de la lógica lee un DEFAULT generado por la base.
 import type {
+  AdminDelivery,
+  AdminDevice,
   AlertHit,
   AlertRule,
   AlertRuleInput,
@@ -13,7 +15,7 @@ import type {
   PushSubscriptionInput,
 } from '#shared/contract'
 import { zAlertTriggerConfig } from '#shared/contract'
-import type { AlertsDal, PushDevice } from './alerts-types'
+import type { AlertsDal, PushDevice, TestRecord } from './alerts-types'
 import type { PgLike } from './types'
 
 interface DeviceRow {
@@ -108,6 +110,9 @@ function ruleParams(input: AlertRuleInput): unknown[] {
 }
 
 
+/** postgres.js devuelve un Date para TIMESTAMPTZ; el arnés de SQLite, texto. */
+const toIso = (value: string | Date): string => new Date(value).toISOString()
+
 export class AlertsLiveDal implements AlertsDal {
   constructor(private readonly db: PgLike) {}
 
@@ -156,6 +161,15 @@ export class AlertsLiveDal implements AlertsDal {
     if (fromHash === toHash) return 0
     const moved = await this.db.query<{ id: string | number }>(
       'UPDATE viewer.alert_rules SET endpoint_hash = $2 WHERE endpoint_hash = $1 RETURNING id',
+      [fromHash, toHash],
+    )
+    await this.db.query(
+      `UPDATE viewer.push_devices SET
+         is_tester = (SELECT is_tester FROM viewer.push_devices WHERE endpoint_hash = $1),
+         label = (SELECT label FROM viewer.push_devices WHERE endpoint_hash = $1)
+       WHERE endpoint_hash = $2 AND EXISTS (
+         SELECT 1 FROM viewer.push_devices WHERE endpoint_hash = $1 AND is_tester
+       )`,
       [fromHash, toHash],
     )
     // Después de mover, nunca antes: el borrado arrastra en cascada.
@@ -258,6 +272,114 @@ export class AlertsLiveDal implements AlertsDal {
         ORDER BY id`,
     )
     return rows.map(toRule)
+  }
+
+  // --- Panel de administración ---
+
+  async listAdminDevices(): Promise<AdminDevice[]> {
+    const rows = await this.db.query<{
+      endpoint_hash: string
+      platform: string
+      locale: string | null
+      user_agent: string | null
+      created_at: string | Date
+      last_ok_at: string | Date | null
+      fail_count: number
+      is_tester: boolean | number
+      label: string | null
+    }>(
+      `SELECT endpoint_hash, platform, locale, user_agent, created_at, last_ok_at,
+              fail_count, is_tester, label
+         FROM viewer.push_devices WHERE gone_at IS NULL ORDER BY created_at`,
+    )
+    return rows.map(row => ({
+      endpointHash: row.endpoint_hash,
+      platform: row.platform as PushPlatform,
+      locale: row.locale,
+      userAgent: row.user_agent,
+      createdAt: toIso(row.created_at),
+      lastOkAt: row.last_ok_at === null ? null : toIso(row.last_ok_at),
+      failCount: row.fail_count,
+      isTester: Boolean(row.is_tester),
+      label: row.label,
+    }))
+  }
+
+  async setTester(endpointHash: string, isTester: boolean, label: string | null): Promise<boolean> {
+    const rows = await this.db.query<{ endpoint_hash: string }>(
+      `UPDATE viewer.push_devices SET is_tester = $2, label = $3
+        WHERE endpoint_hash = $1 AND gone_at IS NULL RETURNING endpoint_hash`,
+      [endpointHash, isTester, label],
+    )
+    return rows.length > 0
+  }
+
+  async listAllRules(): Promise<AlertRule[]> {
+    const rows = await this.db.query<RuleRow>(
+      `SELECT ${RULE_COLS} FROM viewer.alert_rules
+        WHERE endpoint_hash IN (
+          SELECT endpoint_hash FROM viewer.push_devices WHERE gone_at IS NULL
+        )
+        ORDER BY id`,
+    )
+    return rows.map(toRule)
+  }
+
+  async recordTest(test: TestRecord): Promise<void> {
+    await this.db.query(
+      `INSERT INTO viewer.alert_tests (endpoint_hash, mode, title, http_status, error, sent_at)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [test.endpointHash, test.mode, test.title, test.httpStatus, test.error, test.sentAt],
+    )
+  }
+
+  async countTestsSince(sinceIso: string): Promise<number> {
+    const rows = await this.db.query<{ n: number | string }>(
+      'SELECT COUNT(*) AS n FROM viewer.alert_tests WHERE sent_at >= $1',
+      [sinceIso],
+    )
+    return Number(rows[0]?.n ?? 0)
+  }
+
+  async listRecentDeliveries(limit: number): Promise<AdminDelivery[]> {
+    interface Row {
+      id: string | number
+      mode: AdminDelivery['mode']
+      endpoint_hash: string
+      title: string
+      http_status: number | null
+      error: string | null
+      sent_at: string | Date
+    }
+    // Dos consultas y no un UNION: cada una usa su índice y su propio LIMIT.
+    const [real, tests] = await Promise.all([
+      this.db.query<Row>(
+        `SELECT d.id, 'rule' AS mode, d.endpoint_hash, r.name AS title,
+                d.http_status, d.error, e.fired_at AS sent_at
+           FROM viewer.alert_events e
+           JOIN viewer.alert_deliveries d ON d.event_id = e.id
+           JOIN viewer.alert_rules r ON r.id = e.rule_id
+          ORDER BY e.id DESC LIMIT $1`,
+        [limit],
+      ),
+      this.db.query<Row>(
+        `SELECT id, mode, endpoint_hash, title, http_status, error, sent_at
+           FROM viewer.alert_tests ORDER BY sent_at DESC LIMIT $1`,
+        [limit],
+      ),
+    ])
+    return [...real, ...tests]
+      .map(row => ({
+        id: `${row.mode}-${row.id}`,
+        mode: row.mode,
+        endpointHash: row.endpoint_hash,
+        title: row.title,
+        httpStatus: row.http_status,
+        error: row.error,
+        sentAt: toIso(row.sent_at),
+      }))
+      .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
+      .slice(0, limit)
   }
 
   // --- Libro mayor ---

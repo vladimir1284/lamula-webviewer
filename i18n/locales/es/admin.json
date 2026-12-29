@@ -43,6 +43,93 @@
     "apps": {
       "webviewer": "WebViewer",
       "process": "Proceso"
+    },
+    "nav": {
+      "feedback": "Feedback",
+      "alerts": "Avisos"
+    },
+    "alerts": {
+      "pageTitle": "Avisos push — Admin LAMULA",
+      "title": "Avisos push",
+      "subtitle": "Estado del motor y envío de pruebas a testers.",
+      "refresh": "Refrescar",
+      "loading": "Cargando…",
+      "loadError": "Error cargando los avisos",
+      "engine": {
+        "ok": "Motor activo",
+        "stale": "Motor parado",
+        "lastTick": "Último tick: {time}",
+        "never": "Nunca completó un tick",
+        "errors": "{n} errores en el último tick",
+        "cannotSend": "El servidor no tiene claves VAPID: no puede enviar."
+      },
+      "devices": {
+        "title": "Dispositivos",
+        "empty": "No hay dispositivos suscritos.",
+        "tester": "Tester",
+        "label": "Nombre",
+        "labelPlaceholder": "Pixel de Ana",
+        "save": "Guardar",
+        "lastOk": "Última entrega: {time}",
+        "neverOk": "Sin entregas",
+        "fails": "{n} fallos seguidos",
+        "noRules": "Sin reglas: no recibe avisos.",
+        "paused": "pausada"
+      },
+      "delivery": {
+        "title": "Prueba de entrega",
+        "help": "Texto libre a los testers elegidos. Comprueba solo el transporte.",
+        "recipients": "Destinatarios",
+        "noTesters": "Marca antes algún dispositivo como tester.",
+        "titleLabel": "Título",
+        "bodyLabel": "Texto",
+        "urlLabel": "Ruta al tocar",
+        "defaultTitle": "Entrega de avisos",
+        "defaultBody": "Si ves esto, la entrega funciona.",
+        "send": "Enviar prueba",
+        "confirm": "¿Enviar la prueba a {n} dispositivos?",
+        "sent": "Entregadas {sent} de {total}."
+      },
+      "simulation": {
+        "title": "Simular una tormenta",
+        "help": "Pasa por los umbrales, el texto y el enlace reales de la regla. Vacío = justo lo que pide la regla.",
+        "rule": "Regla",
+        "trigger": "Disparador",
+        "dbz": "dBZ",
+        "rank": "Rango",
+        "distance": "Distancia (km)",
+        "send": "Simular",
+        "confirm": "¿Enviar un aviso simulado a {device}?",
+        "fired": "Enviado: {title}",
+        "failed": "Disparó, pero la entrega falló: {error}",
+        "blocked": "No disparó: {reason}"
+      },
+      "blocks": {
+        "rule_disabled": "la regla está pausada.",
+        "trigger_disabled": "la regla no tiene activado ese disparador.",
+        "quiet_hours": "la regla está en horas de silencio.",
+        "no_radar": "ningún radar cubre ese punto.",
+        "not_matched": "la tormenta no cumple el umbral o la distancia."
+      },
+      "triggers": {
+        "tvs": "Tornado (TVS)",
+        "meso": "Mesociclón",
+        "cell_dbz": "Celda intensa",
+        "forecast_entry": "Celda acercándose",
+        "lightning": "Rayos",
+        "radar_down": "Radar sin datos"
+      },
+      "history": {
+        "title": "Últimos envíos",
+        "empty": "Todavía no hay envíos.",
+        "modes": {
+          "rule": "Aviso real",
+          "delivery": "Prueba de entrega",
+          "simulation": "Simulación"
+        },
+        "noResponse": "sin respuesta"
+      },
+      "sendError": "No se pudo enviar"
     }
   }
 }

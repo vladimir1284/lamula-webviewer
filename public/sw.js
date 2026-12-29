@@ -51,7 +51,9 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     (async () => {
-      const target = new URL(url, self.location.origin)
+      let target = new URL(url, self.location.origin)
+      // Un aviso nuestro nunca saca al usuario a otro sitio.
+      if (target.origin !== self.location.origin) target = new URL('/', self.location.origin)
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
 
       // Si ya hay una ventana de la app, se reusa y se navega: abrir una

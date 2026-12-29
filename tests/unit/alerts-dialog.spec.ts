@@ -12,6 +12,7 @@ const state = {
   status: ref<PushStatus>('off'),
   busy: ref(false),
   error: ref<string | null>(null),
+  endpointHash: ref<string | null>('3faeaa74' + '0'.repeat(56)),
   subscribe: vi.fn(async () => true),
   unsubscribe: vi.fn(async () => true),
 }
@@ -78,6 +79,11 @@ describe('alertsDialog', () => {
   it('ocupado deshabilita el botón: dos altas a la vez crean dos suscripciones', () => {
     const btn = mountOpen('off', { busy: true }).get('[data-testid=alerts-toggle]')
     expect((btn.element as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('el código del dispositivo solo sale con los avisos activos', () => {
+    expect(mountOpen('on').get('[data-testid=alerts-device-code]').text()).toBe('3faeaa74')
+    expect(mountOpen('off').find('[data-testid=alerts-device-code]').exists()).toBe(false)
   })
 
   it('un error se muestra', () => {

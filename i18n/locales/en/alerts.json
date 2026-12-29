@@ -1,6 +1,7 @@
 {
   "alerts": {
     "notify": {
+      "testPrefix": "TEST",
       "tvs": {
         "title": "Tornado signature — {site}",
         "body": "Cell {cell} with a tornadic vortex signature{distance}."
@@ -50,7 +51,8 @@
         "off": "Alerts are off on this device.",
         "lapsed": "Alerts switched themselves off.",
         "on": "Alerts are on for this device."
-      }
+      },
+      "deviceCode": "This device's code:"
     }
   }
 }

@@ -1,4 +1,5 @@
 export * from './alerts'
+export * from './alerts-admin'
 export * from './attrs'
 export * from './feedback'
 export * from './schemas'
