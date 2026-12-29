@@ -74,13 +74,15 @@
     },
     "reference": {
       "legend": "Referencia",
-      "rings": "Anillos de rango",
-      "radials": "Radiales de azimut",
-      "grid": "Retícula lat/lon",
+      "rings": "Anillas de distancia",
+      "radials": "Marcas acimutales",
+      "grid": "Rejillas LAT/LON",
       "step": "Cada",
       "coast": "Costa",
       "borders": "Fronteras",
-      "rivers": "Ríos"
+      "rivers": "Ríos",
+      "more": "Mostrar costa, fronteras y ríos",
+      "less": "Ocultar costa, fronteras y ríos"
     },
     "over": {
       "legend": "Sobre el radar"

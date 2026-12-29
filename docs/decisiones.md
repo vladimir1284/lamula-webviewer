@@ -554,3 +554,16 @@ Decisiones confirmadas de la reconciliación del plan original (*LAMULA-WebViewe
 - **Trampa que costó una regresión**: `watch(() => [a, b], fn)` se dispara con cualquier evento de la
   máquina, porque el getter devuelve un array nuevo cada vez. Dejó el play sin arrancar. Las fuentes
   van por separado: `watch([() => a, () => b], fn)`.
+
+### 62 (enmienda, 2026-12-28) — referencias, buscador de radar y retícula
+
+- **Referencia**: anillas, marcas acimutales y rejillas a la vista; costa, fronteras y ríos tras un
+  «+». Una capa plegada que esté encendida (por un enlace, por ejemplo) se muestra igual: si no, no
+  habría cómo apagarla. Cada pastilla lleva un icono que dibuja lo que pinta.
+- **Lista de radares**: tres filas y la cuarta difuminada. Entrar en el buscador la alarga hasta diez
+  y aparta recientes y mosaicos. No se encoge al perder el foco, solo al cerrar la hoja: tocar una
+  fila quita el foco, y encogerla ahí movería la fila bajo el dedo.
+- **`KAMX` encuentra `AMX`** (`utils/radar-search.ts`). Antes dependía de `radars.icao`, que en los
+  datos grabados viene a `null`, así que con la K no salía nada.
+- **La retícula tiene color propio por tema** (`refGrid`): en claro compite con las líneas del mapa
+  de OSM y el tono de los radiales no bastaba.

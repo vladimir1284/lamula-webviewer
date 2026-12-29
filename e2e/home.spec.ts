@@ -67,6 +67,17 @@ test('el buscador de la hoja filtra por código de radar', async ({ page }) => {
   }
 })
 
+test('el buscador acepta la K delante y el radar elegido se abre', async ({ page }) => {
+  await gotoHydrated(page, '/')
+  await page.getByTestId('radar-chip-toggle').click()
+  const target = radars[1]!
+  await page.getByTestId('radar-search').click()
+  await page.getByTestId('radar-search').fill(`k${target.site_id.toLowerCase()}`)
+  await expect(page.locator('[data-testid^=radar-option-]')).toHaveCount(1)
+  await page.getByTestId(`radar-option-${target.site_id}`).click()
+  await expect(page).toHaveURL(new RegExp(`/${target.site_id}/`))
+})
+
 test('el viewer muestra leyenda y metadata del raster más cercano', async ({ page }) => {
   await page.goto('/')
   // D62: en escritorio la leyenda es una tarjeta propia abajo a la izquierda

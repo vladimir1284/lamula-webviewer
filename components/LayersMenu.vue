@@ -88,8 +88,21 @@ const props = withDefaults(defineProps<{
  * anotaciones ni suavizado del raster (MosaicMap.vue) */
 const isRadar = computed(() => props.variant === 'radar')
 
-/** capas Natural Earth (#22): solo toggle, sin espaciado */
-const geoRows = ['coast', 'borders', 'rivers'] as const
+/** capas Natural Earth (#22): solo toggle, sin espaciado. Van plegadas tras el
+ *  «+»; la que esté encendida se ve siempre, o no habría cómo apagarla. */
+const GEO_ROWS = ['coast', 'borders', 'rivers'] as const
+const geoOpen = ref(false)
+const geoRows = computed(() => GEO_ROWS.filter(g => geoOpen.value || props.layers.includes(g)))
+
+/** trazos de 24×24: cada icono dibuja lo que su capa pinta en el mapa */
+const REFERENCE_ICON = {
+  rings: 'M12 12h.01M7.5 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0',
+  radials: 'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4',
+  grid: 'M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16',
+  coast: 'M5 3c0 6 7 4 7 9s-4 5-2 9M15 8q1.5-2 3 0t3 0M16 14q1.5-2 3 0t3 0',
+  borders: 'M3 17l3-2M9 13l2-4M13.5 7.5l3 1M19 7l2-3M4 4h3M17 19h3',
+  rivers: 'M13 3c-6 4 5 6 0 10s-2 5-4 8M21 6c-1 3-4 2-6 4M4 9c1 3 4 3 7 6',
+} as const
 
 const referenceRows = computed(() => [
   { id: 'rings' as const, value: props.ringsStep, options: RING_STEPS as readonly number[], suffix: ` ${unitLabel(props.units)}` },
@@ -476,16 +489,7 @@ function openAnnotations() {
         <h3 class="mb-2 text-lm-caption uppercase tracking-wide text-lm-text-muted">
           {{ t('layers.reference.legend') }}
         </h3>
-        <div class="flex flex-wrap gap-2">
-          <LmToggleChip
-            v-for="g in geoRows"
-            :key="g"
-            :data-testid="`layer-toggle-${g}`"
-            :pressed="layers.includes(g)"
-            @toggle="emit('toggle-layer', g)"
-          >
-            {{ t(`layers.reference.${g}`) }}
-          </LmToggleChip>
+        <div id="reference-chips" class="flex flex-wrap gap-2">
           <LmToggleChip
             v-for="row in referenceRows"
             :key="row.id"
@@ -493,8 +497,33 @@ function openAnnotations() {
             :pressed="layers.includes(row.id)"
             @toggle="emit('toggle-layer', row.id)"
           >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="REFERENCE_ICON[row.id]" /></svg>
             {{ t(`layers.reference.${row.id}`) }}
           </LmToggleChip>
+          <LmToggleChip
+            v-for="g in geoRows"
+            :key="g"
+            :data-testid="`layer-toggle-${g}`"
+            :pressed="layers.includes(g)"
+            @toggle="emit('toggle-layer', g)"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="REFERENCE_ICON[g]" /></svg>
+            {{ t(`layers.reference.${g}`) }}
+          </LmToggleChip>
+          <button
+            type="button"
+            data-testid="reference-more-toggle"
+            class="inline-grid h-9 w-9 place-items-center rounded-full border border-lm-border bg-lm-surface-muted text-lm-text transition-colors hover:bg-lm-surface"
+            :aria-label="geoOpen ? t('layers.reference.less') : t('layers.reference.more')"
+            :title="geoOpen ? t('layers.reference.less') : t('layers.reference.more')"
+            :aria-expanded="geoOpen"
+            aria-controls="reference-chips"
+            @click="geoOpen = !geoOpen"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path :d="geoOpen ? 'M5 12h14' : 'M12 5v14M5 12h14'" />
+            </svg>
+          </button>
         </div>
         <!-- el espaciado solo aparece para lo que esté encendido: tres selects
              permanentes para capas apagadas eran ruido -->

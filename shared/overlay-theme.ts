@@ -32,6 +32,9 @@ export interface OverlayTheme {
   refLine: string
   /** radiales de azimut: más tenues que los anillos */
   refLineMuted: string
+  /** retícula lat/lon: en fondo claro compite con las líneas del propio mapa */
+  refGrid: string
+  refGridWidth: number
   refLabel: string
   refLabelHalo: string
 }
@@ -56,6 +59,8 @@ export const DARK_OVERLAY_THEME: OverlayTheme = {
   windStroke: 'rgba(226, 232, 240, 0.85)', // slate-200: visible sobre fondo oscuro
   refLine: 'rgba(226, 232, 240, 0.6)',
   refLineMuted: 'rgba(226, 232, 240, 0.32)',
+  refGrid: 'rgba(226, 232, 240, 0.32)',
+  refGridWidth: 1,
   refLabel: '#e2e8f0',
   refLabelHalo: 'rgba(15, 23, 42, 0.85)',
 }
@@ -79,6 +84,8 @@ export const LIGHT_OVERLAY_THEME: OverlayTheme = {
   windStroke: 'rgba(15, 23, 42, 0.85)', // slate-900
   refLine: 'rgba(15, 23, 42, 0.55)',
   refLineMuted: 'rgba(15, 23, 42, 0.3)',
+  refGrid: 'rgba(15, 23, 42, 0.75)',
+  refGridWidth: 1.5,
   refLabel: '#0f172a',
   refLabelHalo: 'rgba(255, 255, 255, 0.85)',
 }

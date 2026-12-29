@@ -17,6 +17,7 @@ import type { MosaicDomain, Product, Radar } from '#shared/contract'
 import type { RasterProductDef } from '#shared/products'
 import { rasterProductDef } from '#shared/products'
 import { minutesSince } from '../utils/freshness'
+import { searchRadars } from '../utils/radar-search'
 
 const props = defineProps<{
   open: boolean
@@ -45,19 +46,41 @@ const localePath = useLocalePath()
 const productLabel = useProductLabel()
 
 const query = ref('')
+// Entrar en el buscador alarga la lista y deja solo radares debajo. No se
+// deshace al perder el foco: el toque sobre una fila lo quita del buscador, y
+// encoger la lista en ese momento movería la fila antes de completar el toque.
+const searching = ref(false)
 
 // Al cerrar se limpia la búsqueda: reabrir con el filtro de la vez pasada
 // escondería radares sin que se vea por qué.
-watch(() => props.open, (open) => { if (!open) query.value = '' })
+watch(() => props.open, (open) => {
+  if (open) return
+  query.value = ''
+  searching.value = false
+})
 
-function matches(radar: Radar, q: string): boolean {
-  if (!q) return true
-  const needle = q.toLowerCase()
-  return radar.site_id.toLowerCase().includes(needle)
-    || (radar.icao ?? '').toLowerCase().includes(needle)
+const filtered = computed(() => searchRadars(props.radars, query.value))
+
+// ── Alto de la lista ─────────────────────────────────────────────────────
+// En reposo, tres radares y el cuarto asomando difuminado; buscando, hasta
+// diez. Ese trozo de fila de más es lo que dice que la lista sigue.
+const ROW_REM = 3.5
+const visibleRows = computed(() => (searching.value ? 10 : 3))
+const clipped = computed(() => filtered.value.length > visibleRows.value)
+const listStyle = computed(() =>
+  clipped.value ? { maxHeight: `${(visibleRows.value + 0.75) * ROW_REM}rem` } : undefined)
+
+const list = ref<HTMLElement>()
+const atEnd = ref(false)
+function onListScroll() {
+  const el = list.value
+  if (el) atEnd.value = el.scrollTop + el.clientHeight >= el.scrollHeight - 2
 }
-
-const filtered = computed(() => props.radars.filter(r => matches(r, query.value.trim())))
+// Otro filtro es otra lista: se empieza por la mejor coincidencia.
+watch([query, searching], () => {
+  if (list.value) list.value.scrollTop = 0
+  atEnd.value = false
+})
 
 /** Estado de frescura de cada radar, del mismo umbral que FreshnessBadge. */
 function freshness(radar: Radar): { state: 'live' | 'late', minutes: number } {
@@ -118,12 +141,16 @@ function chooseProduct(code: number) {
         v-model="query"
         type="search"
         data-testid="radar-search"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
         :placeholder="t('chip.picker.searchPlaceholder')"
         class="h-12 w-full rounded-lm-md border border-lm-border bg-lm-surface-muted pl-9 pr-3 text-lm-body text-lm-text placeholder:text-lm-text-muted"
+        @focus="searching = true"
       >
     </label>
 
-    <template v-if="recentRadars.length > 0 && !query">
+    <template v-if="recentRadars.length > 0 && !searching">
       <h3 class="mt-4 text-lm-caption uppercase tracking-wide text-lm-text-muted">
         {{ t('chip.picker.recent') }}
       </h3>
@@ -148,7 +175,7 @@ function chooseProduct(code: number) {
       </div>
     </template>
 
-    <template v-if="domains && domains.length > 0 && !query">
+    <template v-if="domains && domains.length > 0 && !searching">
       <h3 class="mt-4 text-lm-caption uppercase tracking-wide text-lm-text-muted">
         {{ t('chip.picker.mosaics') }}
       </h3>
@@ -175,7 +202,18 @@ function chooseProduct(code: number) {
     <h3 class="mt-4 text-lm-caption uppercase tracking-wide text-lm-text-muted">
       {{ t('chip.picker.allRadars', { n: filtered.length }) }}
     </h3>
-    <ul data-testid="radar-list" class="mt-1">
+    <p v-if="filtered.length === 0" data-testid="radar-list-empty" role="status" class="mt-2 text-lm-body-sm text-lm-text-muted">
+      {{ t('chip.picker.noMatches', { query: query.trim() }) }}
+    </p>
+    <ul
+      v-else
+      ref="list"
+      data-testid="radar-list"
+      class="mt-1 overflow-y-auto"
+      :class="{ 'radar-list-fade': clipped && !atEnd }"
+      :style="listStyle"
+      @scroll.passive="onListScroll"
+    >
       <li v-for="r in filtered" :key="r.site_id" class="border-b border-lm-surface-muted last:border-0">
         <button
           type="button"
@@ -225,3 +263,9 @@ function chooseProduct(code: number) {
     </div>
   </LmSheet>
 </template>
+
+<style scoped>
+.radar-list-fade {
+  mask-image: linear-gradient(to bottom, black calc(100% - 2.25rem), transparent);
+}
+</style>
