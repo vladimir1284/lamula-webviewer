@@ -200,6 +200,8 @@ async function runLightningPass(
     const buckets = await deps.feed.listLightningSince([...bySite.keys()], since)
 
     const strikes = await Promise.allSettled(buckets.map(b => deps.loadStrikes(b.r2_key!)))
+    // Del más reciente al más viejo: el primero que avisa cierra el intervalo, y
+    // tiene que ser el que cuenta lo que pasa ahora.
     for (const [i, bucket] of buckets.entries()) {
       const loaded = strikes[i]!
       if (loaded.status === 'rejected') {
@@ -207,9 +209,13 @@ async function runLightningPass(
         report.errors++
         continue
       }
+      // El visor pinta las descargas ANTERIORES a la hora del enlace: hace
+      // falta el final del cubo, no su inicio.
+      const end = new Date(Date.parse(`${bucket.bucket_start}Z`) + bucket.bucket_s * 1000)
+        .toISOString().slice(0, 19)
       for (const rule of bySite.get(bucket.site_id) ?? []) {
         for (const hit of evaluateLightning(rule, bucket.site_id, loaded.value)) {
-          await dispatch(deps, rule, hit, bucket.site_id, bucket.bucket_start, report)
+          await dispatch(deps, rule, hit, bucket.site_id, end, report)
         }
       }
     }

@@ -140,7 +140,7 @@ export interface AlertsFeedDal {
    * filas o las repetiría.
    */
   latestPhenomenonCreatedAt(): Promise<string | null>
-  /** Cubos de rayos CON descargas de esos sitios desde `bucketStart`, incluido. */
+  /** Cubos de rayos CON descargas de esos sitios desde `bucketStart`, del más reciente al más viejo. */
   listLightningSince(siteIds: string[], bucketStart: string): Promise<LightningBucketRow[]>
 }
 

@@ -61,7 +61,7 @@ export class AlertsFeedLiveDal implements AlertsFeedDal, LatestCellDal {
          FROM lightning_buckets
         WHERE bucket_start >= $1 AND site_id IN (${marks})
           AND strike_count > 0 AND r2_key IS NOT NULL
-        ORDER BY bucket_start`,
+        ORDER BY bucket_start DESC`,
       [bucketStart, ...siteIds],
     )
   }

@@ -21,7 +21,7 @@ describe('AlertsFeedLiveDal — rayos', () => {
     const wanted = (lightning as LightningBucketRow[])
       .filter(b => b.site_id === 'AMX' && b.strike_count > 0 && b.bucket_start >= since)
     expect(wanted.length).toBeGreaterThan(0)
-    expect(rows.map(r => r.r2_key)).toEqual(wanted.map(b => b.r2_key).sort())
+    expect(rows.map(r => r.r2_key)).toEqual(wanted.map(b => b.r2_key).sort().reverse())
     expect(await feed().listLightningSince([], since)).toEqual([])
   })
 })

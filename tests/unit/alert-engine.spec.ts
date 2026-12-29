@@ -88,6 +88,7 @@ class FakeFeed implements AlertsFeedDal {
   buckets: LightningBucketRow[] = []
   async listLightningSince(siteIds: string[], since: string): Promise<LightningBucketRow[]> {
     return this.buckets.filter(b => siteIds.includes(b.site_id) && b.bucket_start >= since)
+      .sort((a, b) => b.bucket_start.localeCompare(a.bucket_start))
   }
 }
 
@@ -414,7 +415,8 @@ describe('runTick — rayos', () => {
     h.feed.buckets.push(bucket('2026-07-11T03:05:00'))
     await runTick(h.deps)
     expect(h.sent).toHaveLength(1)
-    expect(h.sent[0]!.url).toContain('layers=lightning')
+    // El cubo más reciente, enlazado a su final.
+    expect(h.sent[0]!.url).toContain('/20260711T030500?layers=lightning')
 
     // Pasado el intervalo, un cubo nuevo sí avisa.
     h.now = new Date('2026-07-11T03:45:00Z')
