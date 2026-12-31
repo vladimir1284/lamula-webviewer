@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 import { isoToPath } from '#shared/url/time-path'
 import { loadPrefs } from '../../composables/useViewerPrefs'
 import { hhmm, localDate, tzShortName, utcDaysForLocalDay } from '../../utils/demo-local-day'
+import { stateKey, type DemoJob } from '../../utils/demo-jobs'
 
 interface Caso { id: string, titulo: string, icao: string, site_id: string, desde: string, hasta: string, n_volumes: number }
 interface Vol { key: string, bytes: number, time: string }
@@ -18,6 +19,7 @@ const entered = ref(false)
 const casos = ref<Caso[]>([])
 const casosUrl = useRuntimeConfig().public.casosUrl.replace(/\/$/, '')
 const err = ref('')
+const jobs = ref<DemoJob[] | null>(null)
 const busy = ref(false)
 
 const day = ref(new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10))
@@ -68,6 +70,27 @@ async function guard<T>(fn: () => Promise<T>): Promise<T | undefined> {
 try { casos.value = await $fetch<Caso[]>('/api/demo/cases') }
 catch { /* sin lista, la página sigue sirviendo para observaciones propias */ }
 
+// Mis trabajos: la cookie de acceso dura 7 días, así que quien vuelve entra sin pegar el token otra vez.
+// Un 401 solo significa «sin sesión»: se queda el formulario del token. `null` = no se pudo leer la lista, que no es
+// lo mismo que no tener trabajos.
+async function loadJobs() {
+  try {
+    jobs.value = await $fetch<DemoJob[]>('/api/demo/jobs')
+    entered.value = true
+  }
+  catch (e) {
+    // 404 = esta instancia no es la del demo
+    if (![401, 404].includes((e as { statusCode?: number }).statusCode ?? 0)) err.value = msg(e)
+  }
+}
+onMounted(loadJobs)
+
+function jobRange(j: DemoJob): string {
+  const from = Date.parse(j.vol_from)
+  const zoneName = clock.value === 'utc' ? 'UTC' : tzShortName(from)
+  return `${localDate(from, tz.value)} ${hhmm(j.vol_from, tz.value)}–${hhmm(j.vol_to, tz.value)} (${zoneName})`
+}
+
 function casoHref(c: Caso): string {
   return casosUrl + localePath(`/${c.site_id}/153/${isoToPath(c.desde.slice(0, 19))}`)
 }
@@ -79,6 +102,7 @@ async function enter() {
     await $fetch('/api/demo/session', { method: 'POST', body: { token: token.value.trim() } })
     await $fetch('/api/demo/catalog/sites', { query: { day: day.value } })
     entered.value = true
+    await loadJobs()
   }
   catch (e) {
     err.value = (e as { statusCode?: number }).statusCode === 401 ? t('job.selTokenBad') : msg(e)
@@ -158,6 +182,29 @@ async function launch(icao: string, keys: string[]) {
     </details>
 
     <template v-else>
+      <section v-if="jobs" data-testid="demo-my-jobs">
+        <h2 class="mb-2 font-medium">
+          {{ t('job.myJobs') }}
+        </h2>
+        <p v-if="!jobs.length" class="text-sm opacity-70">
+          {{ t('job.myJobsEmpty') }}
+        </p>
+        <ul v-else class="flex flex-col gap-2">
+          <li v-for="j in jobs" :key="j.id">
+            <component
+              :is="j.result_token ? 'a' : 'div'"
+              :href="j.result_token ? localePath(`/j/${j.result_token}`) : undefined"
+              class="block w-full rounded-lm-sm border px-3 py-2 text-left"
+              :class="{ 'opacity-60': !j.result_token }"
+              :data-testid="`demo-job-${j.id}`"
+            >
+              <span class="font-medium">{{ j.icao }}</span>
+              <span class="ml-2 text-xs">{{ t(stateKey(j.state)) }}</span>
+              <span class="block text-xs opacity-70">{{ jobRange(j) }} · {{ t('job.myJobVolumes', { n: j.n_volumes }) }}</span>
+            </component>
+          </li>
+        </ul>
+      </section>
 
       <section class="flex flex-col gap-3">
         <div class="flex items-end gap-2">

@@ -237,6 +237,8 @@ export default defineNuxtConfig({
       casosOnly: false,
       // NUXT_PUBLIC_CASOS_URL — origen de la instancia del viewer de casos preparados (D19); vacío = esta misma
       casosUrl: '',
+      // NUXT_PUBLIC_DEMO_URL — origen de la página del demo, para volver a ella desde el viewer de casos; vacío = sin enlace
+      demoUrl: '',
       buildId: process.env.GIT_SHA || 'dev',
       cartoApiKey: process.env.NUXT_PUBLIC_CARTO_API_KEY || 'cb1_4iib_1_1dfa4e98cff8bebc4902181e',
     },

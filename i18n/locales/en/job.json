@@ -48,6 +48,16 @@
     "reqTooMany": "Too many requests from this network. Try again later.",
     "reqCaptcha": "The captcha could not be verified. Try again.",
     "reqInvalid": "Check the form fields.",
-    "reqError": "The request could not be sent. Try again later."
+    "reqError": "The request could not be sent. Try again later.",
+    "myJobs": "My jobs",
+    "myJobsEmpty": "You haven't launched any yet.",
+    "myJobVolumes": "{n} volumes",
+    "myState_queued": "Queued",
+    "myState_running": "Processing",
+    "myState_ready": "Ready",
+    "myState_failed": "Failed",
+    "myState_cancelled": "Cancelled",
+    "myState_expired": "Expired",
+    "backToDemo": "Cases and my jobs"
   }
 }
