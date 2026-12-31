@@ -48,6 +48,16 @@
     "reqTooMany": "Demasiadas solicitudes desde esta red. Inténtelo más tarde.",
     "reqCaptcha": "No se pudo verificar el captcha. Inténtelo de nuevo.",
     "reqInvalid": "Revise los campos del formulario.",
-    "reqError": "No se pudo enviar la solicitud. Inténtelo más tarde."
+    "reqError": "No se pudo enviar la solicitud. Inténtelo más tarde.",
+    "myJobs": "Mis trabajos",
+    "myJobsEmpty": "Aún no has lanzado ninguno.",
+    "myJobVolumes": "{n} volúmenes",
+    "myState_queued": "En cola",
+    "myState_running": "Procesando",
+    "myState_ready": "Listo",
+    "myState_failed": "Falló",
+    "myState_cancelled": "Cancelado",
+    "myState_expired": "Caducado",
+    "backToDemo": "Casos y mis trabajos"
   }
 }

@@ -130,6 +130,9 @@ const { data: initialTimes, error: initialTimesError } = await useAsyncData(
 const navigate = useViewerNavigate()
 const router = useRouter()
 const localePath = useLocalePath()
+// Vuelta a la página del demo: en el de jobs es la misma instancia; en el de casos, otra (NUXT_PUBLIC_DEMO_URL).
+const demoUrl = (useRuntimeConfig().public.demoUrl as string).replace(/\/$/, '')
+const demoHref = !demoJob ? null : casosOnly ? (demoUrl ? demoUrl + localePath('/demo') : null) : localePath('/demo')
 
 // query modifiers (opacity/base/satélite) con replace debounced — solo si
 // difieren del default, para no ensuciar la URL con el estado inicial
@@ -1113,7 +1116,7 @@ function onSatOpacityInput(event: Event) {
 
 
       <!-- plano demo: etiqueta fija «no oficial NWS» (D19, puerta de F4) -->
-      <NotOfficialBadge v-if="demoJob" />
+      <NotOfficialBadge v-if="demoJob" :back-href="demoHref" />
 
       <!-- el modal de VCP lo abre también la tarjeta del punto (D62) -->
       <VcpInfoModal ref="vcpInfoModal" :vcp="raster?.vcp ?? null" />
