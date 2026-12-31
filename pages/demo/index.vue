@@ -71,13 +71,17 @@ try { casos.value = await $fetch<Caso[]>('/api/demo/cases') }
 catch { /* sin lista, la página sigue sirviendo para observaciones propias */ }
 
 // Mis trabajos: la cookie de acceso dura 7 días, así que quien vuelve entra sin pegar el token otra vez.
-// Un 401 solo significa «sin sesión»: se queda el formulario del token.
+// Un 401 solo significa «sin sesión»: se queda el formulario del token. `null` = no se pudo leer la lista, que no es
+// lo mismo que no tener trabajos.
 async function loadJobs() {
   try {
     jobs.value = await $fetch<DemoJob[]>('/api/demo/jobs')
     entered.value = true
   }
-  catch { jobs.value = null }
+  catch (e) {
+    // 404 = esta instancia no es la del demo
+    if (![401, 404].includes((e as { statusCode?: number }).statusCode ?? 0)) err.value = msg(e)
+  }
 }
 onMounted(loadJobs)
 
@@ -178,11 +182,11 @@ async function launch(icao: string, keys: string[]) {
     </details>
 
     <template v-else>
-      <section data-testid="demo-my-jobs">
+      <section v-if="jobs" data-testid="demo-my-jobs">
         <h2 class="mb-2 font-medium">
           {{ t('job.myJobs') }}
         </h2>
-        <p v-if="!jobs?.length" class="text-sm opacity-70">
+        <p v-if="!jobs.length" class="text-sm opacity-70">
           {{ t('job.myJobsEmpty') }}
         </p>
         <ul v-else class="flex flex-col gap-2">
