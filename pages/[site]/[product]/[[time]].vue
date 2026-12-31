@@ -39,7 +39,7 @@ import type { CursorSample } from '../../../utils/map/cursor'
 import type { MapCaptureHandle } from '../../../utils/export/types'
 import type { MapViewHandle } from '../../../utils/map/view-handle'
 import { formatFull, formatFullParts } from '../../../utils/time-display'
-import { dayWindow72h } from '../../../utils/time-window'
+import { dayWindow72h, dayWindowAround } from '../../../utils/time-window'
 import type { ArchiveRange } from '../../../utils/timeline/archive'
 import { loadRange } from '../../../utils/timeline/archive'
 import { computeGaps } from '../../../utils/timeline/gaps'
@@ -372,12 +372,14 @@ const rasterFetchError = computed(() =>
 const archiveDialog = ref<{ open: () => void }>()
 /** Instantes disponibles. La ventana se ancla a `last_seen_at` (decisión 11),
  * no al reloj —un radar caído sigue mostrando lo que tiene—, y se lee de nuevo
- * en cada apertura: la página puede llevar horas abierta. */
+ * en cada apertura: la página puede llevar horas abierta. En el visor de casos
+ * se ancla al instante que se ve: un radar puede tener casos de años distintos. */
 async function loadArchive(): Promise<string[]> {
-  const { site, product } = ctx.value
+  const { site, product, time } = ctx.value
   const fresh = (await $fetch('/api/radars')).find(r => r.site_id === site)
   if (!fresh) return []
-  const days = await Promise.all(dayWindow72h(fresh.last_seen_at).map(day =>
+  const span = casosOnly && time ? dayWindowAround(time) : dayWindow72h(fresh.last_seen_at)
+  const days = await Promise.all(span.map(day =>
     $fetch<string[]>('/api/rasters/times', { query: { site, product, day } })))
   return days.flat()
 }

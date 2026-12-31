@@ -20,3 +20,15 @@ export function dayWindow72h(lastSeenAt: string): string[] {
   }
   return days
 }
+
+/** Días UTC ascendentes de [at − 72h, at + 72h]. Para el visor de casos: varios casos comparten radar (TBW: Ian
+ * en 2022 y Milton en 2024) y `last_seen_at` solo apunta al más reciente, así que la ventana se ancla al instante
+ * que se está viendo. Hacia los dos lados porque se puede abrir un caso por su primer volumen o por el último. */
+export function dayWindowAround(at: string): string[] {
+  const atMs = naiveUtcToEpochMs(at)
+  const days: string[] = []
+  for (let cursor = startOfUtcDayMs(atMs - WINDOW_MS); cursor <= atMs + WINDOW_MS; cursor += DAY_MS) {
+    days.push(isoDay(cursor))
+  }
+  return days
+}
