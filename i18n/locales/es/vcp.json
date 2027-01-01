@@ -50,7 +50,7 @@
       "211": {
         "name": "Convección profunda con SZ-2",
         "group": "Mitigación de range folding",
-        "description": "Variante de VCP 11 con procesamiento SZ-2 para resolver la ambigüedad rango-velocidad; mismo patrón de 14 ángulos de elevación. Uso poco frecuente en la red operativa actual."
+        "description": "Variante de VCP 11 con procesamiento SZ-2 para resolver la ambigüedad distancia-velocidad; mismo patrón de 14 ángulos de elevación. Uso poco frecuente en la red operativa actual."
       },
       "212": {
         "name": "Convección profunda con SZ-2",

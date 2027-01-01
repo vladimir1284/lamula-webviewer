@@ -14,7 +14,7 @@
     },
     "point": {
       "title": "Punto del mapa",
-      "rangeFolded": "Ambigüedad de rango",
+      "rangeFolded": "Ambigüedad en distancia",
       "noData": "Sin dato en este punto",
       "fromRadar": "{km} km al {dir} del radar",
       "sweep": "Barrido",

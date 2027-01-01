@@ -40,7 +40,7 @@ describe('MapPointCard', () => {
 
   it('range folded se nombra, no se inventa un valor', () => {
     const w = mountCard({ sample: { lat: 25.9, lon: -80.1, level: 1, value: null, rangeFolded: true } })
-    expect(w.get('[data-testid=map-point-category]').text()).toBe('Ambigüedad de rango')
+    expect(w.get('[data-testid=map-point-category]').text()).toBe('Ambigüedad en distancia')
   })
 
   it('sin dato lo dice', () => {
